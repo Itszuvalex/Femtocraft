@@ -676,20 +676,59 @@ def part_models():
         parts[f"crystal_cluster_{i}"] = ("crystal_cluster", {"texture": "crystal_cluster"}, [f"Gengon{i:03d}"])
     for g in obj_groups("frame"):
         parts[f"frame_{g.lower()}"] = ("frame", {"texture": "frame"}, [g])
-    return {name: obj_model(obj, textures, show(obj, groups)) for name, (obj, textures, groups) in parts.items()}
+    models = {name: obj_model(obj, textures, show(obj, groups)) for name, (obj, textures, groups) in parts.items()}
+    for facing in ("north", "east", "south", "west"):
+        models[f"machine_lights_{facing}"] = machine_lights_model(facing)
+    return models
 
 
 # Block items whose item model is not the block model.
 # The frame's and mount's block models leave their renderers' parts out, so their items show the whole thing.
 ITEM_MODELS = {"crystal_cluster": "crystal_cluster_full", "frame": "frame_full", "crystal_mount": "crystal_mount_item"}
 
+# Machines with lights (DECISIONS D32): a colour effect drawn by their block entity renderer
+# (client/FemtoRenderers.MachineLightsRenderer), so the block model leaves the colour layer out and the item has its own.
+LIT_MACHINES = ["nano_furnace", "demolisher", "crystal_furnace", "crystal_crusher", "crystal_liquifier", "autocrafter",
+                "crystal_charging_array", "crystal_storage_array", "crystal_heat_exchanger", "nanite_extractor",
+                "nanite_infuser", "mainframe"]
+ITEM_MODELS.update({name: f"{name}_item" for name in LIT_MACHINES})
+
 CONDUIT_ARMS = ["north", "south", "east", "west", "up", "down"]
 WIRE_GROUPS = ["Core_Cube"] + [f"{d.capitalize()}_Cube" for d in CONDUIT_ARMS]
+
+
+def machine_model(front, with_color=True):
+    """v3's machine: a tinted colour cube, the base cube with holes over it, and the machine's front."""
+    faces = ["north", "south", "east", "west", "up", "down"]
+    base = {"from": [0, 0, 0], "to": [16, 16, 16],
+            "faces": {d: {"texture": "#front_base" if d == "north" else "#side", "cullface": d} for d in faces}}
+    color = {"from": [0, 0, 0], "to": [16, 16, 16],
+             "faces": {d: {"texture": "#front_color" if d == "north" else "#side_color", "cullface": d, "tintindex": 0} for d in faces}}
+    overlay = {"from": [0, 0, 0], "to": [16, 16, 16], "faces": {"north": {"texture": "#front", "cullface": "north"}}}
+    return {"parent": "minecraft:block/block", "render_type": "minecraft:cutout",
+            "textures": {"particle": tex(MACHINE_SIDE), "side": tex(MACHINE_SIDE), "front_base": tex(MACHINE_FRONT),
+                         "side_color": tex(MACHINE_SIDE_COLOR), "front_color": tex(MACHINE_FRONT_COLOR), "front": tex(front)},
+            "elements": ([color] if with_color else []) + [base, overlay]}
+
+
+def machine_lights_model(facing):
+    """
+    The lit machines' colour layer alone (client/ObjParts.machineLights), its front colour towards [facing], drawn by
+    their renderer in the effect's colour. A hair inside the block, so it never fights the baked base cube in front of it.
+    """
+    faces = ["north", "south", "east", "west", "up", "down"]
+    e = 0.01
+    return {"parent": "minecraft:block/block", "render_type": "minecraft:cutout",
+            "textures": {"particle": tex(MACHINE_SIDE_COLOR), "side_color": tex(MACHINE_SIDE_COLOR), "front_color": tex(MACHINE_FRONT_COLOR)},
+            "elements": [{"from": [e, e, e], "to": [16 - e, 16 - e, 16 - e], "shade": False,
+                          "faces": {d: {"texture": "#front_color" if d == facing else "#side_color", "tintindex": 0} for d in faces}}]}
 
 
 def extra_models(name, kind):
     """Models besides <name>.json that a block's blockstate uses."""
     k = kind[0]
+    if k == "machine" and name in LIT_MACHINES:
+        return {ITEM_MODELS[name]: machine_model(kind[1])}
     if k == "mount_obj":
         # The item: the bottom plate with its grip and the crystal's shape, as a lone mount looks in the world (where the
         # renderer turns the grip and draws the crystal).
@@ -814,16 +853,8 @@ def block_model(name, kind):
     if k == "cube_all":
         return {"parent": "minecraft:block/cube_all", "textures": {"all": tex(kind[1])}}
     if k == "machine":
-        faces = ["north", "south", "east", "west", "up", "down"]
-        base = {"from": [0, 0, 0], "to": [16, 16, 16],
-                "faces": {d: {"texture": "#front_base" if d == "north" else "#side", "cullface": d} for d in faces}}
-        color = {"from": [0, 0, 0], "to": [16, 16, 16],
-                 "faces": {d: {"texture": "#front_color" if d == "north" else "#side_color", "cullface": d, "tintindex": 0} for d in faces}}
-        overlay = {"from": [0, 0, 0], "to": [16, 16, 16], "faces": {"north": {"texture": "#front", "cullface": "north"}}}
-        return {"parent": "minecraft:block/block", "render_type": "minecraft:cutout",
-                "textures": {"particle": tex(MACHINE_SIDE), "side": tex(MACHINE_SIDE), "front_base": tex(MACHINE_FRONT),
-                             "side_color": tex(MACHINE_SIDE_COLOR), "front_color": tex(MACHINE_FRONT_COLOR), "front": tex(kind[1])},
-                "elements": [color, base, overlay]}
+        # A machine with lights has its colour layer drawn by its renderer (DECISIONS D32); its item keeps it.
+        return machine_model(kind[1], name not in LIT_MACHINES)
     if k == "orientable":
         return {"parent": "minecraft:block/orientable", "textures": {"front": tex(kind[1]), "side": tex(kind[2]), "top": tex(kind[3])}}
     if k == "column":

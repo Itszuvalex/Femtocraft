@@ -41,7 +41,18 @@ object FemtoRenderers {
         event.registerBlockEntityRenderer(IndustryContent.FRAME_BE.get()) { FrameRenderer() }
         event.registerBlockEntityRenderer(com.itszuvalex.femtocraft.logistics.LogisticsContent.FLUID_RESERVOIR_BE.get()) { ReservoirRenderer() }
         event.registerBlockEntityRenderer(com.itszuvalex.femtocraft.logistics.LogisticsContent.CONDUIT_BE.get()) { ConduitChipRenderer() }
+        for (type in litMachines()) event.registerBlockEntityRenderer(type) { MachineLightsRenderer() }
+        registerSceneExtras()
     }
+
+    /** The machines whose lights [MachineLightsRenderer] draws (tools/gen_assets.py LIT_MACHINES). */
+    fun litMachines(): List<net.minecraft.world.level.block.entity.BlockEntityType<out BlockEntity>> = listOf(
+        IndustryContent.NANO_FURNACE_BE.get(), IndustryContent.DEMOLISHER_BE.get(), IndustryContent.CRYSTAL_FURNACE_BE.get(),
+        IndustryContent.CRYSTAL_CRUSHER_BE.get(), IndustryContent.CRYSTAL_LIQUIFIER_BE.get(), IndustryContent.AUTOCRAFTER_BE.get(),
+        PowerContent.CRYSTAL_CHARGING_ARRAY_BE.get(), PowerContent.CRYSTAL_STORAGE_ARRAY_BE.get(), PowerContent.CRYSTAL_HEAT_EXCHANGER_BE.get(),
+        com.itszuvalex.femtocraft.nanite.NaniteContent.NANITE_EXTRACTOR_BE.get(), com.itszuvalex.femtocraft.nanite.NaniteContent.NANITE_INFUSER_BE.get(),
+        com.itszuvalex.femtocraft.computation.ComputationContent.MAINFRAME_BE.get(),
+    )
 
     /**
      * World time in ticks, with the partial tick, as v3's renderers used it.
@@ -763,4 +774,60 @@ object FemtoRenderers {
             }
         }
     }
+
+    // --- Machine lights ----------------------------------------------------------------------------------------------
+
+    class MachineLightsState : BlockEntityRenderState() {
+        var color = FemtoTints.MACHINE_DEFAULT
+        var part = ObjParts.machineLights(net.minecraft.core.Direction.NORTH)
+    }
+
+    /**
+     * A lit machine's colour layer (DECISIONS D32): [ObjParts.machineLights] for the machine's facing, in its colour
+     * effect's colour at this frame (with the partial tick, so pulses and fades run smoothly), full bright, as a light.
+     * The block model has no colour layer, so a changing colour never rebuilds the chunk. No colour (no crystal) draws
+     * the machines' default, black.
+     */
+    class MachineLightsRenderer : BlockEntityRenderer<BlockEntity, MachineLightsState> {
+        override fun createRenderState() = MachineLightsState()
+
+        override fun extractRenderState(
+            be: BlockEntity, state: MachineLightsState, partialTicks: Float, cameraPosition: Vec3,
+            breakProgress: ModelFeatureRenderer.CrumblingOverlay?,
+        ) {
+            super.extractRenderState(be, state, partialTicks, cameraPosition, breakProgress)
+            state.color = lightsColor(be, partialTicks)
+            state.part = ObjParts.machineLights(com.itszuvalex.itszulib.core.HorizontalFacing.front(be.blockState))
+        }
+
+        override fun submit(state: MachineLightsState, poseStack: PoseStack, collector: SubmitNodeCollector, camera: CameraRenderState) =
+            draw(poseStack, collector, state.part, state.color, LIGHTS_BRIGHT)
+    }
+
+    /** A lit machine's colour now ([partialTicks] into the tick), opaque; the machines' default without one. */
+    fun lightsColor(be: BlockEntity, partialTicks: Float): Int {
+        val lights = (be as? com.itszuvalex.itszulib.api.adapters.IBlockEntity)?.getModule(Modules.COLORABLE, null)
+        val color = when (lights) {
+            is com.itszuvalex.itszulib.core.frag.FragColorEffect -> lights.colorAt((be.level?.gameTime ?: 0L) + partialTicks.toDouble())
+            null -> null
+            else -> lights.getColor().takeUnless(FragDerivedColor::isNone)?.toInt()
+        }
+        return (color ?: FemtoTints.MACHINE_DEFAULT) or OPAQUE
+    }
+
+    /**
+     * Screens' 3D block scenes (the side configuration panel) draw block models only: give them the lit machines'
+     * colour layer, in the colour of the moment.
+     */
+    fun registerSceneExtras() {
+        for (type in litMachines()) for (block in type.validBlocks) {
+            com.itszuvalex.itszulib.client.scene.BlockSceneBlock.registerExtra(block) { level, pos, state ->
+                val be = level.getBlockEntity(pos) ?: return@registerExtra null
+                val part = ObjParts.get(ObjParts.machineLights(com.itszuvalex.itszulib.core.HorizontalFacing.front(state))) ?: return@registerExtra null
+                com.itszuvalex.itszulib.client.scene.BlockSceneExtra(listOf(part), intArrayOf(lightsColor(be, 0f)))
+            }
+        }
+    }
+
+    private const val LIGHTS_BRIGHT = 0xF000F0
 }

@@ -1,7 +1,6 @@
 package com.itszuvalex.femtocraft.nanite
 
 import com.itszuvalex.femtocraft.core.crystalColorEffect
-import com.itszuvalex.itszulib.core.frag.addColorEffect
 import com.itszuvalex.femtocraft.core.FemtoHorizontalEntityBlock
 import com.itszuvalex.femtocraft.core.FragDerivedColor
 import com.itszuvalex.femtocraft.industry.IndustryContent
@@ -81,7 +80,7 @@ private fun addNaniteMachineFragments(
     fl.addTickableFragment(FragNaniteAutoIO())
     fl.addFragment(FragPowerStorage(battery))
     fl.addWirelessLeaf(leaf)
-    fl.addColorEffect(crystalColorEffect { parentColor(be, leaf) })
+    fl.addFragment(crystalColorEffect { parentColor(be, leaf) })
 }
 
 private const val TANK = "Tank"

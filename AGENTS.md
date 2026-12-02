@@ -215,7 +215,9 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   The host screen (`HostScreen`, key N, `FemtoKeys.HOST`) shows the trees, the nanites carried and the body's stats.
 - **Machine lights** (DECISIONS D32): machines with a crystal colour use `crystalColorEffect { ... }`
   (`fragList.addColorEffect`), ItszuLib's colour effect with "From crystal" as its source, so their screens get the
-  "Col" colour tab (solid, pulse, fade, cycle length, picker). Test "no colour" with `FragDerivedColor.isNone`.
+  "Col" colour tab (solid, pulse, fade, cycle length, picker). Test "no colour" with `FragDerivedColor.isNone`. Their
+  colour layer is drawn every frame by `FemtoRenderers.MachineLightsRenderer` (part models `machine_lights_<facing>`),
+  not baked: add a new lit machine to `litMachines()` and gen_assets' `LIT_MACHINES`.
 - **Networking and keys**: declare payloads with `FemtoNetwork.toServer`/`toClient` during mod construction; let
   clients open a screen with `FemtoNetwork.screen(id) { player -> ... }` and bind a key to it with
   `FemtoKeys.screenKey(name, key, id)` (or any action with `FemtoKeys.key`). Menus use ItszuLib's menu syncs and actions.

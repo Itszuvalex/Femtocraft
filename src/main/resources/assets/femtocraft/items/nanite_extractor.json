@@ -1,7 +1,7 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "femtocraft:block/nanite_extractor",
+    "model": "femtocraft:block/nanite_extractor_item",
     "tints": [
       {
         "type": "minecraft:constant",

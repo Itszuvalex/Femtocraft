@@ -23,7 +23,8 @@ object DevShowcaseClient {
      */
     private fun shoot(mc: Minecraft) {
         val view = DevShowcase.currentView
-        if (view < 22) return
+        // The side configuration view (10) too: its 3D scene draws a lit machine (D32).
+        if (view < 22 && view != 10) return
         if (view == 28 && DevShowcase.viewTicks >= 60 && !asked) {
             asked = true
             val screen = mc.screen as? com.itszuvalex.itszulib.client.screen.ComponentScreen<*>

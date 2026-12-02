@@ -51,7 +51,8 @@ class FragDerivedColor(private val color: () -> Color) : BlockEntityFragment<ICo
 /**
  * A machine's light colour (ItszuLib's colour tab, DECISIONS D32): a player-set effect whose "from crystal" colour is
  * [crystal] ([FragDerivedColor.NONE] for none), by default that colour, steady, as before the tab. Add it with
- * `fragList.addColorEffect(...)`, so the tint follows the effect.
+ * `fragList.addFragment(...)`: the machine's renderer (`FemtoRenderers.MachineLightsRenderer`) draws the colour every
+ * frame, so it needs no chunk re-tint ticking (list the machine in `litMachines` and gen_assets' `LIT_MACHINES`).
  */
 fun crystalColorEffect(crystal: () -> Color): FragColorEffect = FragColorEffect(
     // Crystal colours are RGB (alpha 0): make them opaque for the effect.
