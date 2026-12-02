@@ -72,7 +72,7 @@ object FemtoTints {
     }
 
     /**
-     * The block entity's [Modules.COLORABLE] color; [default] without one, or for v3's "no color" (opaque black).
+     * The block entity's [Modules.COLORABLE] color; [default] without one, or for "no color" ([FragDerivedColor.isNone]).
      */
     private class ColorableTint(private val default: Int) : BlockTintSource {
         override fun color(state: BlockState): Int = default
@@ -80,7 +80,7 @@ object FemtoTints {
         override fun colorInWorld(state: BlockState, level: BlockAndTintGetter, pos: BlockPos): Int {
             val be = level.getBlockEntity(pos) as? IBlockEntity ?: return default
             val color = be.getModule(Modules.COLORABLE, null)?.getColor() ?: return default
-            return if (color == FragDerivedColor.NONE) default else color.toInt() or 0xFF000000.toInt()
+            return if (FragDerivedColor.isNone(color)) default else color.toInt() or 0xFF000000.toInt()
         }
     }
 }

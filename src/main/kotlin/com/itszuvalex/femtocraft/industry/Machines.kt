@@ -1,5 +1,7 @@
 package com.itszuvalex.femtocraft.industry
 
+import com.itszuvalex.femtocraft.core.crystalColorEffect
+import com.itszuvalex.itszulib.core.frag.addColorEffect
 import com.itszuvalex.femtocraft.core.FemtoBlockEntity
 import com.itszuvalex.femtocraft.core.FemtoHorizontalEntityBlock
 import com.itszuvalex.femtocraft.core.FragData
@@ -239,7 +241,7 @@ abstract class PoweredItemMachineBlockEntity(type: BlockEntityType<*>, pos: Bloc
     protected fun addPowerFragments() {
         fragList.addFragment(FragPowerStorage({ battery }))
         fragList.addWirelessLeaf(leaf)
-        fragList.addFragment(FragDerivedColor { parentColor(this, leaf) })
+        fragList.addColorEffect(crystalColorEffect { parentColor(this, leaf) })
         fragList.addFragment(FragWiredPowerLeafNode({ battery }, PowerStorageNodeType.CONSUMER) { LEAF_TRANSFER_RATE })
     }
 
@@ -292,7 +294,7 @@ abstract class CrystalItemMachineBlockEntity(type: BlockEntityType<*>, pos: Bloc
 
     protected fun addCrystalFragments() {
         fragList.addFragment(FragPowerStorage({ battery }, persist = false))
-        fragList.addFragment(FragDerivedColor { PowerCrystals.data(inventory.get(CRYSTAL_SLOT).toMinecraft())?.let { Color(it.color) } ?: FragDerivedColor.NONE })
+        fragList.addColorEffect(crystalColorEffect { PowerCrystals.data(inventory.get(CRYSTAL_SLOT).toMinecraft())?.let { Color(it.color) } ?: FragDerivedColor.NONE })
         fragList.addFragment(FragWiredPowerLeafNode({ battery }, PowerStorageNodeType.CONSUMER) { LEAF_TRANSFER_RATE })
     }
 
@@ -355,7 +357,7 @@ class CrystalLiquifierBlockEntity(pos: BlockPos, state: BlockState) : Processing
         fragList.addTickableFragment(FragItemAutoIO())
         fragList.addTickableFragment(FragFluidAutoIO())
         fragList.addFragment(FragPowerStorage({ battery }, persist = false))
-        fragList.addFragment(FragDerivedColor { PowerCrystals.data(inventory.get(CRYSTAL_SLOT).toMinecraft())?.let { Color(it.color) } ?: FragDerivedColor.NONE })
+        fragList.addColorEffect(crystalColorEffect { PowerCrystals.data(inventory.get(CRYSTAL_SLOT).toMinecraft())?.let { Color(it.color) } ?: FragDerivedColor.NONE })
         fragList.addFragment(FragWiredPowerLeafNode({ battery }, PowerStorageNodeType.CONSUMER) { LEAF_TRANSFER_RATE })
         fragList.addFragment(FragMenu(Component.translatable("block.femtocraft.crystal_liquifier"), { id, inv, _ -> MachineMenu(id, inv, this) }))
     }

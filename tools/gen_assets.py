@@ -358,6 +358,7 @@ LANG = {
     "gui.femtocraft.power_per_tick": "%s DE/t",
     "gui.femtocraft.power_unit": "DE",
     "gui.femtocraft.power_tab.tab": "Pwr",
+    "gui.femtocraft.color.from_crystal": "From crystal",
     "gui.femtocraft.power_tab.title": "Power networks",
     "gui.femtocraft.power_tab.wireless": "Wireless network",
     "gui.femtocraft.power_tab.wired": "Wired network",

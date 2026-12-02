@@ -1,5 +1,7 @@
 package com.itszuvalex.femtocraft.power
 
+import com.itszuvalex.femtocraft.core.crystalColorEffect
+import com.itszuvalex.itszulib.core.frag.addColorEffect
 import com.itszuvalex.femtocraft.core.FemtoBlockEntity
 import com.itszuvalex.femtocraft.core.FemtoEntityBlock
 import com.itszuvalex.femtocraft.core.FemtoHorizontalEntityBlock
@@ -223,7 +225,7 @@ abstract class CrystalMachineBlockEntity(type: BlockEntityType<*>, pos: BlockPos
         fragList.addInternalFragment(FragDropInventory(storage))
         fragList.addFragment(FragPowerStorage({ battery }))
         fragList.addWirelessLeaf(leaf)
-        fragList.addFragment(FragDerivedColor { parentColor(this, leaf) })
+        fragList.addColorEffect(crystalColorEffect { parentColor(this, leaf) })
         fragList.addFragment(FragMenu(Component.translatable(title), { id, inv, _ -> CrystalMachineMenu(id, inv, this) }))
     }
 

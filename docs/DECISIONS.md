@@ -744,3 +744,22 @@ suggestions to confirm or change.
   textures beyond the generated front and template placeholder.
 
 Later: the conduit's crystal texture may be too busy (maintainer, 2026-11-26; revisit the art). Whether item and fluid chips on logistics conduits can reach this network.
+
+## D32. Machine lights: the colour tab — DECIDED (maintainer's request, 2026-12-02; details proposed)
+
+Machines whose colour came from a crystal (their own, or their wireless parent's) now take it from a player-set colour
+effect, ItszuLib's colour tab (ItszuLib DECISIONS D23): solid, a pulse from black or a fade between two colours, with an
+adjustable cycle, each colour picked or "From crystal". `crystalColorEffect { crystal }` (`core/Frags.kt`) is the
+fragment; it starts on the crystal's colour, steady, as before. `FemtoMenu` adds the tab for any block whose colour is
+an effect.
+
+- On the tab: the nano furnace, demolisher, crystal furnace, crusher and liquifier, the autocrafter, the crystal
+  charging and storage arrays and heat exchanger, the nanite extractor and infuser, and the mainframe.
+- Left as they were: the crystal mount (its colour is its crystal, which the beams and the machines' "From crystal"
+  read), the germination chamber (its colour belongs to the whole structure; a tab would need to set it on the home
+  block), the atmospheric and cryo bases (no tinted model), and conduits (blended or fixed).
+- Without a crystal the lights give `FragDerivedColor.NONE` (opaque black, "no colour") as before, so tints and the
+  conduit blend fall back to their defaults. A pulse's black moment is that colour too, which changes nothing for
+  machines (their default tint is black); a conduit beside one leaves it out of its blend for that moment.
+- The effect is not kept on a broken machine's item.
+- Conduits beside a machine blend its effect's colour as it changes (within half a second).

@@ -1,5 +1,7 @@
 package com.itszuvalex.femtocraft.computation
 
+import com.itszuvalex.femtocraft.core.crystalColorEffect
+import com.itszuvalex.itszulib.core.frag.addColorEffect
 import com.itszuvalex.femtocraft.core.FemtoBlockEntity
 import com.itszuvalex.femtocraft.core.FemtoHorizontalEntityBlock
 import com.itszuvalex.femtocraft.core.FragData
@@ -199,7 +201,7 @@ class MainframeBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(
         fragList.addInternalFragment(FragDropInventory(processors))
         fragList.addFragment(FragPowerStorage({ battery }))
         fragList.addWirelessLeaf(leaf)
-        fragList.addFragment(FragDerivedColor { parentColor(this, leaf) })
+        fragList.addColorEffect(crystalColorEffect { parentColor(this, leaf) })
         fragList.addFragment(FragWiredPowerLeafNode({ battery }, PowerStorageNodeType.CONSUMER) { LEAF_TRANSFER_RATE })
         fragList.addFragment(FragComputationLeaf { participant() })
         fragList.addFragment(FragMenu(Component.translatable("block.femtocraft.mainframe"), { id, inv, _ -> MainframeMenu(id, inv, this) }))

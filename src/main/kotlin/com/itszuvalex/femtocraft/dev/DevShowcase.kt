@@ -96,6 +96,10 @@ object DevShowcase {
         Vec3(4.5, 1.4, -7.6) to Vec3(4.5, 0.5, -9.5),
         Vec3(4.5, 3.0, -4.5) to Vec3(4.5, 0.5, -9.5),
         Vec3(4.5, 3.0, -4.5) to Vec3(4.5, 0.5, -9.5),
+        // 38: an autocrafter's colour tab (D32): fading from a picked colour to its crystal's; 39: the machines with
+        // their lights set (mainframes pulsing and fading, the autocrafters solid and fading)
+        Vec3(4.5, 3.0, -4.5) to Vec3(4.5, 0.5, -9.5),
+        Vec3(4.5, 2.6, -4.2) to Vec3(4.5, 0.5, -8.5),
     )
 
     private const val ITEMS_VIEW = 22
@@ -130,6 +134,9 @@ object DevShowcase {
     private const val CHIPS_VIEW = 31
     private const val HOST_VIEW = 33
     const val AUTOCRAFTER_VIEW = 34
+
+    /** The colour tab (D32) and machines with their lights set. */
+    const val LIGHTS_VIEW = 38
     private val ITEM_VAULT = BlockPos(22, 0, 0)
     private val POLE = BlockPos(19, 0, 7)
     private val CHAMBER = BlockPos(17, 0, 0)
@@ -420,6 +427,17 @@ object DevShowcase {
         if (view == AUTOCRAFTER_VIEW + 2 && t == MENU_DELAY) open(at(3, -7))
         if (view == AUTOCRAFTER_VIEW + 3 && t == 1) p.closeContainer()
         if (view == AUTOCRAFTER_VIEW + 3 && t == MENU_DELAY) open(at(6, -7))
+        if (view == LIGHTS_VIEW && t == 1) {
+            p.closeContainer()
+            fun lights(pos: BlockPos) = (level.getBlockEntity(pos) as? com.itszuvalex.itszulib.api.adapters.IBlockEntity)
+                ?.getModule(com.itszuvalex.itszulib.api.Modules.COLORABLE, null) as? com.itszuvalex.itszulib.api.color.IColorEffectHost
+            lights(at(3, -7))?.setEffect(com.itszuvalex.itszulib.api.color.ColorEffect(com.itszuvalex.itszulib.api.color.ColorMode.FADE, first = 0xFF40E0A0.toInt(), secondFromSource = true, period = 60))
+            lights(at(6, -7))?.setEffect(com.itszuvalex.itszulib.api.color.ColorEffect(com.itszuvalex.itszulib.api.color.ColorMode.SOLID, first = 0xFFFFB020.toInt()))
+            lights(at(1, -9))?.setEffect(com.itszuvalex.itszulib.api.color.ColorEffect(com.itszuvalex.itszulib.api.color.ColorMode.PULSE, firstFromSource = true, period = 40))
+            lights(at(8, -9))?.setEffect(com.itszuvalex.itszulib.api.color.ColorEffect(com.itszuvalex.itszulib.api.color.ColorMode.FADE, firstFromSource = true, second = 0xFFFF40C0.toInt(), period = 80))
+        }
+        if (view == LIGHTS_VIEW && t == MENU_DELAY) open(at(3, -7))
+        if (view == LIGHTS_VIEW + 1 && t == 1) p.closeContainer()
     }
 
     private fun host(p: ServerPlayer, level: ServerLevel) {

@@ -29,6 +29,11 @@ import com.itszuvalex.itszulib.api.adapters.IFluidStack
 import com.itszuvalex.itszulib.api.adapters.IItemStack
 import com.itszuvalex.itszulib.core.EnumAutomaticIO
 import com.itszuvalex.itszulib.menu.MenuCore
+import com.itszuvalex.itszulib.menu.MenuColorEffect
+import com.itszuvalex.itszulib.api.color.ColorEffect
+import com.itszuvalex.itszulib.api.color.ColorMode
+import com.itszuvalex.itszulib.core.frag.FragColorEffect
+import com.itszuvalex.femtocraft.core.FragDerivedColor
 import com.itszuvalex.itszulib.menu.MenuSideConfig
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
@@ -51,6 +56,7 @@ object IndustryGameTests {
 
     fun register() {
         DevGameTests.test("nano_furnace_smelts", 400, ::nanoFurnaceSmelts)
+        DevGameTests.test("machine_lights_follow_the_crystal_and_the_color_tab", body = ::machineLights)
         DevGameTests.test("demolisher_grinds_cobblestone", 400, ::demolisherGrinds)
         DevGameTests.test("dust_recipes_use_ore_and_dust_tags", body = ::dustRecipeTags)
         DevGameTests.test("dust_recipes_list_for_recipe_viewers", body = ::dustRecipeList)
@@ -444,6 +450,32 @@ object IndustryGameTests {
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack(Items.IRON_INGOT, 5))
         helper.useBlock(FRAME_AT, player)
         helper.assertValueEqual(player.mainHandItem.count, 5, "iron is not taken")
+        helper.succeed()
+    }
+
+    /**
+     * A machine's lights (ItszuLib's colour tab, DECISIONS D32) start on its crystal's colour, show no colour without
+     * one, and follow what the tab sets: a pulse from black, a chosen colour (no longer the crystal's).
+     */
+    private fun machineLights(helper: GameTestHelper) {
+        val be = helper.place<CrystalFurnaceBlockEntity>(CENTER, IndustryContent.CRYSTAL_FURNACE.get())
+        val lights = be.getModule(Modules.COLORABLE, null) as FragColorEffect
+        helper.assertTrue(FragDerivedColor.isNone(lights.getColor()), "no crystal, no colour")
+        be.inventory.setSlot(CrystalItemMachineBlockEntity.CRYSTAL_SLOT, IItemStack.of(crystal()))
+        helper.assertValueEqual(lights.getColor().toInt(), 0xFF00FFFF.toInt(), "the crystal's colour by default")
+
+        val player = helper.makeMockServerPlayerInLevel()
+        val menu = com.itszuvalex.femtocraft.industry.MachineMenu(1, player.inventory, be)
+        val tab = menu.colorEffect!!
+        helper.assertTrue(tab.compute().hasSource && tab.compute().sourceColor == 0xFF00FFFF.toInt(), "the tab sees the crystal")
+        helper.assertTrue(menu.dispatchAction(player, MenuColorEffect.ACTION_MODE, ColorMode.PULSE.ordinal), "mode handled")
+        val period = lights.effect.period
+        helper.assertValueEqual(lights.colorAt(0.0)!!, ColorEffect.BLACK, "a pulse starts black")
+        helper.assertValueEqual(lights.colorAt(period / 2.0)!!, 0xFF00FFFF.toInt(), "and peaks on the crystal")
+        menu.dispatchAction(player, MenuColorEffect.ACTION_FIRST, 0xFF8800)
+        helper.assertValueEqual(lights.colorAt(period / 2.0)!!, 0xFFFF8800.toInt(), "a chosen colour replaces the crystal's")
+        menu.dispatchAction(player, MenuColorEffect.ACTION_SOURCE, 1)
+        helper.assertValueEqual(lights.colorAt(period / 2.0)!!, 0xFF00FFFF.toInt(), "back to the crystal")
         helper.succeed()
     }
 }
