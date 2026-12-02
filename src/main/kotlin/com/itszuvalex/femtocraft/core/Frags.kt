@@ -5,6 +5,8 @@ import com.itszuvalex.itszulib.api.adapters.IBlockEntity
 import com.itszuvalex.itszulib.api.adapters.IColorable
 import com.itszuvalex.itszulib.api.adapters.IModule
 import com.itszuvalex.itszulib.core.frag.BlockEntityFragment
+import com.itszuvalex.itszulib.core.frag.FragColorEffect
+import net.minecraft.network.chat.Component
 import com.itszuvalex.itszulib.util.Color
 import net.minecraft.core.Direction
 import net.minecraft.world.level.Level
@@ -36,8 +38,27 @@ class FragDerivedColor(private val color: () -> Color) : BlockEntityFragment<ICo
          */
         @JvmField
         val NONE = Color(255.toByte(), 0, 0, 0)
+
+        /**
+         * True for "no color" ([NONE]; a machine's lights without a crystal give it too). Tints and blends use their
+         * default instead.
+         */
+        @JvmStatic
+        fun isNone(color: Color): Boolean = color == NONE
     }
 }
+
+/**
+ * A machine's light colour (ItszuLib's colour tab, DECISIONS D32): a player-set effect whose "from crystal" colour is
+ * [crystal] ([FragDerivedColor.NONE] for none), by default that colour, steady, as before the tab. Add it with
+ * `fragList.addColorEffect(...)`, so the tint follows the effect.
+ */
+fun crystalColorEffect(crystal: () -> Color): FragColorEffect = FragColorEffect(
+    // Crystal colours are RGB (alpha 0): make them opaque for the effect.
+    { crystal().takeUnless(FragDerivedColor::isNone)?.withAlpha(0xFF.toByte()) },
+    Component.translatable("gui.femtocraft.color.from_crystal"),
+    missing = FragDerivedColor.NONE,
+)
 
 /**
  * The level of the block entity hosting a fragment, if it is in one.

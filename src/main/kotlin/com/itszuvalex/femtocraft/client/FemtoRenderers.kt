@@ -286,7 +286,7 @@ object FemtoRenderers {
             state.home = blockState.hasProperty(FrameMultiblock.HOME) && blockState.getValue(FrameMultiblock.HOME)
             state.time = time(be, partialTicks)
             val color = be.getModule(Modules.COLORABLE, null)?.getColor()
-            state.color = if (color == null || color == FragDerivedColor.NONE) FemtoTints.CHAMBER_DEFAULT else color.toInt() or OPAQUE
+            state.color = if (color == null || FragDerivedColor.isNone(color)) FemtoTints.CHAMBER_DEFAULT else color.toInt() or OPAQUE
         }
 
         override fun submit(state: ChamberState, poseStack: PoseStack, collector: SubmitNodeCollector, camera: CameraRenderState) {

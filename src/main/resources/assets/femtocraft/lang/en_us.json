@@ -70,6 +70,7 @@
   "gui.femtocraft.autocrafter.set": "Set",
   "gui.femtocraft.autocrafter.set.tooltip": "Set recipe: writes the grid's recipe onto the blank template (click grid slots with items to choose it; nothing is taken). Real items in the grid count before ghosts and stay as the first craft.",
   "gui.femtocraft.chip.face": "In the conduit's %s face",
+  "gui.femtocraft.color.from_crystal": "From crystal",
   "gui.femtocraft.conduit.chips.none": "Click a chip to configure it",
   "gui.femtocraft.conduit.chips.settings": "Face %s: %s, via %s side",
   "gui.femtocraft.conduit.chips.tab": "Chips",

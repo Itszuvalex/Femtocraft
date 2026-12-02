@@ -57,6 +57,11 @@ object DevShowcaseClient {
                 panelOpenedFor = screen
                 screen.panels().firstOrNull()?.let(screen::togglePanel)
             }
+            // The lights view opens the colour tab.
+            if (screen != null && screen !== panelOpenedFor && DevShowcase.currentView == DevShowcase.LIGHTS_VIEW) {
+                panelOpenedFor = screen
+                screen.panels().firstOrNull { it.component is com.itszuvalex.itszulib.client.screen.ColorEffectPanel }?.let(screen::togglePanel)
+            }
         }
     }
 }

@@ -75,7 +75,7 @@ class ComputationConduitBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlo
             val be = level.getBlockEntity(at)
             if (conduit.leafFaces[face]) {
                 val color = (be as? IBlockEntity)?.getModule(Modules.COLORABLE, face.opposite)?.getColor() ?: continue
-                if (color != FragDerivedColor.NONE) attached += color.toInt() or 0xFF000000.toInt()
+                if (!FragDerivedColor.isNone(color)) attached += color.toInt() or 0xFF000000.toInt()
             } else if (be is ComputationConduitBlockEntity && armed(face)) {
                 neighbours += be.blend
             }
