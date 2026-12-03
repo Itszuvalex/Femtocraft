@@ -1,7 +1,7 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "femtocraft:block/autocrafter",
+    "model": "femtocraft:block/autocrafter_item",
     "tints": [
       {
         "type": "minecraft:constant",

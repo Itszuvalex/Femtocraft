@@ -1,7 +1,6 @@
 package com.itszuvalex.femtocraft.industry
 
 import com.itszuvalex.femtocraft.core.crystalColorEffect
-import com.itszuvalex.itszulib.core.frag.addColorEffect
 import com.itszuvalex.femtocraft.FemtoRegistries
 import com.itszuvalex.femtocraft.computation.ComputationParticipant
 import com.itszuvalex.femtocraft.computation.FragComputationLeaf
@@ -299,7 +298,7 @@ class AutocrafterBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntit
         fragList.addTickableFragment(FragItemAutoIO())
         fragList.addFragment(FragPowerStorage({ battery }))
         fragList.addWirelessLeaf(leaf)
-        fragList.addColorEffect(crystalColorEffect { parentColor(this, leaf) })
+        fragList.addFragment(crystalColorEffect { parentColor(this, leaf) })
         fragList.addFragment(FragWiredPowerLeafNode({ battery }, PowerStorageNodeType.CONSUMER) { Autocrafter.LEAF_TRANSFER_RATE })
         fragList.addFragment(FragComputationLeaf { if (canCraft()) ComputationParticipant(DistributionRole.CONSUMER, job) else null })
         fragList.addFragment(FragMenu(Component.translatable("block.femtocraft.autocrafter"), { id, inv, _ -> AutocrafterMenu(id, inv, this) }))

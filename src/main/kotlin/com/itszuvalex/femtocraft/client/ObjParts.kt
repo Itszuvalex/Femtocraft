@@ -17,6 +17,11 @@ object ObjParts {
     const val MOUNT_BOTTOM_GRIP = "crystal_mount_bottom_grip"
     const val MOUNT_TOP_GRIP = "crystal_mount_top_grip"
 
+    /** The lit machines' colour layer (DECISIONS D32), its front towards [facing] (north, east, south or west). */
+    fun machineLights(facing: net.minecraft.core.Direction) = "machine_lights_${facing.serializedName}"
+
+    private val LIGHT_FACINGS = listOf("north", "east", "south", "west")
+
     fun sprinkler(i: Int) = "germination_chamber_sprinkler$i"
 
     fun clusterCrystal(i: Int) = "crystal_cluster_$i"
@@ -32,7 +37,7 @@ object ObjParts {
 
     fun frame(group: String) = "frame_${group.lowercase()}"
 
-    val NAMES: List<String> = listOf(MOUNT_CRYSTAL, MOUNT_BOTTOM_GRIP, MOUNT_TOP_GRIP) +
+    val NAMES: List<String> = listOf(MOUNT_CRYSTAL, MOUNT_BOTTOM_GRIP, MOUNT_TOP_GRIP) + LIGHT_FACINGS.map { "machine_lights_$it" } +
         (1..3).map(::sprinkler) + (1..10).map(::clusterCrystal) + FRAME_GROUPS.map(::frame)
 
     private val keys = NAMES.associateWith { name -> StandaloneModelKey<BlockStateModelPart> { "${Femtocraft.ID}:part/$name" } }

@@ -41,14 +41,8 @@ object FemtoTints {
         event.register(listOf(ColorableTint(CHAMBER_DEFAULT)), IndustryContent.GERMINATION_CHAMBER.get())
         event.register(listOf(GlowStickTint), PowerContent.GLOW_STICK.get())
         event.register(listOf(ColorableTint(COMPUTATION_CONDUIT_DEFAULT)), com.itszuvalex.femtocraft.computation.ComputationContent.COMPUTATION_CONDUIT.get())
-        event.register(
-            listOf(ColorableTint(MACHINE_DEFAULT)),
-            IndustryContent.NANO_FURNACE.get(), IndustryContent.DEMOLISHER.get(), IndustryContent.CRYSTAL_FURNACE.get(),
-            IndustryContent.CRYSTAL_CRUSHER.get(), IndustryContent.CRYSTAL_LIQUIFIER.get(), IndustryContent.AUTOCRAFTER.get(),
-            PowerContent.CRYSTAL_CHARGING_ARRAY.get(), PowerContent.CRYSTAL_STORAGE_ARRAY.get(), PowerContent.CRYSTAL_HEAT_EXCHANGER.get(),
-            com.itszuvalex.femtocraft.nanite.NaniteContent.NANITE_EXTRACTOR.get(), com.itszuvalex.femtocraft.nanite.NaniteContent.NANITE_INFUSER.get(),
-            com.itszuvalex.femtocraft.computation.ComputationContent.MAINFRAME.get(), com.itszuvalex.femtocraft.computation.ComputationContent.ARCHIVE_INTERFACE.get(),
-        )
+        // The lit machines' colour layer is drawn by FemtoRenderers.MachineLightsRenderer (DECISIONS D32).
+        event.register(listOf(ColorableTint(MACHINE_DEFAULT)), com.itszuvalex.femtocraft.computation.ComputationContent.ARCHIVE_INTERFACE.get())
     }
 
     /**

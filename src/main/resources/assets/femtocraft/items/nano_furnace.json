@@ -1,7 +1,7 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "femtocraft:block/nano_furnace",
+    "model": "femtocraft:block/nano_furnace_item",
     "tints": [
       {
         "type": "minecraft:constant",

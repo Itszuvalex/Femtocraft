@@ -763,3 +763,15 @@ an effect.
   machines (their default tint is black); a conduit beside one leaves it out of its blend for that moment.
 - The effect is not kept on a broken machine's item.
 - Conduits beside a machine blend its effect's colour as it changes (within half a second).
+
+**Lights drawn by a renderer** (maintainer, 2026-12-02). Re-tinting rebuilt a chunk section ten times a second per
+animated machine, so the lit machines' colour layer is now drawn by `FemtoRenderers.MachineLightsRenderer` instead:
+
+- `tools/gen_assets.py` `LIT_MACHINES` lists them. Their block models keep the base cube and front only (still baked);
+  the colour cube is `part/machine_lights_<facing>` (a hair inside the block, so it never fights the base), drawn every
+  frame in the effect's colour at the partial tick, full bright, so it reads as a light. Their items use
+  `<name>_item`, the whole v3 model with its constant tint, as before.
+- The lights fragment no longer ticks to re-tint (`addFragment`, not ItszuLib's `addColorEffect`), and the lit machines
+  have no tint source; only the Archive Interface keeps the baked, tinted machine model.
+- The side configuration panel's 3D view draws block models only, so the lit machines add their colour layer to it
+  through ItszuLib's `BlockSceneBlock.registerExtra` (the colour of the moment it opens).
