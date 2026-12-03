@@ -3,8 +3,8 @@
   "render_type": "minecraft:cutout",
   "textures": {
     "particle": "femtocraft:block/blockmachineblock_side_color",
-    "side_color": "femtocraft:block/blockmachineblock_side_color",
-    "front_color": "femtocraft:block/blockmachineblock_front_color"
+    "side_color": "femtocraft:block/machine_lights_side",
+    "front_color": "femtocraft:block/machine_lights_front"
   },
   "elements": [
     {

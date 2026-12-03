@@ -119,6 +119,25 @@ def chip_nodes():
         write_png(os.path.join(ASSETS, "textures", "block", f"chip_node_{kind}.png"), doubled)
 
 
+# The machine lights' textures (machine_lights_model): the colour layer's ring grown by one texel. The renderer draws
+# that layer a hair behind the baked base cube, whose holes match the ring exactly, and the two passes round the shared
+# edges differently, so an exact fit leaves one-pixel cracks. Grown, the ring reaches under the base around each hole.
+MACHINE_LIGHTS = {"machine_lights_side": "blockmachineblock_side_color", "machine_lights_front": "blockmachineblock_front_color"}
+
+
+def machine_lights_textures():
+    for name, source in MACHINE_LIGHTS.items():
+        src = read_png(os.path.join(ASSETS, "textures", "block", f"{source}.png"))
+        h, w = len(src), len(src[0])
+        lit = next(p for row in src for p in row if p[3])
+
+        def near(x, y):
+            return any(src[j][i][3] for j in range(max(y - 1, 0), min(y + 2, h)) for i in range(max(x - 1, 0), min(x + 2, w)))
+
+        rows = [[src[y][x] if src[y][x][3] else lit if near(x, y) else (0, 0, 0, 0) for x in range(w)] for y in range(h)]
+        write_png(os.path.join(ASSETS, "textures", "block", f"{name}.png"), rows)
+
+
 def tex(name):
     return f"{NS}:block/{name}"
 
@@ -714,12 +733,13 @@ def machine_model(front, with_color=True):
 def machine_lights_model(facing):
     """
     The lit machines' colour layer alone (client/ObjParts.machineLights), its front colour towards [facing], drawn by
-    their renderer in the effect's colour. A hair inside the block, so it never fights the baked base cube in front of it.
+    their renderer in the effect's colour. A hair inside the block, so it never fights the baked base cube in front of it,
+    with its ring grown by a texel (machine_lights_textures) so no crack opens at the edges of the base's holes.
     """
     faces = ["north", "south", "east", "west", "up", "down"]
     e = 0.01
     return {"parent": "minecraft:block/block", "render_type": "minecraft:cutout",
-            "textures": {"particle": tex(MACHINE_SIDE_COLOR), "side_color": tex(MACHINE_SIDE_COLOR), "front_color": tex(MACHINE_FRONT_COLOR)},
+            "textures": {"particle": tex(MACHINE_SIDE_COLOR), "side_color": tex("machine_lights_side"), "front_color": tex("machine_lights_front")},
             "elements": [{"from": [e, e, e], "to": [16 - e, 16 - e, 16 - e], "shade": False,
                           "faces": {d: {"texture": "#front_color" if d == facing else "#side_color", "tintindex": 0} for d in faces}}]}
 
@@ -1054,6 +1074,7 @@ def main():
     lang = dict(LANG)
     talents(lang)
     chip_nodes()
+    machine_lights_textures()
     front_glyphs()
     technologies(lang)
     tools = {}
