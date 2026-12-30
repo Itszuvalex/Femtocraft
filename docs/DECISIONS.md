@@ -709,6 +709,8 @@ Built (plan milestone M3, swarming; every number is a first guess, not confirmed
   catches it by hand; its time runs on in an inventory until a hive takes it, and a core that dies there leaves its empty
   shell. Only one at a time: a hive does not swarm again while its last swarm is out there, so one left alone does not fill
   its surroundings with cores.
+- **Experience** (asked for by the maintainer; amount and timing are first guesses). Catching or breaking the small hive
+  drops 10 points, and 5 more per talent of its core. One that dies uncaught gives none.
 - Not built: triggering, preventing, choosing and collecting swarms, and seeing the odds (M4).
 
 Open: whether a full tree costs more than every aspect a team can discover, so a strain can never take everything

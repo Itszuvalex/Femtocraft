@@ -42,12 +42,14 @@ import net.minecraft.resources.Identifier
 import net.minecraft.tags.TagKey
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.EntityType
+import net.minecraft.world.entity.ExperienceOrb
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.Vec3
 import net.minecraft.server.level.ServerPlayer
@@ -599,6 +601,10 @@ object HiveGameTests {
 
     private fun carried(player: Player): List<HiveCore> = (0 until player.inventory.containerSize).mapNotNull { HiveCore.of(player.inventory.getItem(it)) }
 
+    /** The experience lying around the hive, which it takes away. Orbs of one award all differ here, so none merge. */
+    private fun experience(helper: GameTestHelper): Int = helper.level
+        .getEntitiesOfClass(ExperienceOrb::class.java, AABB(helper.absolutePos(HIVE)).inflate(3.0)).sumOf { orb -> orb.value.also { orb.discard() } }
+
     private fun swarms(helper: GameTestHelper) {
         val (player, team) = player(helper, "hive_swarms")
         NaniteHost.contact(player)
@@ -684,6 +690,7 @@ object HiveGameTests {
         cluster.expire(level)
         helper.assertTrue(level.getBlockState(at).isAir, "then it is gone")
         helper.assertItemEntityNotPresent(HiveContent.HIVE_CORE.get())
+        helper.assertValueEqual(experience(helper), 0, "for nobody")
 
         val be = hive(helper, player, core("Growth").copy(expiresAt = now + 1), nanites = 0)
         be.step(level)
@@ -704,16 +711,28 @@ object HiveGameTests {
 
     private fun catches(helper: GameTestHelper) {
         val (player, _) = player(helper, "hive_catches")
-        val loose = core("Fauna").copy(expiresAt = helper.level.gameTime + 1000)
+        val loose = core("Fauna", id("fauna/a"), id("fauna/b")).copy(expiresAt = helper.level.gameTime + 1000)
         val at = SwarmClusterBlock.release(helper.level, helper.absolutePos(HIVE), loose)!!
         helper.assertTrue(!use(helper, player, at) && swarmAt(helper, at) != null && carried(player).isEmpty(), "only a host can")
         NaniteHost.contact(player)
         helper.assertTrue(use(helper, player, at), "a host can")
         helper.assertValueEqual(carried(player), listOf(loose), "it keeps its time")
+        helper.assertValueEqual(experience(helper), 20, "experience for catching it")
 
+        // Broken by a player, the block entity has dropped its core before the block is asked for experience.
         SwarmClusterBlock.release(helper.level, helper.absolutePos(HIVE), loose)
-        helper.level.destroyBlock(at, true)
+        val breaker = helper.makeMockServerPlayerInLevel()
+        breaker.setGameMode(GameType.SURVIVAL)
+        breaker.snapTo(at.center)
+        helper.assertTrue(breaker.gameMode.destroyBlock(at), "broken")
         helper.assertItemEntityPresent(HiveContent.HIVE_CORE.get(), HIVE, 3.0)
+        helper.assertValueEqual(experience(helper), 20, "experience for breaking it")
+
+        // The same after a reload.
+        SwarmClusterBlock.release(helper.level, helper.absolutePos(HIVE), loose)
+        val saved = swarmAt(helper, at)!!.saveWithFullMetadata(helper.level.registryAccess())
+        val loaded = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(at, helper.level.getBlockState(at), saved, helper.level.registryAccess()) as SwarmClusterBlockEntity
+        helper.assertValueEqual(loaded.experience, 20, "after a reload")
         helper.succeed()
     }
 
@@ -723,6 +742,7 @@ object HiveGameTests {
         val hive = helper.absolutePos(HIVE)
         helper.assertTrue(SwarmClusterBlock.release(helper.level, hive, loose, 1) == null, "no room")
         helper.assertItemEntityPresent(HiveContent.HIVE_CORE.get(), HIVE.above(), 2.0)
+        helper.assertValueEqual(experience(helper), 10, "with its experience")
         val free = HIVE.offset(1, 0, 1)
         helper.setBlock(free, Blocks.SHORT_GRASS)
         helper.setBlock(HIVE.west(), Blocks.WATER)

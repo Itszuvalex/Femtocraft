@@ -113,6 +113,12 @@ class SwarmsTest {
     }
 
     @Test
+    fun Experience_GrowsWithTheTalents() {
+        assertEquals(10, Swarms.experience(core.copy(talents = emptyList())))
+        assertEquals(20, Swarms.experience(core.copy(talents = listOf(barbs, deep))))
+    }
+
+    @Test
     fun Core_DiesAtItsTime() {
         assertTrue(!core.isDead(Long.MAX_VALUE), "one from a hive never does")
         val loose = core.copy(expiresAt = 100)

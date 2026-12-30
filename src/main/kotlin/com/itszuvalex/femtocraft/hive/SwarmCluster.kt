@@ -19,10 +19,14 @@ import net.minecraft.server.level.ServerLevel
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.sounds.SoundSource
 import net.minecraft.world.InteractionResult
+import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.item.ItemEntity
 import net.minecraft.world.entity.player.Player
+import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.BlockGetter
 import net.minecraft.world.level.Level
+import net.minecraft.world.level.LevelAccessor
+import net.minecraft.world.level.block.entity.BlockEntity
 import net.minecraft.world.level.block.state.BlockBehaviour
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.phys.AABB
@@ -33,7 +37,8 @@ import net.minecraft.world.phys.shapes.VoxelShape
 /**
  * A core that a swarm pushed out of its hive (DECISIONS D29), as a small hive of its own. It dies at the core's
  * [HiveCore.expiresAt], a game time, so also in a chunk that was unloaded meanwhile. A nanite host catches it with a click;
- * broken, it drops the core, which is as short-lived in an inventory ([HiveCoreItem]).
+ * broken, it drops the core, which is as short-lived in an inventory ([HiveCoreItem]). Either way it gives experience
+ * ([Swarms.experience]); one that dies gives none.
  */
 class SwarmClusterBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveContent.SWARM_CLUSTER_BE.get(), pos, state) {
     private val slot = object : ItemStorageArray(1, { markDirty() }) {
@@ -44,6 +49,10 @@ class SwarmClusterBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEnti
     /** The core's archetype, for clients. */
     private var archetype = ""
 
+    /** What catching or breaking it gives. Kept when the core leaves [slot], as a broken block's drops are asked for after that. */
+    var experience = 0
+        private set
+
     init {
         fragList.addInternalFragment(FragData("Swarm", FragData.LEVEL_AND_DESCRIPTION, { scope, output ->
             if (scope == NBTSerializationScope.DESCRIPTION) output.putString("Archetype", archetype) else slot.serialize(output.child("Core"))
@@ -52,6 +61,7 @@ class SwarmClusterBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEnti
             else {
                 slot.deserialize(input.childOrEmpty("Core"))
                 archetype = core()?.archetype ?: ""
+                experience = core()?.let(Swarms::experience) ?: 0
             }
         }))
         fragList.addInternalFragment(FragDropInventory(slot))
@@ -63,6 +73,7 @@ class SwarmClusterBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEnti
     fun hold(core: HiveCore) {
         slot.setSlot(0, IItemStack.of(HiveCore.stack(core)))
         archetype = core.archetype
+        experience = Swarms.experience(core)
         sync()
     }
 
@@ -95,6 +106,7 @@ class SwarmClusterBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEnti
         }
         leave(level)
         player.inventory.placeItemBackInInventory(HiveCore.stack(core))
+        blockState.block.popExperience(level, blockPos, experience)
         val color = core.kind?.color ?: 0xFFFFFF
         FemtoParticles.naniteFlow(level, blockPos.center, player.position().add(0.0, player.bbHeight * .6, 0.0), color, 12)
         level.playSound(null, blockPos, SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.BLOCKS, 1f, .8f)
@@ -121,6 +133,9 @@ class SwarmClusterBlock(properties: BlockBehaviour.Properties) : FemtoEntityBloc
     override fun useWithoutItem(state: BlockState, level: Level, pos: BlockPos, player: Player, hitResult: BlockHitResult): InteractionResult =
         (level.getBlockEntity(pos) as? SwarmClusterBlockEntity)?.onUse(player) ?: InteractionResult.PASS
 
+    override fun getExpDrop(state: BlockState, level: LevelAccessor, pos: BlockPos, blockEntity: BlockEntity?, breaker: Entity?, tool: ItemStack): Int =
+        (blockEntity as? SwarmClusterBlockEntity)?.experience ?: 0
+
     companion object {
         /** How far from its hive a swarm settles. */
         const val RADIUS = 4
@@ -130,7 +145,7 @@ class SwarmClusterBlock(properties: BlockBehaviour.Properties) : FemtoEntityBloc
         private val SHAPE: VoxelShape = box(4.0, 0.0, 4.0, 12.0, 8.0, 12.0)
 
         /**
-         * Puts [core] in the free place nearest to [hive] ([spot]), or drops it there if there is none.
+         * Puts [core] in the free place nearest to [hive] ([spot]), or drops it above the hive, with its experience, if there is none.
          *
          * @return Where it settled; null if it was dropped.
          */
@@ -144,6 +159,7 @@ class SwarmClusterBlock(properties: BlockBehaviour.Properties) : FemtoEntityBloc
             }
             val drop = hive.above().center
             level.addFreshEntity(ItemEntity(level, drop.x, drop.y, drop.z, HiveCore.stack(core)))
+            HiveContent.SWARM_CLUSTER.get().popExperience(level, hive.above(), Swarms.experience(core))
             return null
         }
 

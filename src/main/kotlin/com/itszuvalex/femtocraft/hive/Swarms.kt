@@ -19,6 +19,10 @@ object Swarms {
     /** Ticks a pushed-out core lives without a hive (20 minutes). */
     const val LOOSE_TICKS = 20 * 60 * 20
 
+    /** Experience points for a pushed-out core: this much, and more for each talent it holds. */
+    const val EXPERIENCE = 10
+    const val EXPERIENCE_PER_TALENT = 5
+
     /** Chance that a swarm takes any talent it could, whatever it leans to. */
     const val WILD_CHANCE = .05
 
@@ -38,6 +42,9 @@ object Swarms {
     private const val FIT_WEIGHT = .5
     private const val MIN_STAY = .1
     private const val MAX_STAY = .9
+
+    /** The experience a player gets for [core] once it is pushed out. */
+    fun experience(core: HiveCore): Int = EXPERIENCE + EXPERIENCE_PER_TALENT * core.talents.size
 
     /** The talents [core] could gain by swarming, given what its team has discovered. An Archive core never swarms. */
     fun choices(core: HiveCore, teamAspects: Map<Identifier, Int>, talents: Talents): List<Identifier> =
