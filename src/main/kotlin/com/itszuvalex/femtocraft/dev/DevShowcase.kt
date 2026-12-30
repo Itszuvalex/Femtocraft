@@ -118,6 +118,11 @@ object DevShowcase {
         // 49: a Growth hive told to skip something and not to feed, with its Skipped tab; 50: an Archive core kept from Growth
         Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
         Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
+        // 51: a restless Growth hive; 52: its screen; 53: after it swarmed, with the core pushed out beside it; 54: its screen
+        Vec3(2.6, 1.9, -16.8) to Vec3(1.6, 0.5, -19.5),
+        Vec3(2.6, 1.9, -16.8) to Vec3(1.6, 0.5, -19.5),
+        Vec3(2.6, 1.9, -16.8) to Vec3(1.6, 0.5, -19.5),
+        Vec3(2.6, 1.9, -16.8) to Vec3(1.6, 0.5, -19.5),
     )
 
     private const val ITEMS_VIEW = 22
@@ -538,6 +543,14 @@ object DevShowcase {
             be?.toggleKind("Growth")
             open(hive(9))
         }
+        val swarming = level.getBlockEntity(hive(1)) as? com.itszuvalex.femtocraft.hive.HiveBlockEntity
+        if (view == HIVES_VIEW + 9 && t == 1) p.closeContainer()
+        if (view == HIVES_VIEW + 10 && t == MENU_DELAY) open(hive(1))
+        if (view == HIVES_VIEW + 11 && t == 1) {
+            p.closeContainer()
+            swarming?.hastenSwarm(level)
+        }
+        if (view == HIVES_VIEW + 12 && t == MENU_DELAY) open(hive(1))
     }
 
     private fun host(p: ServerPlayer, level: ServerLevel) {

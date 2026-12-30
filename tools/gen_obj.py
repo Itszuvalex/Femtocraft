@@ -36,7 +36,7 @@ TEX_OUT = os.path.join(ASSETS, "textures", "block", "obj")
 COLOR_OFFSET = 0.004
 
 # Groups (model, group) whose colour layer follows the surface's vertex normals.
-SMOOTH_COLOR = {("nanite_hive", "Sphere001")}
+SMOOTH_COLOR = {("nanite_hive", "Sphere001"), ("swarm_cluster", "Sphere001")}
 
 # Base textures whose holes and unused texels are filled: texture name -> the model whose UVs say what is used.
 FILLED = {"nanite_hive": "nanite_hive", "germination_chamber": "germination_chamber"}
@@ -76,6 +76,8 @@ MODELS = {
     "germination_chamber": ("growth_chamber/growth chamber.obj", (1, 0, 1), 1.0, lambda g: "glass" if g == "Glass" else "base", {"Base", "Middle", "Top", "Sprinkler1", "Sprinkler2", "Sprinkler3"}),
     "crystal_cluster": ("crystal_cluster/crystals.obj", (0.5, 0, 0.5), 0.01, lambda g: "tinted", set()),
     "nanite_hive": ("nanite_hive_small/nanite hive small.obj", (0.5, 0, 0.5), 1.0, lambda g: "base", "all"),
+    # The hive's model at half size.
+    "swarm_cluster": ("nanite_hive_small/nanite hive small.obj", (0.5, 0, 0.5), 0.5, lambda g: "base", "all"),
 }
 
 # out texture name: source png (relative to art/obj_models)

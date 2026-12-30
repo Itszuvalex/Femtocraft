@@ -166,6 +166,12 @@ object TalentStats {
     /** How fast a hive breeds nanites. */
     @JvmField val BREED_RATE = register(TalentStat(id("breed_rate"), TalentStat.Scope.HIVE, 1.0, min = 0.1, percent = true))
 
+    /** How long a hive that can swarm waits before it does, as a share of the usual time. */
+    @JvmField val SWARM_WINDOW = register(TalentStat(id("swarm_window"), TalentStat.Scope.HIVE, 1.0, min = 0.1, percent = true))
+
+    /** The chance that a swarm's new core takes the hive and the old one is pushed out, before their surroundings count. */
+    @JvmField val TAKEOVER = register(TalentStat(id("takeover"), TalentStat.Scope.HIVE, 0.5, percent = true))
+
     @JvmStatic
     fun register(stat: TalentStat): TalentStat {
         require(stats.putIfAbsent(stat.id, stat) == null) { "Talent stat ${stat.id} registered twice" }

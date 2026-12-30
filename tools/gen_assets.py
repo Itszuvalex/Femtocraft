@@ -196,6 +196,8 @@ BLOCKS = {
     "nanite_infuser": ("Nanite Infuser", ("machine", "naniteinfuser_front"), "self", "pickaxe"),
     # --- hive --- (v3's model for a small nanite hive, which v3 never used)
     "hive": ("Nanite Hive", ("obj", "nanite_hive", {"texture": "nanite_hive", "color": "nanite_hive_color"}), "self", "pickaxe"),
+    # The core a swarm pushed out, as the same model at half size; hives place it.
+    "swarm_cluster": ("Nanite Swarm", ("obj", "swarm_cluster", {"texture": "nanite_hive", "color": "nanite_hive_color"}), "none", None, False),
     # --- logistics ---
     "item_repository": ("Item Repository", ("orientable", "blockitemrepository_front", "blockitemrepository_side", "blockitemrepository_top"), "self", "pickaxe"),
     "fluid_repository": ("Fluid Repository", ("orientable", "blockfluidrepository_front", "blockfluidrepository_side", "blockfluidrepository_top"), "self", "pickaxe"),
@@ -579,6 +581,17 @@ LANG = {
     "message.femtocraft.hive.founded": "Your hive has taken its shape: a %s core",
     "message.femtocraft.hive.learned": "Your hive has learned a talent: %s",
     "gui.femtocraft.hive.core": "%s core %s",
+    "message.femtocraft.hive.restless": "Your %s hive at %s is restless: it will swarm soon and gain a talent",
+    "message.femtocraft.hive.swarmed.new_stays": "Your %1$s hive at %2$s has swarmed. A new core with %3$s has taken it over, and the old one hangs at %4$s. Catch it within %5$s minutes to keep it",
+    "message.femtocraft.hive.swarmed.old_stays": "Your %1$s hive at %2$s has swarmed. The old core kept it, and a new one with %3$s hangs at %4$s. Catch it within %5$s minutes to keep it",
+    "message.femtocraft.swarm.not_host": "The swarm slips through your fingers: only a nanite host can catch it",
+    "message.femtocraft.swarm.caught": "Caught a %s core %s. Put it in a hive before it dies",
+    "tooltip.femtocraft.hive_core.loose": "Dies in %s unless you put it in a hive",
+    "tooltip.femtocraft.hive_core.dead": "It has died",
+    "gui.femtocraft.hive.restless": "restless",
+    "gui.femtocraft.hive.restless.tip": "Your team's aspects can carry another talent, so this hive will swarm within minutes. A copy of its core gains one of these, and one of the two cores is pushed out for you to catch:",
+    "gui.femtocraft.hive.loose": "swarm %s",
+    "gui.femtocraft.hive.loose.tip": "A core hangs near this hive. Catch it with a click before its time runs out, and put it in a hive of its own. This hive will not swarm again until it is caught or gone",
     "gui.femtocraft.hive.no_core": "No core",
     "gui.femtocraft.hive.status.empty": "Needs a hive core",
     "gui.femtocraft.hive.status.unclaimed": "Unclaimed: use the hive",
@@ -637,7 +650,7 @@ LANG = {
     "gui.femtocraft.hive.founding.open": "%s",
     "gui.femtocraft.hive.founding.locked": "%s (research %s)",
     "gui.femtocraft.hive.talent.held": "This core has it",
-    "gui.femtocraft.hive.talent.within_reach": "Your team's aspects can carry it",
+    "gui.femtocraft.hive.talent.within_reach": "Your team's aspects can carry it: the next swarm may bring it",
     "gui.femtocraft.hive.aspects.tab": "Asp",
     "gui.femtocraft.hive.aspects.title": "Aspects used",
     "gui.femtocraft.hive.aspects.none": "Nothing discovered yet",
@@ -1154,6 +1167,8 @@ TALENT_STATS = {
     "study_radius": "Study range",
     "study_speed": "Study speed",
     "breed_rate": "Breeding rate",
+    "swarm_window": "Wait to swarm",
+    "takeover": "New core stays",
 }
 
 # Talents (data/femtocraft/femtocraft/talent/<archetype>/<id>.json): archetype, prerequisites, cost, icon, effects,

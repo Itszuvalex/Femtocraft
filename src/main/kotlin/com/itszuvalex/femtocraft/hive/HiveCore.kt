@@ -16,12 +16,18 @@ import net.minecraft.network.chat.Component
 import net.minecraft.network.codec.ByteBufCodecs
 import net.minecraft.network.codec.StreamCodec
 import net.minecraft.resources.Identifier
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.util.ExtraCodecs
+import net.minecraft.world.entity.Entity
+import net.minecraft.world.entity.EquipmentSlot
+import net.minecraft.world.entity.item.ItemEntity
+import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.TooltipFlag
 import net.minecraft.world.item.component.TooltipDisplay
 import net.neoforged.neoforge.registries.DeferredHolder
+import java.util.Optional
 import java.util.UUID
 import java.util.function.Consumer
 
@@ -32,8 +38,11 @@ import java.util.function.Consumer
  * @param id This core, whatever body it is in.
  * @param archetype [NaniteArchetypes] id: Archive until its first study founds it ([found]).
  * @param talents Sorted, without duplicates.
- * @param generation 0 at founding; swarms (plan milestone M3) count up from there.
+ * @param generation 0 at founding; each swarm's copy counts one up ([Swarms.copy]).
  * @param studied How many times this core has studied each subject.
+ * @param parent The core this one swarmed from.
+ * @param temperament How much its swarms lean to or away from each aspect, a little. Players are not told.
+ * @param expiresAt The game time at which it dies, for a core pushed out by a swarm; a hive it is put in saves it ([HiveBlockEntity]).
  */
 data class HiveCore @JvmOverloads constructor(
     val id: UUID,
@@ -41,6 +50,9 @@ data class HiveCore @JvmOverloads constructor(
     val talents: List<Identifier> = emptyList(),
     val generation: Int = 0,
     val studied: Map<Identifier, Int> = emptyMap(),
+    val parent: UUID? = null,
+    val temperament: Map<Identifier, Float> = emptyMap(),
+    val expiresAt: Long? = null,
 ) {
     val kind: NaniteArchetype? get() = NaniteArchetypes.byId(archetype)
 
@@ -59,6 +71,9 @@ data class HiveCore @JvmOverloads constructor(
     /** This core as a fresh one of [archetype]: no talents, first generation. What it studied stays with it. */
     fun found(archetype: String): HiveCore = copy(archetype = archetype, talents = emptyList(), generation = 0)
 
+    /** Whether it was left without a hive for too long. */
+    fun isDead(gameTime: Long): Boolean = expiresAt != null && gameTime >= expiresAt
+
     /** [stat] with this core's talents. */
     fun stat(stat: TalentStat, all: Talents): Double = all.stat(stat, talents)
 
@@ -71,7 +86,12 @@ data class HiveCore @JvmOverloads constructor(
                 Identifier.CODEC.listOf().optionalFieldOf("talents", emptyList()).forGetter(HiveCore::talents),
                 ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("generation", 0).forGetter(HiveCore::generation),
                 Codec.unboundedMap(Identifier.CODEC, ExtraCodecs.POSITIVE_INT).optionalFieldOf("studied", emptyMap()).forGetter(HiveCore::studied),
-            ).apply(i, ::HiveCore)
+                UUIDUtil.CODEC.optionalFieldOf("parent").forGetter { Optional.ofNullable(it.parent) },
+                Codec.unboundedMap(Identifier.CODEC, Codec.FLOAT).optionalFieldOf("temperament", emptyMap()).forGetter(HiveCore::temperament),
+                Codec.LONG.optionalFieldOf("expires_at").forGetter { Optional.ofNullable(it.expiresAt) },
+            ).apply(i) { id, archetype, talents, generation, studied, parent, temperament, expires ->
+                HiveCore(id, archetype, talents, generation, studied, parent.orElse(null), temperament, expires.orElse(null))
+            }
         }
 
         @JvmField
@@ -100,12 +120,35 @@ class HiveCoreItem(properties: Properties) : Item(properties) {
             return
         }
         builder.accept(Component.translatable("tooltip.femtocraft.hive_core.kind", core.archetypeName, core.version).withColor(core.kind?.color ?: 0xAAAAAA))
+        core.expiresAt?.let { expires ->
+            val left = context.level()?.let { ((expires - it.gameTime) / 20).toInt() } ?: return@let
+            builder.accept((if (left > 0) Component.translatable("tooltip.femtocraft.hive_core.loose", time(left)) else Component.translatable("tooltip.femtocraft.hive_core.dead")).withStyle(ChatFormatting.RED))
+        }
         val talents = context.registries()?.lookup(Talents.KEY)?.orElse(null)
         for (id in core.talents) {
             val name = talents?.get(net.minecraft.resources.ResourceKey.create(Talents.KEY, id))?.orElse(null)?.value()?.displayName(id)
             builder.accept(Component.translatable("tooltip.femtocraft.hive_core.talent", name ?: Component.literal(id.toString())).withStyle(ChatFormatting.AQUA))
         }
         builder.accept(Component.translatable("tooltip.femtocraft.hive_core.studied", core.studied.size).withStyle(ChatFormatting.GRAY))
+    }
+
+    /** A core caught from a swarm dies on whoever carries it, leaving its shell. In a chest, it does once it is taken out. */
+    override fun inventoryTick(stack: ItemStack, level: ServerLevel, owner: Entity, slot: EquipmentSlot?) {
+        if (level.gameTime % 20 != 0L || HiveCore.of(stack)?.isDead(level.gameTime) != true) return
+        val inventory = (owner as? Player)?.inventory ?: return
+        for (i in 0 until inventory.containerSize) if (inventory.getItem(i) === stack) inventory.setItem(i, ItemStack(HiveContent.HIVE_CORE_SHELL.get()))
+    }
+
+    /** ...or on the ground. */
+    override fun onEntityItemUpdate(stack: ItemStack, entity: ItemEntity): Boolean {
+        val level = entity.level()
+        if (!level.isClientSide && HiveCore.of(stack)?.isDead(level.gameTime) == true) entity.item = ItemStack(HiveContent.HIVE_CORE_SHELL.get())
+        return false
+    }
+
+    companion object {
+        /** [seconds] as minutes and seconds. */
+        fun time(seconds: Int): String = "%d:%02d".format(java.util.Locale.ROOT, seconds / 60, seconds % 60)
     }
 }
 

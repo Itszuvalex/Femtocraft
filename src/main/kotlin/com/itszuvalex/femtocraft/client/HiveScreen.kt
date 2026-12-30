@@ -4,10 +4,12 @@ import com.itszuvalex.femtocraft.hive.Aspects
 import com.itszuvalex.femtocraft.hive.Discoveries
 import com.itszuvalex.femtocraft.hive.HiveBlockEntity
 import com.itszuvalex.femtocraft.hive.HiveCore
+import com.itszuvalex.femtocraft.hive.HiveCoreItem
 import com.itszuvalex.femtocraft.hive.HiveCoreShellItem
 import com.itszuvalex.femtocraft.hive.HiveMenu
 import com.itszuvalex.femtocraft.hive.HiveStatus
 import com.itszuvalex.femtocraft.hive.HiveSubjects
+import com.itszuvalex.femtocraft.hive.Swarms
 import com.itszuvalex.femtocraft.host.HostStrains
 import com.itszuvalex.femtocraft.host.NaniteArchetype
 import com.itszuvalex.femtocraft.host.NaniteArchetypes
@@ -195,7 +197,13 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
         val heading = if (!shell.isEmpty) Component.translatable("gui.femtocraft.hive.shell", HiveCoreShellItem.fill(shell), HiveCoreShellItem.COST)
         else if (core == null) Component.translatable("gui.femtocraft.hive.no_core")
         else Component.translatable("gui.femtocraft.hive.core", core.archetypeName.copy().withColor(core.kind?.color ?: TEXT), core.version)
-        line(graphics, heading, 32, 18)
+        val swarm = when {
+            menu.looseSeconds >= 0 -> Component.translatable("gui.femtocraft.hive.loose", HiveCoreItem.time(menu.looseSeconds)).withStyle(ChatFormatting.AQUA)
+            menu.restless -> Component.translatable("gui.femtocraft.hive.restless").withStyle(ChatFormatting.LIGHT_PURPLE)
+            else -> null
+        }
+        line(graphics, if (swarm == null) heading else heading.append(", ").append(swarm), 32, 18, BUTTON_W + 4)
+        if (swarm != null) swarmTip(graphics, core, mouseX, mouseY)
         line(graphics, statusLine(), 32, 28, BUTTON_W + 4)
         progress(graphics, 8, 40, WIDTH - 16, 3, menu.progress, (core?.kind ?: NaniteArchetypes.ARCHIVE).color or (0xFF shl 24))
         if (founded() != null) {
@@ -203,6 +211,18 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
             eats(graphics, core!!, mouseX, mouseY)
         } else if (core != null || !menu.shell().isEmpty) feeder(graphics)
         if (founded() != null || menu.bred.isNotEmpty()) bred(graphics, core, mouseX, mouseY)
+    }
+
+    /** What the swarm in the heading means, and what the next one may bring. */
+    private fun swarmTip(graphics: GuiGraphicsExtractor, core: HiveCore?, mouseX: Int, mouseY: Int) {
+        if (mouseX - leftPos !in 32 until WIDTH - 8 - BUTTON_W || mouseY - topPos !in 18 until 27) return
+        val loose = menu.looseSeconds >= 0
+        val lines = font.split(Component.translatable(if (loose) "gui.femtocraft.hive.loose.tip" else "gui.femtocraft.hive.restless.tip"), 200).toMutableList()
+        val talents = talents()
+        if (!loose && core != null) for (id in Swarms.choices(core, teamAspects(), talents)) {
+            lines += Component.literal("  ").append(talents[id]?.displayName(id) ?: Component.literal(id.toString())).withStyle(ChatFormatting.AQUA).visualOrderText
+        }
+        graphics.setTooltipForNextFrame(font, lines, mouseX, mouseY)
     }
 
     /** Whose Archive nanites the core is using, in their colour. */

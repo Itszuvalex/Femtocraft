@@ -12,7 +12,7 @@ a special talent directly (decided 2026-12-30 over D29's talent library).
 talent bonuses from the hive it is linked to, one link per archetype of nanite it consumes; a host is a walking hive
 for the machines they feed directly. See [Nanite shells and hive links](#nanite-shells-and-hive-links).
 
-Built so far: H (H1 to H5), M0, M1 and M2. M2 differs from the text below in a few places:
+Built so far: H (H1 to H5), M0, M1, M2 and M3. M2 differs from the text below in a few places:
 
 - The core shell fills in the hive, from a host nearby. Archive nanites only build and found a core; after that a hive
   breeds from food of its kind (`HiveFoods`) or power, and studies with its own nanites (DECISIONS D29).
@@ -20,8 +20,18 @@ Built so far: H (H1 to H5), M0, M1 and M2. M2 differs from the text below in a f
   mid-study, so there is no `HiveStudyPayload`; ItszuLib's `KnowledgeLearnedEvent` serves as the discovery event.
 - The core comes out through the hive's screen, and the hive is claimed on first use, not when a core is seated.
 - Repeat studies, and those of subjects the team knows, only happen while the hive holds a reserve of 50.
-- `HiveCore` has no `temperament`, `parent` or `expiresAt` yet; they come with swarming (M3) as optional fields. The rules
-  are in `Hives` rather than `HiveCores`, and the hive is one block entity rather than the fragments listed.
+- The rules are in `Hives` rather than `HiveCores`, and the hive is one block entity rather than the fragments listed.
+
+M3 follows [Swarming](#swarming), its numbers included (all still to be confirmed), except:
+
+- The rules are in `Swarms`. Its stats are `swarm_window` and `takeover` (the chance itself, 50%, rather than a bias on it);
+  no talent changes them yet.
+- A hive gets ready for its next swarm only once the core it pushed out last is caught, dead or gone.
+- A swarm that finds nothing to stand on within 4 blocks hangs in the air; the core only drops as an item if there is no
+  empty block at all. Broken, a swarm drops its core.
+- The hive's team is told in chat when it grows restless and when it swarms (with the place), instead of a line in the host
+  overlay. The hive's screen says so too, and how long the pushed-out core has left.
+- Cores founded before M3 have no temperament.
 
 The plan is split into milestones that each end in a working, tested state (`./gradlew build`
 and `./gradlew runGameTestServer` in both repos), sized for one pull request each.

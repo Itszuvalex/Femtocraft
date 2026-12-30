@@ -16,6 +16,9 @@ import com.itszuvalex.femtocraft.hive.HiveRecord
 import com.itszuvalex.femtocraft.hive.HiveRegistry
 import com.itszuvalex.femtocraft.hive.HiveStatus
 import com.itszuvalex.femtocraft.hive.HiveSubjects
+import com.itszuvalex.femtocraft.hive.SwarmClusterBlock
+import com.itszuvalex.femtocraft.hive.SwarmClusterBlockEntity
+import com.itszuvalex.femtocraft.hive.Swarms
 import com.itszuvalex.femtocraft.host.HostStrains
 import com.itszuvalex.femtocraft.host.NaniteArchetype
 import com.itszuvalex.femtocraft.host.NaniteArchetypes
@@ -80,6 +83,12 @@ object HiveGameTests {
         DevGameTests.test("hive_store_round_trips", body = ::store)
         DevGameTests.test("hive_keeps_a_study_through_a_reload", body = ::reload)
         DevGameTests.test("another_teams_hive_is_closed", body = ::closed)
+        DevGameTests.test("hive_swarms_and_the_other_core_is_caught", body = ::swarms)
+        DevGameTests.test("hive_without_affordable_talents_stays_calm", body = ::calm)
+        DevGameTests.test("swarming_hive_goes_on_with_its_study", body = ::swarmsMidStudy)
+        DevGameTests.test("pushed_out_core_dies_unless_a_hive_takes_it", body = ::expires)
+        DevGameTests.test("swarm_is_caught_by_hosts_and_drops_when_broken", body = ::catches)
+        DevGameTests.test("swarm_settles_nearby_or_drops", body = ::settles)
         DevGameTests.test("hive_archetypes_are_unlocked_by_real_technologies", body = ::unlocks)
     }
 
@@ -570,6 +579,154 @@ object HiveGameTests {
         be.slot.setSlot(0, IItemStack.Empty)
         helper.assertTrue(!use(stranger, HiveCore.stack(core("Fauna"))), "cannot put a core in")
         helper.assertTrue(be.core() == null && !stranger.mainHandItem.isEmpty, "and keeps it")
+        helper.succeed()
+    }
+
+    // Swarming
+
+    private val QUICK = id("growth/quick_harvest")
+
+    private fun know(helper: GameTestHelper, team: UUID, vararg subjects: String) =
+        subjects.forEach { TeamKnowledge.learn(helper.level.server, team, Discoveries.CATEGORY, id(it)) }
+
+    private fun swarmAt(helper: GameTestHelper, pos: BlockPos) = helper.level.getBlockEntity(pos) as? SwarmClusterBlockEntity
+
+    /** Uses the block at [at] (in the level) with an empty hand. */
+    private fun use(helper: GameTestHelper, player: Player, at: BlockPos): Boolean {
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY)
+        return helper.level.getBlockState(at).useWithoutItem(helper.level, player, BlockHitResult(at.center, Direction.UP, at, false)).consumesAction()
+    }
+
+    private fun carried(player: Player): List<HiveCore> = (0 until player.inventory.containerSize).mapNotNull { HiveCore.of(player.inventory.getItem(it)) }
+
+    private fun swarms(helper: GameTestHelper) {
+        val (player, team) = player(helper, "hive_swarms")
+        NaniteHost.contact(player)
+        val old = core("Growth").withStudy(id("growth/wheat"))
+        val be = hive(helper, player, old)
+        be.step(helper.level)
+        helper.assertTrue(be.swarm == null && !be.view.restless, "nothing to gain yet")
+        know(helper, team, "growth/wheat")
+        be.step(helper.level)
+        val now = helper.level.gameTime
+        helper.assertTrue(be.swarm!!.at in now + Swarms.MIN_WAIT..now + Swarms.MAX_WAIT, "it swarms within the window")
+        helper.assertTrue(be.view.restless, "and shows it")
+        repeat(20) { be.step(helper.level) }
+        helper.assertValueEqual(be.core()!!, old, "not before")
+
+        helper.assertTrue(be.hastenSwarm(helper.level), "its time comes")
+        be.step(helper.level)
+        val loose = be.loose!!
+        val out = swarmAt(helper, loose.pos)!!.core()!!
+        val cores = listOf(be.core()!!, out).sortedBy { it.generation }
+        helper.assertValueEqual(cores[0].copy(expiresAt = null), old, "the old core")
+        helper.assertValueEqual(cores[1].talents, listOf(QUICK), "the new one has the only talent they could afford")
+        helper.assertValueEqual(listOf(cores[1].generation, cores[1].parent, cores[1].studied), listOf(1, old.id, old.studied), "and is its copy")
+        helper.assertValueEqual(out.expiresAt!!, now + Swarms.LOOSE_TICKS, "the one pushed out has only so long")
+        helper.assertTrue(be.core()!!.expiresAt == null, "the other has not")
+        helper.assertValueEqual(be.looseTicks()!!, Swarms.LOOSE_TICKS, "the hive knows")
+
+        // One at a time, also after a reload.
+        know(helper, team, "growth/carrots", "growth/potatoes")
+        be.step(helper.level)
+        helper.assertTrue(be.swarm == null, "it waits for the last swarm")
+        val saved = be.saveWithFullMetadata(helper.level.registryAccess())
+        val loaded = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(helper.absolutePos(HIVE), helper.getBlockState(HIVE), saved, helper.level.registryAccess()) as HiveBlockEntity
+        helper.assertValueEqual(loaded.loose!!, loose, "saved")
+        helper.assertTrue(use(helper, player, loose.pos), "caught")
+        helper.assertValueEqual(carried(player), listOf(out), "in the player's inventory")
+        helper.assertTrue(helper.level.getBlockState(loose.pos).isAir, "nothing stays behind")
+        be.step(helper.level)
+        helper.assertTrue(be.loose == null && be.swarm != null, "ready for the next")
+        be.slot.setSlot(0, IItemStack.Empty)
+        be.step(helper.level)
+        helper.assertTrue(be.swarm == null, "without its core it is not")
+        helper.succeed()
+    }
+
+    private fun calm(helper: GameTestHelper) {
+        val (player, team) = player(helper, "hive_calm")
+        know(helper, team, "growth/wheat")
+        val be = hive(helper, player, core("Growth", QUICK))
+        repeat(10) { be.step(helper.level) }
+        helper.assertTrue(be.swarm == null && !be.hastenSwarm(helper.level), "it has all the aspects can carry")
+        be.slot.setSlot(0, IItemStack.of(HiveCore.stack(HiveCore.fresh())))
+        repeat(10) { be.step(helper.level) }
+        helper.assertTrue(be.swarm == null, "an Archive core never swarms")
+        helper.succeed()
+    }
+
+    private fun swarmsMidStudy(helper: GameTestHelper) {
+        val (player, team) = player(helper, "hive_mid_study")
+        plant(helper, Blocks.CARROTS)
+        know(helper, team, "growth/wheat")
+        val be = hive(helper, player, core("Growth"))
+        run(helper, be, 60) { (be.study?.progress ?: 0.0) > 50 }
+        val progress = be.study!!.progress
+        be.hastenSwarm(helper.level)
+        be.step(helper.level)
+        helper.assertTrue(be.loose != null, "swarmed")
+        helper.assertValueEqual(be.study!!.core, be.core()!!.id, "whichever core stays")
+        be.step(helper.level)
+        helper.assertTrue(be.study!!.progress > progress, "goes on with the study")
+        helper.succeed()
+    }
+
+    private fun expires(helper: GameTestHelper) {
+        val (player, _) = player(helper, "hive_expires")
+        val level = helper.level
+        val now = level.gameTime
+        val at = SwarmClusterBlock.release(level, helper.absolutePos(HIVE), core("Growth").copy(expiresAt = now + 1))!!
+        val cluster = swarmAt(helper, at)!!
+        cluster.expire(level)
+        helper.assertTrue(swarmAt(helper, at) != null, "it lives until then")
+        cluster.hold(core("Growth").copy(expiresAt = now))
+        cluster.expire(level)
+        helper.assertTrue(level.getBlockState(at).isAir, "then it is gone")
+        helper.assertItemEntityNotPresent(HiveContent.HIVE_CORE.get())
+
+        val be = hive(helper, player, core("Growth").copy(expiresAt = now + 1), nanites = 0)
+        be.step(level)
+        helper.assertTrue(be.core()!!.expiresAt == null, "a hive saves it")
+        be.slot.setSlot(0, IItemStack.of(HiveCore.stack(core("Growth").copy(expiresAt = now))))
+        be.step(level)
+        helper.assertTrue(be.core() == null && !be.shell().isEmpty, "but not one that has died")
+
+        player.inventory.setItem(3, HiveCore.stack(core("Growth").copy(expiresAt = now)))
+        player.inventory.setItem(4, HiveCore.stack(core("Growth").copy(expiresAt = now + 1000)))
+        player.inventory.setItem(5, HiveCore.stack(core("Growth")))
+        helper.succeedWhen {
+            for (i in 3..5) player.inventory.getItem(i).inventoryTick(level, player, null)
+            helper.assertTrue(player.inventory.getItem(3).`is`(HiveContent.HIVE_CORE_SHELL.get()), "carried, it leaves its shell")
+            helper.assertValueEqual(carried(player).size, 2, "the others live")
+        }
+    }
+
+    private fun catches(helper: GameTestHelper) {
+        val (player, _) = player(helper, "hive_catches")
+        val loose = core("Fauna").copy(expiresAt = helper.level.gameTime + 1000)
+        val at = SwarmClusterBlock.release(helper.level, helper.absolutePos(HIVE), loose)!!
+        helper.assertTrue(!use(helper, player, at) && swarmAt(helper, at) != null && carried(player).isEmpty(), "only a host can")
+        NaniteHost.contact(player)
+        helper.assertTrue(use(helper, player, at), "a host can")
+        helper.assertValueEqual(carried(player), listOf(loose), "it keeps its time")
+
+        SwarmClusterBlock.release(helper.level, helper.absolutePos(HIVE), loose)
+        helper.level.destroyBlock(at, true)
+        helper.assertItemEntityPresent(HiveContent.HIVE_CORE.get(), HIVE, 3.0)
+        helper.succeed()
+    }
+
+    private fun settles(helper: GameTestHelper) {
+        val loose = core("Growth").copy(expiresAt = helper.level.gameTime + 1000)
+        for (at in BlockPos.betweenClosed(HIVE.offset(-1, -1, -1), HIVE.offset(1, 1, 1))) helper.setBlock(at, Blocks.STONE)
+        val hive = helper.absolutePos(HIVE)
+        helper.assertTrue(SwarmClusterBlock.release(helper.level, hive, loose, 1) == null, "no room")
+        helper.assertItemEntityPresent(HiveContent.HIVE_CORE.get(), HIVE.above(), 2.0)
+        val free = HIVE.offset(1, 0, 1)
+        helper.setBlock(free, Blocks.SHORT_GRASS)
+        helper.setBlock(HIVE.west(), Blocks.WATER)
+        helper.assertValueEqual(SwarmClusterBlock.release(helper.level, hive, loose, 1)!!, helper.absolutePos(free), "in the grass, not in the water")
         helper.succeed()
     }
 

@@ -54,7 +54,7 @@ object FemtoTints {
         event.register(listOf(ColorableTint(CHAMBER_DEFAULT)), IndustryContent.GERMINATION_CHAMBER.get())
         event.register(listOf(GlowStickTint), PowerContent.GLOW_STICK.get())
         event.register(listOf(ColorableTint(COMPUTATION_CONDUIT_DEFAULT)), com.itszuvalex.femtocraft.computation.ComputationContent.COMPUTATION_CONDUIT.get())
-        event.register(listOf(ColorableTint(HIVE_DEFAULT)), HiveContent.HIVE.get())
+        event.register(listOf(ColorableTint(HIVE_DEFAULT)), HiveContent.HIVE.get(), HiveContent.SWARM_CLUSTER.get())
         // The lit machines' colour layer is drawn by FemtoRenderers.MachineLightsRenderer (DECISIONS D32).
         event.register(listOf(ColorableTint(MACHINE_DEFAULT)), com.itszuvalex.femtocraft.computation.ComputationContent.ARCHIVE_INTERFACE.get())
     }

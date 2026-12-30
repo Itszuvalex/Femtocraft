@@ -72,6 +72,11 @@ object DevShowcaseClient {
                 panelOpenedFor = screen
                 screen.panels().getOrNull(1)?.let(screen::togglePanel)
             }
+            // The swarmed hive's screen shows its stats tab.
+            if (screen != null && screen !== panelOpenedFor && DevShowcase.currentView == DevShowcase.HIVES_VIEW + 12) {
+                panelOpenedFor = screen
+                screen.panels().getOrNull(2)?.let(screen::togglePanel)
+            }
             // The lights view opens the colour tab.
             if (screen != null && screen !== panelOpenedFor && DevShowcase.currentView == DevShowcase.LIGHTS_VIEW) {
                 panelOpenedFor = screen
