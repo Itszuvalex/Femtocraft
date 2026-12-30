@@ -21,6 +21,8 @@ logistics and cybermaterial "rifts" in the world. It is built on the ItszuLib li
 ## Build and run
 
 ```bash
+tools/dev.sh [-b <branch>] [gradle args]  # clone ItszuLib if missing, switch both repos, enter the dev shell if
+                                # needed, run the client or the given tasks (Windows: tools\dev.ps1)
 ./gradlew build                 # compile ItszuLib + Femtocraft, unit tests, jar (build/libs/femtocraft-<version>.jar)
 ./gradlew test                  # JUnit unit tests only
 ./gradlew runGameTestServer     # in-game tests; exits non-zero if a required test fails
@@ -69,18 +71,11 @@ Mod metadata is generated from `src/main/templates/META-INF/neoforge.mods.toml` 
 ## Machine notes
 
 Machine-specific JDK settings go in the user-level `~/.gradle/gradle.properties` (or `$GRADLE_USER_HOME/gradle.properties`),
-never in the project's `gradle.properties`. NixOS can't run the generic-Linux JDKs Gradle downloads, so point it at Nix
-JDKs there:
-
-```properties
-org.gradle.java.home=/home/cchharris/.gradle/jdks/jdk25
-org.gradle.java.installations.paths=/home/cchharris/.gradle/jdks/jdk25,/home/cchharris/.gradle/jdks/jdk21
-org.gradle.java.installations.auto-download=false
-```
+never in the project's `gradle.properties`. NixOS can't run the generic-Linux JDKs Gradle downloads; there the dev shell below provides both JDKs, so nothing is needed in that file.
 
 On the maintainer's Windows machine `GRADLE_USER_HOME` is under scoop (`~/scoop/apps/gradle/current/.gradle`), not `~/.gradle`.
 
-On NixOS, run Gradle inside the repo's dev shell (`flake.nix`): `nix develop`, or direnv with a local `.envrc` containing `use flake` (`.envrc` is not committed). It puts JDK 25 on `PATH`/`JAVA_HOME`, Python 3 for `tools/`, and the native libraries the dev client loads on `LD_LIBRARY_PATH`. Without it, `runClient` fails with `GLX: Failed to load GLX`, because NixOS keeps the GPU drivers in `/run/opengl-driver/lib` with no GL dispatcher on the loader path. Other platforms ignore the flake.
+On NixOS, or any x86-64 Linux with Nix and no Java, run Gradle inside the repo's dev shell (`flake.nix`): `nix develop`, or direnv, whose committed `.envrc` loads it once you `direnv allow` (it does nothing where Nix is missing). It puts JDK 25 on `PATH`/`JAVA_HOME`, Python 3 for `tools/`, and the native libraries the dev client loads on `LD_LIBRARY_PATH`, and names JDK 25 and 21 in `JDK_25`/`JDK_21`, where Gradle finds them (`org.gradle.java.installations.fromEnv` in `gradle.properties`; unset elsewhere, and then ignored). Without it, `runClient` fails on NixOS with `GLX: Failed to load GLX`, because NixOS keeps the GPU drivers in `/run/opengl-driver/lib` with no GL dispatcher on the loader path. Other platforms ignore the flake.
 
 ## Documentation
 
@@ -149,6 +144,7 @@ src/main/resources/        assets (v3 textures under 26.1 paths, generated model
 tools/gen_assets.py        Generates models, blockstates, item model definitions, loot tables, tags, lang, recipes,
                            worldgen JSON, technologies and placeholder textures from tables; validates texture references
 tools/technologies.json    The tech tree's placeholder technologies (from the 1.7.10 alpha), read by gen_assets.py
+tools/dev.sh/.ps1          One-command setup and run: ItszuLib checkout, matching branches, dev shell, Gradle
 tools/itszulib-ref.sh/.ps1 Builds or runs Femtocraft against an ItszuLib branch, tag or commit (worktrees in .itszulib/)
 tools/gen_obj.py           Converts art/obj_models into models/block/obj/*.obj (blocks, origin at the block's lowest
                            corner; shared femtocraft.mtl) and textures/block/obj/*.png
