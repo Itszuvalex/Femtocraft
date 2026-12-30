@@ -666,7 +666,7 @@ what a core can gain (`Talents.affordable`, `Talents.learn`), `HIVE` stats, and 
 with stubs for Industry and Energy. Hosts can no longer spend talent points outside the Archive tree (those trees were
 empty before), and the host screen shows the other trees with the aspects they need.
 
-Built (plan milestone M2, the hive itself; one block, no swarming yet):
+Built (plan milestone M2, the hive itself; one block):
 
 - **The core** (`HiveCore`, a data component on `femtocraft:hive_core`): id, archetype, talents, generation, what it has
   studied. Made from a crafted hive core shell: put in a hive, it draws 50 Archive nanites, one a second, from a host of the
@@ -695,6 +695,23 @@ Built (plan milestone M2, the hive itself; one block, no swarming yet):
 - All numbers are first guesses: 50 nanites a core, 1 per 100 ticks of study, 1 bred per 200 ticks, what each food gives, 200 power a nanite, the technologies' levels.
 
 Implementation plan (with the defaults it assumes for the open points below): [PLAN-HIVES-ARTS](PLAN-HIVES-ARTS.md).
+
+Built (plan milestone M3, swarming; every number is a first guess, not confirmed by the maintainer):
+
+- **When.** A hive whose team's aspects afford its core another talent grows restless (denser motes, a hum, a chat line to
+  the team) and swarms 2 to 10 minutes later. Its screen lists what it may gain.
+- **What.** The copy gains one affordable talent. All have a chance; those whose aspects match what the hive saw around it
+  count up to 5 times as much, what the core has studied up to 2 more, bent by up to half by the core's hidden temperament.
+  One swarm in 20 ignores all that. What players told the hive to skip does not count as being around it.
+- **Who stays.** Even odds, shifted (10% to 90%) by whose talents fit the surroundings better. Nothing is lost for good by
+  missing a swarm: the hive always keeps one of the two, and can swarm again.
+- **The other core** hangs as a small hive within 4 blocks for 20 minutes of game time, unloaded chunks included. A host
+  catches it by hand; its time runs on in an inventory until a hive takes it, and a core that dies there leaves its empty
+  shell. Only one at a time: a hive does not swarm again while its last swarm is out there, so one left alone does not fill
+  its surroundings with cores.
+- **Experience** (asked for by the maintainer; amount and timing are first guesses). Catching or breaking the small hive
+  drops 10 points, and 5 more per talent of its core. One that dies uncaught gives none.
+- Not built: triggering, preventing, choosing and collecting swarms, and seeing the odds (M4).
 
 Open: whether a full tree costs more than every aspect a team can discover, so a strain can never take everything
 (or whether this-or-that forks alone keep builds distinct); whether trees are direct or this-or-that, and whether a

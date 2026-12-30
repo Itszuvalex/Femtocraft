@@ -124,7 +124,7 @@ src/main/kotlin/com/itszuvalex/femtocraft/
 │                          femtocraft:talent, TalentStats, pure Talents rules), HostStrains (each host's strains,
 │                          talent points), HostStats, HostMenu/HostContent
 ├── hive/                  Nanite hives (DECISIONS D29): the hive (Hive.kt: block, menu), its core (HiveCore), the rules for what
-│                          to study (Hives, pure), what hives eat (HiveFoods), every claimed hive (HiveRegistry); their data: Aspects, HiveSubjects,
+│                          to study (Hives) and for swarming (Swarms; both pure), pushed-out cores (SwarmCluster), what hives eat (HiveFoods), every claimed hive (HiveRegistry); their data: Aspects, HiveSubjects,
 │                          Discoveries (a team's discovered subjects and the aspects they give)
 ├── computation/           Computation (DECISIONS D19): ComputationConduit network (ItszuLib distribution), leaves
 │                          (FragComputationLeaf), mainframe + processors + heat, Archive Interface (FLOPS to research)
@@ -214,7 +214,7 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   `HostStrains.linkStat(player, stat, archetype)` (the Archive: research per nanite). Nanites carry no talents; links
   from machines to hives are planned (docs/PLAN-HIVES-ARTS.md, L1). Add a stat with `TalentStats.register`; add talents in data.
   The host screen (`HostScreen`, key N, `FemtoKeys.HOST`) shows the trees, the nanites carried and the body's stats.
-- **Hive data** (DECISIONS D29, docs/PLAN-HIVES-ARTS.md; swarming and machine links are not built yet): two synced
+- **Hive data** (DECISIONS D29, docs/PLAN-HIVES-ARTS.md; machine links are not built yet): two synced
   datapack registries on ItszuLib's `DataRegistry`, `femtocraft:aspect` (`Aspects`) and `femtocraft:hive_subject`
   (`HiveSubjects`: what blocks, entities or items it matches, which archetypes study it, which it founds, its aspects, a talent
   it `teaches`), generated from `ASPECTS` and `HIVE_SUBJECTS` in `tools/gen_assets.py`. A team's discoveries are ItszuLib team
@@ -235,6 +235,11 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   `Hives.interest`). Clients
   draw the study from the synced `view`. Read a core's stats with `core.stat(stat, talents)`, and other hives through
   `HiveRegistry.forTeam`.
+- **Swarming** (DECISIONS D29): when `Swarms.choices` has a talent for the core, the hive sets `swarm` (when it will happen),
+  and at that time a copy of the core gains one (`Swarms.weights`, `pick`, `copy`), `Swarms.takeover` decides which stays,
+  and the other hangs in a `SwarmClusterBlock` nearby (`loose`; no next swarm until it is gone). `HiveCore.expiresAt` is a
+  game time: compare it, never count ticks; a hive clears it (`settle`). `hastenSwarm` makes a restless hive swarm at once
+  (tests, showcase); in play, `/tick sprint 10m` skips the wait.
 - **Machine lights** (DECISIONS D32): machines with a crystal colour use `crystalColorEffect { ... }`
   (`fragList.addColorEffect`), ItszuLib's colour effect with "From crystal" as its source, so their screens get the
   "Col" colour tab (solid, pulse, fade, cycle length, picker). Test "no colour" with `FragDerivedColor.isNone`. Their

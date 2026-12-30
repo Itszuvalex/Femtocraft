@@ -151,6 +151,30 @@ data class HiveStudy(val subject: Identifier, val target: HiveTarget, val core: 
     }
 }
 
+/** The hive's core [core] can swarm, and will at game time [at]. */
+data class HiveSwarm(val core: UUID, val at: Long) {
+    companion object {
+        @JvmField
+        val CODEC: Codec<HiveSwarm> = RecordCodecBuilder.create { i ->
+            i.group(UUIDUtil.CODEC.fieldOf("core").forGetter(HiveSwarm::core), Codec.LONG.fieldOf("at").forGetter(HiveSwarm::at)).apply(i, ::HiveSwarm)
+        }
+    }
+}
+
+/** The core [core] that the hive's last swarm pushed out, waiting in a [SwarmClusterBlockEntity] at [pos] until it dies. */
+data class LooseCore(val core: UUID, val pos: BlockPos, val expiresAt: Long) {
+    companion object {
+        @JvmField
+        val CODEC: Codec<LooseCore> = RecordCodecBuilder.create { i ->
+            i.group(
+                UUIDUtil.CODEC.fieldOf("core").forGetter(LooseCore::core),
+                BlockPos.CODEC.fieldOf("pos").forGetter(LooseCore::pos),
+                Codec.LONG.fieldOf("expires_at").forGetter(LooseCore::expiresAt),
+            ).apply(i, ::LooseCore)
+        }
+    }
+}
+
 /** A hive's nanites as others see them: the [bred] nanites come out, and nothing goes in. */
 class HiveTank(val bred: NaniteTank) : INaniteTank {
     override val capacity: Int get() = bred.capacity
@@ -185,7 +209,11 @@ class HiveTank(val bred: NaniteTank) : INaniteTank {
  * - A core that has its archetype breeds nanites of it, one every [BREED_TICKS] ticks ([TalentStats.BREED_RATE]), out of
  *   what its kind eats ([HiveFoods]; an Energy hive, power). With feeding turned off ([feeds]) it takes nothing, from a host or from its food.
  *
- * Its core is reported to [HiveRegistry]. Gaining talents from aspects (swarming) is plan milestone M3.
+ * - Once the team's aspects afford its core another talent it grows restless, and after a while it swarms ([Swarms]): a copy
+ *   of the core gains one of those talents, one of the two keeps the hive and the other is pushed out ([SwarmClusterBlock]) to
+ *   be caught before it dies. One swarm at a time: it does not get ready for the next while that core is still out there.
+ *
+ * Its core is reported to [HiveRegistry].
  */
 class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveContent.HIVE_BE.get(), pos, state) {
     @JvmField
@@ -259,6 +287,18 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
         fun beats(other: Candidate): Boolean = compareValuesBy(this, other, Candidate::interest, Candidate::times, Candidate::distance) < 0
     }
 
+    /** When the core will swarm; null while it cannot gain a talent, or its last swarm is still loose. */
+    var swarm: HiveSwarm? = null
+        private set
+
+    /** The core its last swarm pushed out, while it may still be caught. */
+    var loose: LooseCore? = null
+        private set
+
+    /** How many of each subject the last look around found, and what this one has so far: swarms lean on it. */
+    private var around: Map<Identifier, Int> = emptyMap()
+    private val seen = HashMap<Identifier, Int>()
+
     private var best: Candidate? = null
     private var sawLocked = false
     private var sawBlocked = false
@@ -267,8 +307,11 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
     private var missing = 0
     private var reported: HiveRecord? = null
 
-    /** What clients see: the core's archetype, the thing being studied (an entity by its network id) and the [host] feeding it. */
-    data class View(val archetype: String = "", val target: Optional<BlockPos> = Optional.empty(), val entity: Int = -1, val host: Int = -1, val feeds: Boolean = true) {
+    /** What clients see: the core's archetype, the thing being studied (an entity by its network id), the [host] feeding it, and whether it is about to swarm. */
+    data class View(
+        val archetype: String = "", val target: Optional<BlockPos> = Optional.empty(), val entity: Int = -1, val host: Int = -1, val feeds: Boolean = true,
+        val restless: Boolean = false,
+    ) {
         companion object {
             @JvmField
             val CODEC: Codec<View> = RecordCodecBuilder.create { i ->
@@ -278,6 +321,7 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
                     Codec.INT.optionalFieldOf("entity", -1).forGetter(View::entity),
                     Codec.INT.optionalFieldOf("host", -1).forGetter(View::host),
                     Codec.BOOL.optionalFieldOf("feeds", true).forGetter(View::feeds),
+                    Codec.BOOL.optionalFieldOf("restless", false).forGetter(View::restless),
                 ).apply(i, ::View)
             }
         }
@@ -327,6 +371,9 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
         owner?.let { output.store("Owner", UUIDUtil.CODEC, it) }
         slot.serialize(output.child("Core"))
         study?.let { output.store("Study", HiveStudy.CODEC, it) }
+        swarm?.let { output.store("Swarm", HiveSwarm.CODEC, it) }
+        loose?.let { output.store("Loose", LooseCore.CODEC, it) }
+        if (around.isNotEmpty()) output.store("Around", AROUND, around)
         output.putDouble("Breeding", breeding)
         output.putInt("Meal", meal)
         output.putString("MealKind", mealKind)
@@ -344,6 +391,9 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
         owner = input.read("Owner", UUIDUtil.CODEC).orElse(null)
         slot.deserialize(input.childOrEmpty("Core"))
         study = input.read("Study", HiveStudy.CODEC).orElse(null)
+        swarm = input.read("Swarm", HiveSwarm.CODEC).orElse(null)
+        loose = input.read("Loose", LooseCore.CODEC).orElse(null)
+        around = input.read("Around", AROUND).orElse(emptyMap())
         breeding = input.getDoubleOr("Breeding", 0.0)
         meal = input.getIntOr("Meal", 0)
         mealKind = input.getStringOr("MealKind", "")
@@ -451,8 +501,10 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
     fun step(level: ServerLevel) {
         // A core from the creative tab starts here.
         if (core() == null && slot.get(0).toMinecraft().`is`(HiveContent.HIVE_CORE.get())) setCore(HiveCore.fresh())
+        settle(level)
         val core = core()
         if (core == null || study?.core != core.id) endStudy()
+        if (core == null || swarm?.core != core.id) calm()
         val team = team()?.let(ItszuLib.TEAMS.state::team)
         hungry = false
         if (core == null || !core.isUnfounded || study == null) feeder = null
@@ -481,6 +533,28 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
         subjectName = Component.empty()
         missing = 0
     }
+
+    /** A core caught from a swarm lives on in a hive, unless it had died already: then only its shell is left. */
+    private fun settle(level: ServerLevel) {
+        val core = core()?.takeIf { it.expiresAt != null } ?: return
+        if (core.isDead(level.gameTime)) slot.setSlot(0, IItemStack.of(ItemStack(HiveContent.HIVE_CORE_SHELL.get()))) else setCore(core.copy(expiresAt = null))
+    }
+
+    private fun calm() {
+        if (swarm == null) return
+        swarm = null
+        markDirty()
+    }
+
+    /** Makes a restless hive swarm on its next step rather than when it would. @return Whether it is restless. */
+    fun hastenSwarm(level: ServerLevel): Boolean {
+        swarm = swarm?.copy(at = level.gameTime) ?: return false
+        markDirty()
+        return true
+    }
+
+    /** Ticks for which the core pushed out last can still be caught, or null if there is none. */
+    fun looseTicks(): Int? = level?.let { level -> loose?.let { (it.expiresAt - level.gameTime).toInt().coerceAtLeast(0) } }
 
     /** Draws one Archive nanite from the nearest host of [team] who has any. @return Whether there was one. */
     private fun drawFromHost(level: ServerLevel, team: UUID): Boolean {
@@ -539,7 +613,7 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
         val archetype = core()?.archetype ?: if (shell().isEmpty) "" else NaniteArchetypes.ARCHIVE.id
         val now = View(
             archetype, Optional.ofNullable(target?.pos), target?.entity?.map { level.getEntity(it)?.id ?: -1 }?.orElse(-1) ?: -1,
-            feeder?.let { level.getPlayerByUUID(it)?.id } ?: -1, feeds,
+            feeder?.let { level.getPlayerByUUID(it)?.id } ?: -1, feeds, swarm != null,
         )
         if (now == view) return
         view = now
@@ -559,7 +633,57 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
                 feeder = null
                 status = HiveStatus.STUDY_OFF
             } else if (study == null) search() else study()
+            swarm()
         }
+
+        /** Gets ready to swarm, waits, and swarms. Last in a step: the core may be another one after it. */
+        private fun swarm() {
+            val core = core() ?: return
+            if (loose?.let { gone(it) } == true) {
+                loose = null
+                markDirty()
+            }
+            val choices = if (loose == null) Swarms.choices(core, subjects.aspects(known.known), talents) else emptyList()
+            if (choices.isEmpty()) return calm()
+            val ready = swarm?.takeIf { it.core == core.id }
+            if (ready == null) {
+                swarm = HiveSwarm(core.id, level.gameTime + Swarms.wait(core, talents, level.random))
+                markDirty()
+                tell(Component.translatable("message.femtocraft.hive.restless", kindOf(core), blockPos.toShortString()))
+            } else if (level.gameTime >= ready.at) release(core, choices)
+        }
+
+        /** Whether the core pushed out last is dead or caught. */
+        private fun gone(loose: LooseCore): Boolean = level.gameTime >= loose.expiresAt ||
+            (level.isLoaded(loose.pos) && (level.getBlockEntity(loose.pos) as? SwarmClusterBlockEntity)?.core()?.id != loose.core)
+
+        private fun release(core: HiveCore, choices: List<Identifier>) {
+            val random = level.random
+            val shares = Swarms.shares(around.filterKeys { it !in skipped && subjects[it]?.isStudiedBy(core.archetype) == true }.mapValues { it.value.toDouble() }, subjects)
+            val talent = Swarms.pick(Swarms.weights(core, choices, shares, subjects, talents), random) ?: return
+            val copy = Swarms.copy(core, talent, random)
+            val takesOver = random.nextDouble() < Swarms.takeover(core, copy, shares, talents)
+            if (takesOver) {
+                setCore(copy)
+                // It carries on with what the old core was studying.
+                study = study?.copy(core = copy.id)
+            }
+            val out = (if (takesOver) core else copy).copy(expiresAt = level.gameTime + Swarms.LOOSE_TICKS)
+            calm()
+            val at = SwarmClusterBlock.release(level, blockPos, out)
+            loose = at?.let { LooseCore(out.id, it, out.expiresAt!!) }
+            markDirty()
+
+            val color = core.kind?.color ?: 0xFFFFFF
+            FemtoParticles.naniteBurst(level, blockPos.center, color, 3 * BURST)
+            FemtoParticles.naniteFlow(level, blockPos.center, (at ?: blockPos.above()).center, color, 2 * BURST)
+            level.playSound(null, blockPos, SoundEvents.BEEHIVE_EXIT, SoundSource.BLOCKS, 1.5f, .7f)
+            level.playSound(null, blockPos, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, .7f, 1.2f)
+            tell(Component.translatable("message.femtocraft.hive.swarmed.${if (takesOver) "new_stays" else "old_stays"}", kindOf(core), blockPos.toShortString(),
+                talents[talent]?.displayName(talent)?.copy()?.withColor(color) ?: talent.toString(), (at ?: blockPos).toShortString(), Swarms.LOOSE_TICKS / (60 * 20)))
+        }
+
+        private fun kindOf(core: HiveCore): Component = core.archetypeName.copy().withColor(core.kind?.color ?: 0xFFFFFF)
 
         private fun interest(id: Identifier) = Hives.interest(id, core, known, subjects, talents)
 
@@ -604,12 +728,23 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
             sweep.radius = radius
             val side = 2 * radius + 1
             val done = sweep.next(ILevel.of(level), blockPos, maxOf(MIN_SWEEP, side * side * side / PASS_STEPS)) { at ->
-                if (at != blockPos) subjects.index.forBlock(level.getBlockState(at))?.let { consider(it.id, HiveTarget(at.immutable()), at.center) }
+                if (at != blockPos) subjects.index.forBlock(level.getBlockState(at))?.let {
+                    seen.merge(it.id, 1, Int::plus)
+                    consider(it.id, HiveTarget(at.immutable()), at.center)
+                }
             }
             if (!done) return
             for (entity in level.getEntities(null as Entity?, AABB(blockPos).inflate(radius.toDouble())) { it.isAlive }) {
-                subjects.index.forEntity(entity.type)?.let { consider(it.id, HiveTarget(entity.blockPosition(), Optional.of(entity.uuid)), entity.position()) }
+                subjects.index.forEntity(entity.type)?.let {
+                    seen.merge(it.id, 1, Int::plus)
+                    consider(it.id, HiveTarget(entity.blockPosition(), Optional.of(entity.uuid)), entity.position())
+                }
             }
+            if (around != seen) {
+                around = seen.toMap()
+                markDirty()
+            }
+            seen.clear()
             val found = best
             status = when {
                 found == null && sawBlocked -> HiveStatus.BLOCKED
@@ -714,7 +849,9 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
         private fun finish(study: HiveStudy, subject: HiveSubject) {
             val name = subjectName
             val at = study.target.entity.map { level.getEntity(it)?.boundingBox?.center }.orElse(null) ?: study.target.pos.center
-            val next = Hives.studied(study.subject, core, subjects, talents)
+            val studied = Hives.studied(study.subject, core, subjects, talents)
+            val next = if (!core.isUnfounded || studied.isUnfounded) studied
+            else studied.copy(temperament = Swarms.temperament(Swarms.aspectsOf(studied.archetype, talents), level.random))
             setCore(next)
             endStudy()
             status = HiveStatus.SEARCHING
@@ -758,7 +895,10 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
         val level = level ?: return
         val color = NaniteArchetypes.byId(view.archetype)?.color ?: return
         val hive = blockPos.center
-        if (level.random.nextInt(12) == 0) FemtoParticles.show(level, FemtoParticles.orbiting(level.random, AABB(blockPos)), color)
+        if (view.restless) {
+            repeat(2) { FemtoParticles.show(level, FemtoParticles.orbiting(level.random, AABB(blockPos).inflate(level.random.nextDouble() * .4)), color) }
+            if (level.random.nextInt(60) == 0) level.playLocalSound(blockPos, SoundEvents.BEEHIVE_WORK, SoundSource.BLOCKS, 1f, .6f, false)
+        } else if (level.random.nextInt(12) == 0) FemtoParticles.show(level, FemtoParticles.orbiting(level.random, AABB(blockPos)), color)
         if (view.host >= 0) level.getEntity(view.host)?.boundingBox?.let { FemtoParticles.swarmTick(level, it, it.center, hive, NaniteHost.ARCHIVE_COLOR) }
         val subject = when {
             view.entity >= 0 -> level.getEntity(view.entity)?.boundingBox
@@ -808,6 +948,7 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
         @JvmField
         val SKIPPED: Codec<Map<Identifier, Component>> = Codec.unboundedMap(Identifier.CODEC, ComponentSerialization.CODEC)
         private val KINDS: Codec<List<String>> = Codec.STRING.listOf()
+        private val AROUND: Codec<Map<Identifier, Int>> = Codec.unboundedMap(Identifier.CODEC, Codec.INT)
 
         private const val MISSING_TICKS = 200
         private const val ENTITY_LEEWAY = 4.0
@@ -882,6 +1023,14 @@ class HiveMenu(containerId: Int, inventory: Inventory, be: HiveBlockEntity?) :
     var feeds = true
         private set
 
+    /** It will swarm soon. */
+    var restless = false
+        private set
+
+    /** Seconds for which the core pushed out last can still be caught; -1 if there is none. */
+    var looseSeconds = -1
+        private set
+
     /** The host whose Archive nanites the core is using; empty for none. */
     var feeder: Component = Component.empty()
         private set
@@ -906,6 +1055,8 @@ class HiveMenu(containerId: Int, inventory: Inventory, be: HiveBlockEntity?) :
         addSync(MenuSyncs.int({ if (be?.hungry == true) 1 else 0 }, { hungry = it != 0 }))
         addSync(MenuSyncs.int({ if (be?.studies != false) 1 else 0 }, { studies = it != 0 }))
         addSync(MenuSyncs.int({ if (be?.feeds != false) 1 else 0 }, { feeds = it != 0 }))
+        addSync(MenuSyncs.int({ if (be?.swarm != null) 1 else 0 }, { restless = it != 0 }))
+        addSync(MenuSyncs.int({ be?.looseTicks()?.let { it / 20 } ?: -1 }, { looseSeconds = it }))
         addSync(MenuSync({ be?.feederName() ?: Component.empty() }, { feeder = it }, ComponentSerialization.STREAM_CODEC))
         addSync(MenuSync({ be?.tank?.bred?.contents() ?: emptyList() }, { bred = it }, NaniteMachineMenu.LIST))
         addSync(MenuSync({ Optional.ofNullable(be?.study?.subject) }, { subject = it.orElse(null) }, ByteBufCodecs.optional(Identifier.STREAM_CODEC).cast()))
