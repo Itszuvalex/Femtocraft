@@ -99,7 +99,7 @@ object IntegrityGameTests {
 }
 
 /**
- * Nanites in a block entity's tanks, for ItszuLib's content checks: filled with a distinctive amount, measured per strain.
+ * Nanites in a block entity's tanks, for ItszuLib's content checks: filled with a distinctive amount, measured per archetype.
  */
 object NaniteContentsProbe : BlockEntityContents.Probe {
     private fun tanks(be: BlockEntityCore, behaviors: Set<BreakBehavior>) =
@@ -117,7 +117,7 @@ object NaniteContentsProbe : BlockEntityContents.Probe {
     override fun tally(be: BlockEntityCore, behaviors: Set<BreakBehavior>): BlockEntityContents.Tally {
         val counts = java.util.TreeMap<String, Long>()
         for (frag in tanks(be, behaviors)) for (stack in frag.tank.contents()) {
-            counts.merge("nanites:${stack.archetype}/${stack.strain}/${stack.version}", stack.amount.toLong(), Long::plus)
+            counts.merge("nanites:${stack.archetype}", stack.amount.toLong(), Long::plus)
         }
         return BlockEntityContents.Tally(counts)
     }

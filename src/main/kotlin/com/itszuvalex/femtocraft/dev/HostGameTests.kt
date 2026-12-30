@@ -9,12 +9,17 @@ import com.itszuvalex.femtocraft.host.HostMenu
 import com.itszuvalex.femtocraft.host.HostStats
 import com.itszuvalex.femtocraft.host.HostStrains
 import com.itszuvalex.femtocraft.host.NaniteArchetypes
+import com.itszuvalex.femtocraft.host.TalentStats
 import com.itszuvalex.femtocraft.host.Talents
 import com.itszuvalex.femtocraft.nanite.NaniteRegistry
+import com.itszuvalex.femtocraft.nanite.NaniteStack
+import com.itszuvalex.femtocraft.nanite.NaniteTank
 import com.itszuvalex.femtocraft.nanite.PlayerNanites
 import com.itszuvalex.itszulib.ItszuLib
 import com.itszuvalex.itszulib.research.TechTree
 import net.minecraft.core.BlockPos
+import net.minecraft.nbt.NbtOps
+import net.minecraft.nbt.TagParser
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.resources.Identifier
 import net.minecraft.world.entity.player.Player
@@ -22,8 +27,8 @@ import net.minecraft.world.level.GameType
 import java.util.UUID
 
 /**
- * Game tests for the host framework: the talent data, unlocking with research points, strains carried by bred
- * nanites, talents changing the host's body and what machines make of the nanites, and the host screen's menu and
+ * Game tests for the host framework: the talent data, unlocking with research points, bred nanites being
+ * plain shells, talents changing the host's body and what machines they feed make of the nanites, and the host screen's menu and
  * screen request.
  */
 object HostGameTests {
@@ -39,8 +44,9 @@ object HostGameTests {
     fun register() {
         DevGameTests.test("host_talents_load_from_data", body = ::talentsLoad)
         DevGameTests.test("host_unlocks_talents_with_research_points", body = ::unlocks)
-        DevGameTests.test("host_bred_nanites_carry_the_strain", body = ::strainCarried)
-        DevGameTests.test("archive_reads_talents_on_the_nanites_it_draws", body = ::archiveReadsTalents)
+        DevGameTests.test("host_bred_nanites_are_plain_shells", body = ::plainShells)
+        DevGameTests.test("old_nanite_saves_load_as_plain_shells", body = ::oldSaves)
+        DevGameTests.test("archive_reads_the_talents_of_the_host_it_draws_from", body = ::archiveReadsTalents)
         DevGameTests.test("host_reach_talent_extends_machine_reach", body = ::reach)
         DevGameTests.test("host_menu_unlocks_and_resets", body = ::menu)
         DevGameTests.test("host_screen_opens_on_request", body = ::screenRequest)
@@ -66,7 +72,7 @@ object HostGameTests {
         helper.assertTrue(archive.size >= 7, "the Archive tree loaded, ${archive.size} talents")
         helper.assertTrue(talents.problems().isEmpty(), "no data problems: ${talents.problems()}")
         helper.assertValueEqual(talents.layout(NaniteArchetypes.ARCHIVE.id).positions.size, archive.size, "every talent laid out")
-        helper.assertTrue(NaniteArchetypes.ALL.all { NaniteRegistry.isKnown(com.itszuvalex.femtocraft.nanite.NaniteStack(it.id, it.id, com.itszuvalex.femtocraft.nanite.NaniteStrainVersion.ZERO, 1)) },
+        helper.assertTrue(NaniteArchetypes.ALL.all { NaniteRegistry.isKnown(NaniteStack(it.id, 1)) },
             "every archetype is a known nanite")
         helper.succeed()
     }
@@ -91,32 +97,35 @@ object HostGameTests {
         helper.succeed()
     }
 
-    /**
-     * Bred nanites carry the strain's talents at version 0.<count>; nanites bred before a change keep theirs, and a
-     * draw takes either.
-     */
-    private fun strainCarried(helper: GameTestHelper) {
+    /** Nanites bred before and after unlocking talents are the same nanites and stack: talents stay with the host. */
+    private fun plainShells(helper: GameTestHelper) {
         val (player, team) = host(helper, "host_strain")
-        val first = PlayerNanites.tank(player).contents()
-        helper.assertTrue(first.size == 1 && first[0].talents.isEmpty(), "contact nanites carry no talents: $first")
+        helper.assertValueEqual(PlayerNanites.tank(player).contents(), listOf(NaniteRegistry.archive(NaniteHost.REGEN_CAP)), "contact nanites")
         research(helper, team, 3)
         HostStrains.unlock(player, QUICKENED)
         HostStrains.unlock(player, DENSE)
-        NaniteHost.draw(player, 4)
-        NaniteHost.give(player, 2)
-        val contents = PlayerNanites.tank(player).contents()
-        helper.assertValueEqual(contents.size, 2, "old and new nanites do not stack: $contents")
-        val bred = contents.first { it.talents.isNotEmpty() }
-        helper.assertValueEqual(bred.talents, listOf(DENSE, QUICKENED).sorted(), "bred with the strain's talents")
-        helper.assertValueEqual(bred.version.minor, 2, "version 0.2")
-        helper.assertValueEqual(NaniteHost.archiveNanites(player), NaniteHost.REGEN_CAP - 4 + 2, "both count as Archive nanites")
-        val drawn = NaniteHost.drawStacks(player, NaniteHost.REGEN_CAP)
-        helper.assertValueEqual(drawn.sumOf { it.amount }, NaniteHost.REGEN_CAP - 2, "a draw takes either, oldest first")
-        helper.assertTrue(drawn.first().talents.isEmpty(), "oldest first")
+        helper.assertValueEqual(NaniteHost.draw(player, 4), 4, "drawn")
+        helper.assertValueEqual(NaniteHost.give(player, 2), 2, "bred")
+        helper.assertValueEqual(PlayerNanites.tank(player).contents(), listOf(NaniteRegistry.archive(NaniteHost.REGEN_CAP - 4 + 2)), "old and new nanites stack")
+        helper.assertValueEqual(NaniteHost.draw(player, NaniteHost.REGEN_CAP), NaniteHost.REGEN_CAP - 2, "a draw takes what is there")
         helper.succeed()
     }
 
-    /** An Archive gets the research points the drawn nanite's talents say (10, +5 for Dense Thought). */
+    /** A tank saved when nanites carried strains, versions and talents keeps every nanite, merged by archetype. */
+    private fun oldSaves(helper: GameTestHelper) {
+        val saved = TagParser.parseCompoundFully("""{tank:[
+            {arch:"Archive",strain:"Archive",v:{Ma:0,Mi:0},amount:6},
+            {arch:"Archive",strain:"Archive",v:{Ma:0,Mi:2},amount:3,talents:["femtocraft:archive/dense_thought","femtocraft:archive/quickened_breeding"]},
+            {arch:"Dumb",strain:"Dumb",v:{Ma:1,Mi:0},amount:5}]}""")
+        val ops = helper.level.registryAccess().createSerializationContext(NbtOps.INSTANCE)
+        val player = helper.makeMockPlayer(GameType.SURVIVAL)
+        player.setData(PlayerNanites.ATTACHMENT.get(), NaniteTank.LIST.fieldOf("tank").codec().parse(ops, saved).getOrThrow())
+        helper.assertValueEqual(PlayerNanites.tank(player).contents(), listOf(NaniteRegistry.archive(9), NaniteRegistry.dumb(5)), "merged by archetype")
+        helper.assertValueEqual(NaniteHost.draw(player, 9), 9, "and drawn as one stack")
+        helper.succeed()
+    }
+
+    /** An Archive gets the research points the talents of the host it drew from say (10, +5 for Dense Thought). */
     private fun archiveReadsTalents(helper: GameTestHelper) {
         val (player, team) = host(helper, "host_archive")
         research(helper, team, 3)
@@ -128,16 +137,21 @@ object HostGameTests {
         val plain = ArchiveState {}
         plain.claim(player.uuid)
         plain.step(helper.level, listOf(player))
-        helper.assertValueEqual(plain.points, ArchiveState.POINTS_PER_NANITE - ArchiveState.RATE, "a talentless nanite: 10 points")
+        helper.assertValueEqual(plain.points, ArchiveState.POINTS_PER_NANITE - ArchiveState.RATE, "a talentless host: 10 points a nanite")
 
         HostStrains.unlock(player, QUICKENED)
         HostStrains.unlock(player, DENSE)
-        NaniteHost.draw(player, NaniteHost.archiveNanites(player))
-        NaniteHost.give(player, 1)
+        helper.assertValueEqual(HostStrains.linkStat(player, TalentStats.RESEARCH_PER_NANITE, NaniteArchetypes.ARCHIVE), 15.0, "the link stat")
         val dense = ArchiveState {}
         dense.claim(player.uuid)
         dense.step(helper.level, listOf(player))
-        helper.assertValueEqual(dense.points, ArchiveState.POINTS_PER_NANITE + 5 - ArchiveState.RATE, "a Dense Thought nanite: 15 points")
+        helper.assertValueEqual(dense.points, ArchiveState.POINTS_PER_NANITE + 5 - ArchiveState.RATE, "a Dense Thought host: 15 points, from nanites bred before the talent")
+
+        HostStrains.reset(player, NaniteArchetypes.ARCHIVE.id)
+        val reset = ArchiveState {}
+        reset.claim(player.uuid)
+        reset.step(helper.level, listOf(player))
+        helper.assertValueEqual(reset.points, ArchiveState.POINTS_PER_NANITE - ArchiveState.RATE, "10 points again once the talents are reset")
         helper.succeed()
     }
 

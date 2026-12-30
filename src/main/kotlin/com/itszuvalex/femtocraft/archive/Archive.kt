@@ -1,7 +1,8 @@
 package com.itszuvalex.femtocraft.archive
 
+import com.itszuvalex.femtocraft.host.HostStrains
+import com.itszuvalex.femtocraft.host.NaniteArchetypes
 import com.itszuvalex.femtocraft.host.TalentStats
-import com.itszuvalex.femtocraft.host.Talents
 
 import com.itszuvalex.femtocraft.Femtocraft
 import com.itszuvalex.femtocraft.FemtoRegistries
@@ -74,8 +75,8 @@ interface ResearchPort {
     fun needsItems(tech: Identifier): Boolean
 
     /**
-     * Takes one Archive nanite from a host of the team. @return The research points it is worth (by the talents it
-     * carries, [TalentStats.RESEARCH_PER_NANITE]), or 0 if none could be drawn.
+     * Takes one Archive nanite from a host of the team. @return The research points it is worth (by that host's
+     * talents, [TalentStats.RESEARCH_PER_NANITE]), or 0 if none could be drawn.
      */
     fun drawNanite(): Long
 
@@ -95,8 +96,7 @@ private class LiveResearch(private val level: ServerLevel, private val team: UUI
 
     override fun drawNanite(): Long {
         val host = hosts.firstOrNull { ItszuLib.TEAMS.state.teamOf(it.uuid)?.id == team } ?: return 0L
-        val talents = Talents.of(level.registryAccess())
-        return NaniteHost.drawStacksTo(host, 1, level, center).sumOf { talents.stat(TalentStats.RESEARCH_PER_NANITE, it.talents).toLong() * it.amount }
+        return NaniteHost.drawTo(host, 1, level, center) * HostStrains.linkStat(host, TalentStats.RESEARCH_PER_NANITE, NaniteArchetypes.ARCHIVE).toLong()
     }
 
     override fun addProgress(tech: Identifier, amount: Long): Long = TechTree.addProgress(level.server, team, tech, amount)
@@ -109,7 +109,7 @@ private class LiveResearch(private val level: ServerLevel, private val team: UUI
  * Every Archive of a team works on the team's focus: the first technology of Femtocraft's tree in the team's research
  * queue that it can research now ([TechTree.focus]). Every [STEP_TICKS] ticks: if fewer than [RATE] points are
  * buffered, it draws one Archive nanite from the nearest host of the team within [RADIUS] blocks
- * ([NaniteHost.nearbyHosts]) for the points its talents make it worth ([POINTS_PER_NANITE] without any,
+ * ([NaniteHost.nearbyHosts]) for the points that host's talents make it worth ([POINTS_PER_NANITE] without any,
  * [com.itszuvalex.femtocraft.host.TalentStats.RESEARCH_PER_NANITE]), then spends up to [RATE] points on the focus
  * ([TechTree.addProgress], which keeps what is not needed). Points left over go to the next focus. More Archives with
  * more hosts research faster; one host feeds about one Archive.

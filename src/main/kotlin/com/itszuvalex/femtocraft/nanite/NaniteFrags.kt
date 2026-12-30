@@ -97,7 +97,7 @@ class FragNaniteAutoIO @JvmOverloads constructor(
         const val AMOUNT_DEFAULT = 1
 
         /**
-         * Moves up to [amount] nanites, strain by strain, from [from] to [to].
+         * Moves up to [amount] nanites, archetype by archetype, from [from] to [to].
          *
          * @return Amount moved.
          */

@@ -21,8 +21,6 @@ import com.itszuvalex.femtocraft.logistics.NanoPackMenu
 import com.itszuvalex.femtocraft.logistics.NaniteRepositoryBlockEntity
 import com.itszuvalex.itszulib.api.storage.IndexedItemStorage
 import com.itszuvalex.femtocraft.nanite.NaniteRegistry
-import com.itszuvalex.femtocraft.nanite.NaniteStack
-import com.itszuvalex.femtocraft.nanite.NaniteStrainVersion
 import com.itszuvalex.itszulib.api.adapters.IFluidStack
 import com.itszuvalex.itszulib.api.adapters.IItemStack
 import com.itszuvalex.itszulib.api.storage.ItemStorageArray
@@ -53,7 +51,7 @@ object LogisticsGameTests {
     fun register() {
         DevGameTests.test("item_repository_exposes_slots_and_keeps_contents", body = ::itemRepository)
         DevGameTests.test("fluid_repository_fills_from_water_below", body = ::fluidRepository)
-        DevGameTests.test("nanite_repository_holds_one_strain", body = ::naniteRepository)
+        DevGameTests.test("nanite_repository_holds_one_archetype", body = ::naniteRepository)
         DevGameTests.test("conduit_chips_move_items_between_inventories", body = ::conduitMovesItems)
         DevGameTests.test("conduit_channels_keep_items_apart", body = ::conduitChannels)
         DevGameTests.test("conduit_fluid_chips_move_fluid_between_tanks", body = ::conduitMovesFluid)
@@ -137,9 +135,8 @@ object LogisticsGameTests {
 
     private fun naniteRepository(helper: GameTestHelper) {
         val be = helper.place<NaniteRepositoryBlockEntity>(CENTER, LogisticsContent.NANITE_REPOSITORY.get())
-        helper.assertValueEqual(be.naniteTank.fill(NaniteRegistry.dumb(10), true).amount, 0, "first strain fits")
-        val other = NaniteStack("Dumb", "Dumb", NaniteStrainVersion(1, 0), 5)
-        helper.assertValueEqual(be.naniteTank.fill(other, true).amount, 5, "second strain refused")
+        helper.assertValueEqual(be.naniteTank.fill(NaniteRegistry.dumb(10), true).amount, 0, "first archetype fits")
+        helper.assertValueEqual(be.naniteTank.fill(NaniteRegistry.archive(5), true).amount, 5, "second archetype refused")
         helper.assertValueEqual(be.naniteTank.fill(NaniteRegistry.dumb(500), true).amount, 500 - (NaniteRepositoryBlockEntity.VOLUME - 10), "capacity")
         helper.succeed()
     }

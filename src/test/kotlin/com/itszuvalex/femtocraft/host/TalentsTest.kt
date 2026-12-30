@@ -1,7 +1,7 @@
 package com.itszuvalex.femtocraft.host
 
 import com.itszuvalex.femtocraft.nanite.NaniteStack
-import com.itszuvalex.femtocraft.nanite.NaniteStrainVersion
+import com.itszuvalex.femtocraft.nanite.NaniteTank
 import com.mojang.serialization.JsonOps
 import net.minecraft.SharedConstants
 import net.minecraft.resources.Identifier
@@ -115,14 +115,24 @@ class TalentsTest {
     }
 
     @Test
-    fun NaniteStack_TalentsDecideStacking_AndOldSavesLoad() {
-        val plain = NaniteStack(archive, archive, NaniteStrainVersion.ZERO, 5)
-        val talented = plain.copy(talents = listOf(id("a")))
-        assertTrue(plain.isSameStrain(talented))
-        assertFalse(plain.isSameNanite(talented), "different talents do not stack")
-        val json = NaniteStack.CODEC.encodeStart(JsonOps.INSTANCE, talented).getOrThrow()
-        assertEquals(talented, NaniteStack.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow())
-        val old = com.google.gson.JsonParser.parseString("""{"arch":"Archive","strain":"Archive","amount":3}""")
-        assertEquals(plain.withAmount(3), NaniteStack.CODEC.parse(JsonOps.INSTANCE, old).getOrThrow(), "a save from before talents loads talentless")
+    fun NaniteStack_RoundTrips_AndStacksByArchetype() {
+        val stack = NaniteStack(archive, 5)
+        assertTrue(stack.isSameNanite(NaniteStack("archive", 1)), "case-insensitive")
+        assertFalse(stack.isSameNanite(NaniteStack("Dumb", 5)))
+        val json = NaniteStack.CODEC.encodeStart(JsonOps.INSTANCE, stack).getOrThrow()
+        assertEquals(setOf("arch", "amount"), json.asJsonObject.keySet())
+        assertEquals(stack, NaniteStack.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow())
+    }
+
+    @Test
+    fun NaniteTank_OldSaves_MergeByArchetype_LosingNothing() {
+        val old = com.google.gson.JsonParser.parseString("""[
+            {"arch":"Archive","strain":"Archive","amount":3},
+            {"arch":"Dumb","strain":"Dumb","v":{"Ma":1,"Mi":0},"amount":4},
+            {"arch":"Archive","strain":"Archive","v":{"Ma":0,"Mi":1},"amount":8,"talents":["femtocraft:a"]}]""")
+        val tank = NaniteTank(10)
+        tank.setContents(NaniteTank.LIST.parse(JsonOps.INSTANCE, old).getOrThrow())
+        assertEquals(listOf(NaniteStack(archive, 11), NaniteStack("Dumb", 4)), tank.contents(), "merged, even over capacity")
+        assertEquals(15, tank.amount)
     }
 }

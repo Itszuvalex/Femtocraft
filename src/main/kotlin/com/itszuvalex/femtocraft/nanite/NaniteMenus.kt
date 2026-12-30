@@ -13,7 +13,7 @@ import net.minecraft.world.entity.player.Player
 
 /**
  * Nanite extractor and infuser: their slots, battery, progress and nanite tank, plus the player's own nanites. Actions
- * [ACTION_FILL] (player to machine) and [ACTION_DRAIN] (machine to player) move one nanite of each strain, replacing
+ * [ACTION_FILL] (player to machine) and [ACTION_DRAIN] (machine to player) move one nanite of each archetype, replacing
  * v3's `MessageFillNanite`/`MessageDrainNanite` (DECISIONS D11). Port of v3's `ContainerNaniteExtractor`/`Infuser` and
  * `GuiNaniteTank`.
  */

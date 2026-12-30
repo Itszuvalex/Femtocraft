@@ -34,31 +34,31 @@ object PlayerNanites {
     }
 
     /**
-     * Moves one nanite of each strain from the player into [tank] (v3's `MessageFillNanite`).
+     * Moves one nanite of each archetype from the player into [tank] (v3's `MessageFillNanite`).
      *
      * @return Nanites moved.
      */
     fun fill(player: Player, tank: INaniteTank): Int {
         val own = tank(player)
-        val moved = own.contents().sumOf { FragNaniteAutoIO.move(singleStrain(own, it), tank, 1) }
+        val moved = own.contents().sumOf { FragNaniteAutoIO.move(singleArchetype(own, it), tank, 1) }
         if (moved > 0) save(player, own)
         return moved
     }
 
     /**
-     * Moves one nanite of each strain from [tank] to the player (v3's `MessageDrainNanite`).
+     * Moves one nanite of each archetype from [tank] to the player (v3's `MessageDrainNanite`).
      */
     fun drain(player: Player, tank: INaniteTank): Int {
         val own = tank(player)
-        val moved = tank.contents().sumOf { FragNaniteAutoIO.move(singleStrain(tank, it), own, 1) }
+        val moved = tank.contents().sumOf { FragNaniteAutoIO.move(singleArchetype(tank, it), own, 1) }
         if (moved > 0) save(player, own)
         return moved
     }
 
     /**
-     * A view of [tank] that only offers [stack]'s strain.
+     * A view of [tank] that only offers [stack]'s archetype.
      */
-    private fun singleStrain(tank: INaniteTank, stack: NaniteStack): INaniteTank = object : INaniteTank by tank {
+    private fun singleArchetype(tank: INaniteTank, stack: NaniteStack): INaniteTank = object : INaniteTank by tank {
         override fun contents(): List<NaniteStack> = tank.contents().filter { it.isSameNanite(stack) }
     }
 }

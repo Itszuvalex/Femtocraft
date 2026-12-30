@@ -16,66 +16,33 @@ import net.minecraft.world.level.storage.ValueOutput
 import net.neoforged.neoforge.common.util.ValueIOSerializable
 
 /**
- * A strain version. Port of v3's `NaniteStrainVersion` (keys `Ma`/`Mi`).
- */
-data class NaniteStrainVersion(val major: Int, val minor: Int) : Comparable<NaniteStrainVersion> {
-    fun bumpMajor() = NaniteStrainVersion(major + 1, 0)
-    fun bumpMinor() = NaniteStrainVersion(major, minor + 1)
-    override fun compareTo(other: NaniteStrainVersion): Int = compareValuesBy(this, other, { it.major }, { it.minor })
-
-    companion object {
-        @JvmField
-        val ZERO = NaniteStrainVersion(0, 0)
-
-        @JvmField
-        val CODEC: Codec<NaniteStrainVersion> = RecordCodecBuilder.create { i ->
-            i.group(Codec.INT.fieldOf("Ma").forGetter(NaniteStrainVersion::major), Codec.INT.fieldOf("Mi").forGetter(NaniteStrainVersion::minor))
-                .apply(i, ::NaniteStrainVersion)
-        }
-    }
-}
-
-/**
- * An amount of one strain of nanites. Port of v3's `INaniteStack`/`NaniteStack` (keys `arch`, `strain`, `v`,
- * `amount`). Archetypes and strains are named; [NaniteRegistry] knows which exist.
+ * An amount of one archetype of nanites (saved as `arch` and `amount`): a plain shell. Nanites carry no strain, version
+ * or talents of their own; what they do is decided by whoever programs them, the host feeding a machine
+ * ([com.itszuvalex.femtocraft.host.HostStrains.linkStat]) and later the hive it is linked to (DECISIONS D28, D29).
+ * [NaniteRegistry] knows which archetypes exist.
  *
- * [talents] are what the host who bred them had unlocked in their archetype's talent tree
- * ([com.itszuvalex.femtocraft.host.HostStrains]): they travel with the nanites, so whatever receives them (a machine, a
- * tank) acts on them ([com.itszuvalex.femtocraft.host.Talents.stat]). Sorted, without duplicates; saved as `talents`
- * (absent for none, so older saves load as talentless).
+ * Older saves also hold `strain`, `v` and `talents`; they are ignored, and [NaniteTank.setContents] merges the stacks
+ * that differed only in them.
  */
-data class NaniteStack @JvmOverloads constructor(
-    val archetype: String,
-    val strain: String,
-    val version: NaniteStrainVersion,
-    val amount: Int,
-    val talents: List<net.minecraft.resources.Identifier> = emptyList(),
-) {
+data class NaniteStack(val archetype: String, val amount: Int) {
     val isEmpty: Boolean get() = amount <= 0
 
     fun withAmount(amount: Int): NaniteStack = if (amount <= 0) EMPTY else copy(amount = amount)
 
     /**
-     * Same archetype, strain (case-insensitive, as v3), version and talents: nanites that stack.
+     * Same archetype (case-insensitive, as v3): nanites that stack.
      */
-    fun isSameNanite(other: NaniteStack): Boolean = isSameStrain(other) && version == other.version && talents == other.talents
-
-    fun isSameStrain(other: NaniteStack): Boolean =
-        archetype.equals(other.archetype, ignoreCase = true) && strain.equals(other.strain, ignoreCase = true)
+    fun isSameNanite(other: NaniteStack): Boolean = archetype.equals(other.archetype, ignoreCase = true)
 
     companion object {
         @JvmField
-        val EMPTY = NaniteStack("Empty", "Empty", NaniteStrainVersion.ZERO, 0)
+        val EMPTY = NaniteStack("Empty", 0)
 
         @JvmField
         val CODEC: Codec<NaniteStack> = RecordCodecBuilder.create { i ->
             i.group(
                 Codec.STRING.fieldOf("arch").forGetter(NaniteStack::archetype),
-                Codec.STRING.fieldOf("strain").forGetter(NaniteStack::strain),
-                NaniteStrainVersion.CODEC.optionalFieldOf("v", NaniteStrainVersion.ZERO).forGetter(NaniteStack::version),
                 Codec.INT.fieldOf("amount").forGetter(NaniteStack::amount),
-                net.minecraft.resources.Identifier.CODEC.listOf().optionalFieldOf("talents", emptyList())
-                    .xmap({ it.distinct().sorted() }, { it }).forGetter(NaniteStack::talents),
             ).apply(i, ::NaniteStack)
         }
 
@@ -85,8 +52,8 @@ data class NaniteStack @JvmOverloads constructor(
 }
 
 /**
- * The known archetypes and strains. Port of v3's `NaniteRegistry`. v3's only real nanites were the old API's "Dumb"
- * strain, which becomes archetype `Dumb` / strain `Dumb` (DECISIONS D5).
+ * The known archetypes. Port of v3's `NaniteRegistry`, without its strains (DECISIONS D29). v3's only real nanites were
+ * the old API's "Dumb" strain, which becomes archetype `Dumb` (DECISIONS D5).
  */
 object NaniteRegistry {
     const val DUMB = "Dumb"
@@ -97,32 +64,17 @@ object NaniteRegistry {
      */
     const val ARCHIVE = "Archive"
 
-    private val strains = LinkedHashMap<String, MutableSet<String>>()
-
-    init {
-        addArchetype(DUMB)
-        addStrain(DUMB, DUMB)
-        addArchetype(ARCHIVE)
-        addStrain(ARCHIVE, ARCHIVE)
-    }
+    private val archetypes = linkedSetOf(DUMB, ARCHIVE)
 
     fun addArchetype(name: String) {
-        strains.getOrPut(name, ::LinkedHashSet)
+        archetypes += name
     }
 
-    /**
-     * @throws IllegalArgumentException if the archetype is not registered (as v3).
-     */
-    fun addStrain(archetype: String, strain: String) {
-        val set = strains[archetype] ?: throw IllegalArgumentException("Register archetype $archetype before its strain $strain")
-        set += strain
-    }
+    fun isKnown(stack: NaniteStack): Boolean = stack.archetype in archetypes
 
-    fun isKnown(stack: NaniteStack): Boolean = strains[stack.archetype]?.contains(stack.strain) == true
+    fun dumb(amount: Int): NaniteStack = NaniteStack(DUMB, amount)
 
-    fun dumb(amount: Int): NaniteStack = NaniteStack(DUMB, DUMB, NaniteStrainVersion.ZERO, amount)
-
-    fun archive(amount: Int): NaniteStack = NaniteStack(ARCHIVE, ARCHIVE, NaniteStrainVersion.ZERO, amount)
+    fun archive(amount: Int): NaniteStack = NaniteStack(ARCHIVE, amount)
 }
 
 /**
@@ -155,10 +107,10 @@ interface INaniteTank : ValueIOSerializable {
 }
 
 /**
- * A tank holding any number of strains up to a shared [capacity]. Port of v3's `NaniteTank` (saved as a list under
+ * A tank holding any number of archetypes up to a shared [capacity]. Port of v3's `NaniteTank` (saved as a list under
  * `Nanites`).
  *
- * @param accepts Extra filter on what may be filled (the nanite repository only takes the strain it already holds).
+ * @param accepts Extra filter on what may be filled (the nanite repository only takes the archetype it already holds).
  */
 open class NaniteTank @JvmOverloads constructor(
     override val capacity: Int,
@@ -199,9 +151,17 @@ open class NaniteTank @JvmOverloads constructor(
         return held.withAmount(drained)
     }
 
+    /**
+     * Replaces the contents with [stacks], merging those of one archetype (an older save may hold several, which
+     * differed in strain, version or talents). Nothing is dropped, even over [capacity].
+     */
     fun setContents(stacks: List<NaniteStack>) {
         nanites.clear()
-        nanites.addAll(stacks.filter { !it.isEmpty })
+        for (stack in stacks) {
+            if (stack.isEmpty) continue
+            val index = nanites.indexOfFirst { it.isSameNanite(stack) }
+            if (index >= 0) nanites[index] = nanites[index].withAmount(nanites[index].amount + stack.amount) else nanites += stack
+        }
     }
 
     override fun serialize(output: ValueOutput) = output.store(NANITES_KEY, LIST, nanites.toList())

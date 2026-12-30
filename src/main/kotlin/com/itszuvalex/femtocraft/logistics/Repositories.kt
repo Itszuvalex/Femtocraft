@@ -102,7 +102,7 @@ class FluidRepositoryBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockE
 }
 
 /**
- * 250-nanite tank for a single strain, exposed on every face with automatic IO. Port of v3's `TileNaniteRepository`.
+ * 250-nanite tank for a single archetype, exposed on every face with automatic IO. Port of v3's `TileNaniteRepository`.
  */
 class NaniteRepositoryBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(LogisticsContent.NANITE_REPOSITORY_BE.get(), pos, state),
     com.itszuvalex.femtocraft.nanite.NaniteMachine {

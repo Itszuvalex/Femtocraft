@@ -84,8 +84,8 @@ data class Talent @JvmOverloads constructor(
 /**
  * A number talents change: [base] plus what each counted talent adds ([Talents.stat]). A [TalentStat.Scope.HOST] stat
  * describes the host's body and counts every talent the host has unlocked, in any tree ([HostStats]); a
- * [TalentStat.Scope.NANITE] stat describes what nanites do where they end up and counts the talents a nanite stack
- * carries ([com.itszuvalex.femtocraft.nanite.NaniteStack.talents]). Values never go below [min].
+ * [TalentStat.Scope.LINK] stat describes what a machine makes of its nanites and counts the talents of whoever programs
+ * them for it: the strain of the host feeding it ([HostStrains.linkStat]), later the hive it is linked to. Values never go below [min].
  *
  * @param percent Shown as a percentage of 1 (a multiplier) rather than a plain number.
  */
@@ -96,7 +96,7 @@ data class TalentStat @JvmOverloads constructor(
     val min: Double = 0.0,
     val percent: Boolean = false,
 ) {
-    enum class Scope { HOST, NANITE }
+    enum class Scope { HOST, LINK }
 
     val displayName: Component get() = Component.translatable("stat.${id.namespace}.${id.path}")
 
@@ -131,8 +131,8 @@ object TalentStats {
     /** Nanites the host's own tank holds. */
     @JvmField val TANK_CAPACITY = register(TalentStat(id("tank_capacity"), TalentStat.Scope.HOST, 100.0, min = 1.0))
 
-    /** Research points an Archive gets for one of these nanites. */
-    @JvmField val RESEARCH_PER_NANITE = register(TalentStat(id("research_per_nanite"), TalentStat.Scope.NANITE, 10.0, min = 1.0))
+    /** Research points an Archive gets for one Archive nanite. */
+    @JvmField val RESEARCH_PER_NANITE = register(TalentStat(id("research_per_nanite"), TalentStat.Scope.LINK, 10.0, min = 1.0))
 
     @JvmStatic
     fun register(stat: TalentStat): TalentStat {

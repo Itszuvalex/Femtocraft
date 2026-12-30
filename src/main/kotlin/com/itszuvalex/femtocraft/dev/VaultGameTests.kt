@@ -25,7 +25,6 @@ import com.itszuvalex.femtocraft.logistics.NaniteVaultState
 import com.itszuvalex.femtocraft.nanite.NaniteModules
 import com.itszuvalex.femtocraft.nanite.NaniteRegistry
 import com.itszuvalex.femtocraft.nanite.NaniteStack
-import com.itszuvalex.femtocraft.nanite.NaniteStrainVersion
 import com.itszuvalex.itszulib.api.Modules
 import com.itszuvalex.itszulib.api.adapters.IFluidStack
 import com.itszuvalex.itszulib.api.adapters.IItemStack
@@ -57,7 +56,7 @@ object VaultGameTests {
         DevGameTests.test("item_vault_stores_through_outer_faces_and_terminal", body = ::itemVault)
         DevGameTests.test("storage_multiblocks_pack_into_one_item_and_rebuild", 200, DevGameTests.TALL, ::packing)
         DevGameTests.test("fluid_reservoir_fills_tanks_by_fluid", body = ::fluidReservoir)
-        DevGameTests.test("nanite_vault_holds_many_strains", body = ::naniteVault)
+        DevGameTests.test("nanite_vault_holds_many_archetypes", body = ::naniteVault)
         DevGameTests.test("fluid_reservoir_syncs_tanks_for_rendering", body = ::reservoirSync)
         DevGameTests.test("fluid_reservoir_locked_tanks_keep_their_fluid", body = ::reservoirLocks)
         DevGameTests.test("fluid_reservoir_linked_tanks_act_as_one", body = ::reservoirLinks)
@@ -209,9 +208,9 @@ object VaultGameTests {
         helper.assertValueEqual(face.capacity, NaniteVaultState.VOLUME, "outer face")
         helper.assertValueEqual(home.getModule(NaniteModules.NANITE_TANK, Direction.UP)?.capacity ?: 0, 0, "inner face")
         face.fill(NaniteRegistry.dumb(100), true)
-        face.fill(NaniteStack("Dumb", "Dumb", NaniteStrainVersion(1, 0), 50), true)
+        face.fill(NaniteStack("Growth", 50), true)
         face.fill(NaniteRegistry.archive(25), true)
-        helper.assertValueEqual(home.state()!!.tank.contents().size, 3, "three strains")
+        helper.assertValueEqual(home.state()!!.tank.contents().size, 3, "three archetypes")
         helper.assertValueEqual(home.tank.amount, 175, "amount")
         helper.succeed()
     }

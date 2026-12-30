@@ -2,8 +2,6 @@ package com.itszuvalex.femtocraft.host
 
 import com.itszuvalex.femtocraft.FemtoRegistries
 import com.itszuvalex.femtocraft.archive.NaniteHost
-import com.itszuvalex.femtocraft.nanite.NaniteStack
-import com.itszuvalex.femtocraft.nanite.NaniteStrainVersion
 import com.itszuvalex.itszulib.research.TechTree
 import com.mojang.serialization.Codec
 import net.minecraft.network.RegistryFriendlyByteBuf
@@ -47,9 +45,9 @@ data class HostStrain(val unlocked: Map<String, List<Identifier>> = emptyMap()) 
 
 /**
  * Each host's strains ([HostStrain]): every host has the same archetypes ([NaniteArchetypes]), and each archetype a
- * talent tree ([Talents]); what a host unlocks in a tree is their strain of that archetype. The nanites a host breeds
- * carry their strain's talents ([nanites]), so they act as that host's talents say wherever they go; nanites bred
- * before a change keep the talents they were bred with.
+ * talent tree ([Talents]); what a host unlocks in a tree is their strain of that archetype. Nanites carry
+ * none of it (DECISIONS D29): the host is a walking hive, and a machine they feed directly works by the talents their
+ * strain has at that moment ([linkStat]).
  *
  * Talent points: one for each technology the host's team has researched ([earned]), less what unlocked talents cost.
  * A reset ([reset]) gives an archetype's points back. Stored in a synced player attachment that survives death.
@@ -107,14 +105,11 @@ object HostStrains {
     }
 
     /**
-     * [amount] nanites of [archetype] as [player] breeds them now: their strain's talents (those that still exist), at
-     * version 0.<talent count>.
+     * [stat] (a [TalentStat.Scope.LINK] one) as [player] gives it to a machine they feed [archetype] nanites: what their
+     * strain of that archetype adds to its base.
      */
-    fun nanites(player: Player, archetype: NaniteArchetype, amount: Int): NaniteStack {
-        val known = talents(player)
-        val carried = of(player).talents(archetype.id).filter { known[it] != null }
-        return NaniteStack(archetype.id, archetype.id, NaniteStrainVersion(0, carried.size), amount, carried)
-    }
+    fun linkStat(player: Player, stat: TalentStat, archetype: NaniteArchetype): Double =
+        talents(player).stat(stat, of(player).talents(archetype.id))
 }
 
 /**

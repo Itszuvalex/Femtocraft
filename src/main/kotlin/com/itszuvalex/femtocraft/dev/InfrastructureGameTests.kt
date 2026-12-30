@@ -11,8 +11,7 @@ import com.itszuvalex.femtocraft.logistics.ConnectionSettings
 import com.itszuvalex.femtocraft.logistics.FluidChipKind
 import com.itszuvalex.femtocraft.logistics.ItemChipKind
 import com.itszuvalex.femtocraft.logistics.NaniteChipKind
-import com.itszuvalex.femtocraft.nanite.NaniteStack
-import com.itszuvalex.femtocraft.nanite.NaniteStrainVersion
+import com.itszuvalex.femtocraft.nanite.NaniteRegistry
 import com.itszuvalex.itszulib.api.filter.FilterMode
 import net.minecraft.core.Direction
 import net.minecraft.gametest.framework.GameTestHelper
@@ -100,7 +99,7 @@ object InfrastructureGameTests {
             settings, FluidStack(Fluids.WATER, 600),
             FluidChipKind.emptyFilter().withEntry(0, FluidStack(Fluids.LAVA, 1)),
         )
-        val nanites = NaniteChipKind.defaults(Direction.NORTH).with(settings, NaniteStack("Dumb", "Dumb", NaniteStrainVersion(1, 2), 5))
+        val nanites = NaniteChipKind.defaults(Direction.NORTH).with(settings, NaniteRegistry.dumb(5))
         roundTrip(helper, ItemChipKind, items)?.let { problems += it }
         roundTrip(helper, FluidChipKind, fluids)?.let { problems += it }
         roundTrip(helper, NaniteChipKind, nanites)?.let { problems += it }
