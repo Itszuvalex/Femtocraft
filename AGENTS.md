@@ -230,7 +230,9 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   power). Archive nanites, drawn from a team host nearby, only fill the shell and pay for the founding study; later studies
   use bred nanites. `Hives.studied` is what a study makes of the core: an
   Archive core is founded, a rare subject teaches its talent. Archetypes are locked behind a technology
-  (`NaniteArchetype.unlockedBy`, `tools/technologies.json`). `HiveTank` only gives bred nanites. Clients
+  (`NaniteArchetype.unlockedBy`, `tools/technologies.json`). `HiveTank` only gives bred nanites.
+  Players restrict a hive through its menu (`skip`, `toggleKind`, `toggleStudies`, `toggleFeeds`; `HiveBlocks` feeds
+  `Hives.interest`). Clients
   draw the study from the synced `view`. Read a core's stats with `core.stat(stat, talents)`, and other hives through
   `HiveRegistry.forTeam`.
 - **Machine lights** (DECISIONS D32): machines with a crystal colour use `crystalColorEffect { ... }`

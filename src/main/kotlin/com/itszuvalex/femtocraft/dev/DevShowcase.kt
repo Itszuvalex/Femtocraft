@@ -115,6 +115,9 @@ object DevShowcase {
         Vec3(12.0, 1.62, -18.0) to Vec3(9.0, 0.6, -22.0),
         // 48: the same in first person: motes near the camera shrink away
         Vec3(12.0, 1.62, -18.0) to Vec3(9.0, 0.6, -22.0),
+        // 49: a Growth hive told to skip something and not to feed, with its Skipped tab; 50: an Archive core kept from Growth
+        Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
+        Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
     )
 
     private const val ITEMS_VIEW = 22
@@ -161,6 +164,7 @@ object DevShowcase {
     private val CHAMBER = BlockPos(17, 0, 0)
     private val FURNACE = BlockPos(9, 2, -7)
     private const val MENU_DELAY = 40
+    private var hivesBuilt = false
     private val LIQUIFIER = BlockPos(16, 0, 6)
 
     private var player: ServerPlayer? = null
@@ -475,7 +479,8 @@ object DevShowcase {
         fun hive(x: Int) = BASE.offset(x, 0, -20)
         fun open(pos: BlockPos) = (level.getBlockEntity(pos) as? com.itszuvalex.itszulib.api.adapters.IBlockEntity)
             ?.getModule(com.itszuvalex.itszulib.api.Modules.MENU, null)?.let { p.openMenu(it, it.menuPos()) }
-        if (view == HIVES_VIEW && t == 1) {
+        if (!hivesBuilt && t == 1) {
+            hivesBuilt = true
             p.closeContainer()
             val team = com.itszuvalex.itszulib.ItszuLib.TEAMS.state.teamOf(p.uuid)?.id ?: return
             com.itszuvalex.itszulib.research.TechTree.unlock(level.server, team, com.itszuvalex.femtocraft.host.NaniteArchetypes.GROWTH.unlockedBy!!)
@@ -519,6 +524,20 @@ object DevShowcase {
         }
         if (view == HIVES_VIEW + 5 && t == MENU_DELAY) open(hive(9))
         if (view == HIVES_VIEW + 6 && t == 1) p.closeContainer()
+        if (view == HIVES_VIEW + 7 && t == MENU_DELAY) {
+            val be = level.getBlockEntity(hive(1)) as? com.itszuvalex.femtocraft.hive.HiveBlockEntity
+            be?.toggleFeeds()
+            open(hive(1))
+        }
+        // Once it has something to skip.
+        if (view == HIVES_VIEW + 7 && t == 180) (level.getBlockEntity(hive(1)) as? com.itszuvalex.femtocraft.hive.HiveBlockEntity)?.let { be -> be.study?.subject?.let(be::skip) }
+        if (view == HIVES_VIEW + 8 && t == 1) p.closeContainer()
+        if (view == HIVES_VIEW + 8 && t == MENU_DELAY) {
+            val be = level.getBlockEntity(hive(9)) as? com.itszuvalex.femtocraft.hive.HiveBlockEntity
+            be?.slot?.setSlot(0, IItemStack.of(com.itszuvalex.femtocraft.hive.HiveCore.stack(com.itszuvalex.femtocraft.hive.HiveCore.fresh())))
+            be?.toggleKind("Growth")
+            open(hive(9))
+        }
     }
 
     private fun host(p: ServerPlayer, level: ServerLevel) {

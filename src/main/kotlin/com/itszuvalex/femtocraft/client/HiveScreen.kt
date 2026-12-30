@@ -9,6 +9,7 @@ import com.itszuvalex.femtocraft.hive.HiveMenu
 import com.itszuvalex.femtocraft.hive.HiveStatus
 import com.itszuvalex.femtocraft.hive.HiveSubjects
 import com.itszuvalex.femtocraft.host.HostStrains
+import com.itszuvalex.femtocraft.host.NaniteArchetype
 import com.itszuvalex.femtocraft.host.NaniteArchetypes
 import com.itszuvalex.femtocraft.host.Talent
 import com.itszuvalex.femtocraft.host.TalentStat
@@ -31,10 +32,14 @@ import com.itszuvalex.itszulib.client.screen.TitledPanel
 import com.itszuvalex.itszulib.menu.MenuActionPayload
 import com.itszuvalex.itszulib.research.TechTree
 import net.minecraft.ChatFormatting
+import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.input.MouseButtonEvent
+import net.minecraft.client.resources.sounds.SimpleSoundInstance
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
+import net.minecraft.sounds.SoundEvents
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
@@ -120,9 +125,16 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
             override val visible: Boolean get() = founded() != null
         }, 8, TREE_Y)
         addComponent(button("take", HiveMenu.ACTION_TAKE) { menu.bred.isNotEmpty() }, WIDTH - 8 - BUTTON_W, NANITES_Y)
+        addComponent(button("skip", HiveMenu.ACTION_SKIP, data = { menu.subject?.let(HiveMenu::key) ?: 0 }) { menu.subject != null }, WIDTH - 8 - BUTTON_W, 22)
+        addComponent(toggle("studies", HiveMenu.ACTION_STUDIES) { menu.studies }, WIDTH - 8 - 2 * TOGGLE_W - 3, 5)
+        addComponent(toggle("feeds", HiveMenu.ACTION_FEEDS) { menu.feeds }, WIDTH - 8 - TOGGLE_W, 5)
+        addComponent(FoundingList(), 8, TREE_Y + 1)
         addPanel(SidePanel(Component.translatable("gui.femtocraft.hive.aspects.tab"), Component.translatable("gui.femtocraft.hive.aspects.title"),
             TitledPanel(Component.translatable("gui.femtocraft.hive.aspects.title"), AspectsPanel(::teamAspects, { founded()?.let { talents().aspectsUsed(it.talents) }.orEmpty() }, ::aspects)),
             icon = ItemStack(Items.AMETHYST_SHARD), accent = ButtonAccents.INFO))
+        addPanel(SidePanel(Component.translatable("gui.femtocraft.hive.skipped.tab"), Component.translatable("gui.femtocraft.hive.skipped.title"),
+            TitledPanel(Component.translatable("gui.femtocraft.hive.skipped.title"), SkippedPanel({ menu.skipped }) { send(HiveMenu.ACTION_UNSKIP, HiveMenu.key(it)) }),
+            icon = ItemStack(Items.BARRIER), accent = ButtonAccents.INFO))
         addPanel(SidePanel(Component.translatable("gui.femtocraft.hive.stats.tab"), Component.translatable("gui.femtocraft.hive.stats.title"),
             TitledPanel(Component.translatable("gui.femtocraft.hive.stats.title"), Column(
                 TalentStats.all.filter { it.scope == TalentStat.Scope.HIVE }.map { stat ->
@@ -131,9 +143,16 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
             icon = ItemStack(Items.SPYGLASS), accent = ButtonAccents.INFO))
     }
 
-    private fun button(name: String, action: Int, active: () -> Boolean) = ButtonComponent(
+    private fun send(action: Int, data: Int) = ClientPacketDistributor.sendToServer(MenuActionPayload(menu.containerId, action, data))
+
+    private fun toggle(name: String, action: Int, on: () -> Boolean) = ButtonComponent(
+        TOGGLE_W, 13, { Component.translatable("gui.femtocraft.hive.$name.${if (on()) "on" else "off"}").withStyle(if (on()) ChatFormatting.WHITE else ChatFormatting.GOLD) },
+        { send(action, 0) }, Component.translatable("gui.femtocraft.hive.$name.tip"), ButtonAccents.IO,
+    )
+
+    private fun button(name: String, action: Int, data: () -> Int = { 0 }, active: () -> Boolean) = ButtonComponent(
         BUTTON_W, 13, { Component.translatable("gui.femtocraft.hive.$name") },
-        { ClientPacketDistributor.sendToServer(MenuActionPayload(menu.containerId, action, 0)) },
+        { send(action, data()) },
         Component.translatable("gui.femtocraft.hive.$name.tip"), ButtonAccents.IO, active,
     )
 
@@ -177,9 +196,8 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
         else if (core == null) Component.translatable("gui.femtocraft.hive.no_core")
         else Component.translatable("gui.femtocraft.hive.core", core.archetypeName.copy().withColor(core.kind?.color ?: TEXT), core.version)
         line(graphics, heading, 32, 18)
-        line(graphics, statusLine(), 32, 28)
+        line(graphics, statusLine(), 32, 28, BUTTON_W + 4)
         progress(graphics, 8, 40, WIDTH - 16, 3, menu.progress, (core?.kind ?: NaniteArchetypes.ARCHIVE).color or (0xFF shl 24))
-        if (core?.isUnfounded == true || !shell.isEmpty) founding(graphics)
         if (founded() != null) {
             TalentTrees.key(graphics, font, leftPos + 8, topPos + TREE_Y + TREE_H + 3, hostTree = false)
             eats(graphics, core!!, mouseX, mouseY)
@@ -200,6 +218,7 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
         val kind = core.archetype.lowercase()
         val text = if (HiveBlockEntity.drinksPower(core.archetype))
             Component.translatable("gui.femtocraft.hive.power", menu.battery.stored.toInt(), menu.battery.capacity.toInt())
+        else if (!menu.feeds) Component.translatable("gui.femtocraft.hive.not_feeding").withStyle(ChatFormatting.GOLD)
         else Component.translatable(if (menu.hungry) "gui.femtocraft.hive.needs" else "gui.femtocraft.hive.eats", Component.translatable("gui.femtocraft.hive.food.$kind"))
         if (menu.hungry) text.withStyle(ChatFormatting.RED)
         text(graphics, text, EATS_X, NANITES_Y + 3)
@@ -237,36 +256,71 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
         HiveStatus.NO_NANITES -> Component.translatable("gui.femtocraft.hive.status.no_nanites", menu.core()?.archetypeName ?: "", menu.subjectName)
         HiveStatus.NOTHING_NEW -> Component.translatable("gui.femtocraft.hive.status.nothing")
         HiveStatus.LOCKED -> Component.translatable("gui.femtocraft.hive.status.locked")
+        HiveStatus.BLOCKED -> Component.translatable("gui.femtocraft.hive.status.blocked")
+        HiveStatus.STUDY_OFF -> Component.translatable("gui.femtocraft.hive.status.study_off")
+        HiveStatus.FEED_OFF -> Component.translatable("gui.femtocraft.hive.status.feed_off")
     }
 
-    /** What an Archive core can become: the archetypes that some subject founds, and the research a locked one needs. */
-    private fun founding(graphics: GuiGraphicsExtractor) {
-        val access = minecraft.level?.registryAccess() ?: return
-        val player = minecraft.player ?: return
-        val technologies = TechTree.of(access)
-        val research = TechTree.research(player)
-        val founded = HiveSubjects.REGISTRY.of(access).all.values.mapNotNullTo(HashSet()) { it.founds.orElse(null)?.lowercase() }
-        var y = TREE_Y + 2
-        for (part in font.split(Component.translatable("gui.femtocraft.hive.founding"), WIDTH - 16)) {
-            graphics.text(font, part, leftPos + 8, topPos + y, TEXT, false)
-            y += 10
+    /**
+     * What an Archive core can become: the archetypes that some subject founds, and the research a locked one needs. A click
+     * on one blocks it for this hive, or allows it again.
+     */
+    private inner class FoundingList : ScreenComponent(WIDTH - 16, NANITES_Y - TREE_Y - 3) {
+        override val visible: Boolean get() = menu.core()?.isUnfounded == true || !menu.shell().isEmpty
+
+        private var rows: List<NaniteArchetype> = emptyList()
+        private var top = 0
+
+        private fun rowAt(mx: Double, my: Double): NaniteArchetype? =
+            if (contains(mx, my) && my >= top) rows.getOrNull(((my - top) / LINE).toInt()) else null
+
+        override fun extract(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, host: ComponentHost) {
+            val access = minecraft.level?.registryAccess() ?: return
+            val player = minecraft.player ?: return
+            val technologies = TechTree.of(access)
+            val research = TechTree.research(player)
+            val founded = HiveSubjects.REGISTRY.of(access).all.values.mapNotNullTo(HashSet()) { it.founds.orElse(null)?.lowercase() }
+            rows = NaniteArchetypes.ALL.filter { it.id.lowercase() in founded && !HostStrains.isHostTree(it.id) }
+            var ly = y
+            for (part in font.split(Component.translatable("gui.femtocraft.hive.founding"), width)) {
+                graphics.text(font, part, x, ly, TEXT, false)
+                ly += 10
+            }
+            top = ly + 2
+            val hovered = rowAt(mouseX.toDouble(), mouseY.toDouble())
+            rows.forEachIndexed { i, kind ->
+                val ry = top + i * LINE
+                val open = kind.isUnlocked(technologies, research)
+                val blocked = kind.id in menu.blockedKinds
+                val needs = kind.unlockedBy
+                if (kind == hovered) graphics.fill(x, ry, x + width, ry + LINE, HOVER)
+                graphics.fill(x + 3, ry + 1, x + 11, ry + 9, kind.color or (0xFF shl 24))
+                if (blocked) {
+                    graphics.fill(x + 4, ry + 2, x + 10, ry + 8, NodeTreeView.NODE_FILL)
+                    graphics.text(font, "x", x + 5, ry, BLOCKED, false)
+                }
+                val label = when {
+                    blocked -> Component.translatable("gui.femtocraft.hive.founding.blocked", kind.displayName)
+                    open || needs == null -> Component.translatable("gui.femtocraft.hive.founding.open", kind.displayName)
+                    else -> Component.translatable("gui.femtocraft.hive.founding.locked", kind.displayName, technologies[needs]?.displayName(needs) ?: needs.toString())
+                }
+                graphics.text(font, label, x + 15, ry + 1, if (blocked) BLOCKED else if (open) TEXT else ScreenStyle.TEXT_MUTED, false)
+            }
+            if (hovered != null) graphics.setTooltipForNextFrame(font,
+                Component.translatable("gui.femtocraft.hive.founding.${if (hovered.id in menu.blockedKinds) "allow" else "block"}", hovered.displayName), mouseX, mouseY)
         }
-        y += 3
-        for (kind in NaniteArchetypes.ALL) {
-            if (kind.id.lowercase() !in founded || HostStrains.isHostTree(kind.id)) continue
-            val open = kind.isUnlocked(technologies, research)
-            val needs = kind.unlockedBy
-            graphics.fill(leftPos + 12, topPos + y + 1, leftPos + 18, topPos + y + 7, kind.color or (0xFF shl 24))
-            val label = if (open || needs == null) Component.translatable("gui.femtocraft.hive.founding.open", kind.displayName)
-            else Component.translatable("gui.femtocraft.hive.founding.locked", kind.displayName, technologies[needs]?.displayName(needs) ?: needs.toString())
-            graphics.text(font, label, leftPos + 22, topPos + y, if (open) TEXT else ScreenStyle.TEXT_MUTED, false)
-            y += 10
+
+        override fun mouseClicked(event: MouseButtonEvent, doubleClick: Boolean): Boolean {
+            val kind = rowAt(event.x(), event.y()) ?: return false
+            click()
+            send(HiveMenu.ACTION_KIND, NaniteArchetypes.ALL.indexOf(kind))
+            return true
         }
     }
 
     /** [line] cut to the screen's inner width. */
-    private fun line(graphics: GuiGraphicsExtractor, line: Component, x: Int, y: Int) {
-        val cut = font.split(line, WIDTH - 8 - x).firstOrNull() ?: return
+    private fun line(graphics: GuiGraphicsExtractor, line: Component, x: Int, y: Int, right: Int = 0) {
+        val cut = font.split(line, WIDTH - 8 - x - right).firstOrNull() ?: return
         graphics.text(font, cut, leftPos + x, topPos + y, TEXT, false)
     }
 
@@ -281,9 +335,64 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
         const val NANITES_Y = 135
         const val EATS_X = 120
         const val BUTTON_W = 30
+        const val TOGGLE_W = 52
         const val BRED_X = 30
         const val HEIGHT = HiveMenu.INVENTORY_Y + 76 + 7
         const val PANEL_W = 130
+    }
+}
+
+private const val LINE = 10
+private const val BLOCKED = 0xFFFF6B5E.toInt()
+private const val HOVER = 0x30FFFFFF
+
+private fun click() = Minecraft.getInstance().soundManager.play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1f))
+
+/** What a hive was told to leave alone, one line each; a click allows it again ([allow]). */
+class SkippedPanel(private val skipped: () -> Map<Identifier, Component>, private val allow: (Identifier) -> Unit) : ScreenComponent(HiveScreen.PANEL_W, ROWS * LINE) {
+    private var first = 0
+
+    private fun shown() = skipped().entries.sortedBy { it.key }.let { all ->
+        first = first.coerceIn(0, maxOf(0, all.size - ROWS))
+        all.drop(first).take(ROWS)
+    }
+
+    private fun rowAt(mx: Double, my: Double) = if (contains(mx, my)) shown().getOrNull(((my - y) / LINE).toInt()) else null
+
+    override fun extract(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, host: ComponentHost) {
+        val font = host.hostFont
+        val shown = shown()
+        if (shown.isEmpty()) {
+            font.split(Component.translatable("gui.femtocraft.hive.skipped.none"), width).forEachIndexed { i, part ->
+                graphics.text(font, part, x, y + i * LINE, ScreenStyle.TEXT_MUTED, false)
+            }
+            return
+        }
+        val hovered = rowAt(mouseX.toDouble(), mouseY.toDouble())
+        shown.forEachIndexed { i, entry ->
+            val ly = y + i * LINE
+            if (entry.key == hovered?.key) graphics.fill(x, ly, x + width, ly + LINE, HOVER)
+            graphics.text(font, "x", x + 1, ly, BLOCKED, false)
+            font.split(entry.value, width - 10).firstOrNull()?.let { graphics.text(font, it, x + 9, ly + 1, ScreenStyle.TEXT, false) }
+        }
+        if (hovered != null) graphics.setTooltipForNextFrame(font, Component.translatable("gui.femtocraft.hive.skipped.allow", hovered.value), mouseX, mouseY)
+    }
+
+    override fun mouseClicked(event: MouseButtonEvent, doubleClick: Boolean): Boolean {
+        val row = rowAt(event.x(), event.y()) ?: return false
+        click()
+        allow(row.key)
+        return true
+    }
+
+    override fun mouseScrolled(mouseX: Double, mouseY: Double, scrollX: Double, scrollY: Double): Boolean {
+        if (!contains(mouseX, mouseY)) return false
+        first -= Math.signum(scrollY).toInt()
+        return true
+    }
+
+    private companion object {
+        const val ROWS = 12
     }
 }
 

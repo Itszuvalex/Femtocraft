@@ -16,15 +16,27 @@ enum class Interest {
 
     /** An Archive core would become an archetype its team has not unlocked: not studied. */
     LOCKED,
+
+    /** The players told this hive to leave it alone ([HiveBlocks]): not studied. */
+    BLOCKED,
+}
+
+/** What players keep a hive from studying: single [subjects], and the [archetypes] an Archive core in it must not become. */
+data class HiveBlocks(val subjects: Set<Identifier> = emptySet(), val archetypes: Set<String> = emptySet()) {
+    companion object {
+        @JvmField
+        val NONE = HiveBlocks()
+    }
 }
 
 /**
- * What a hive's team brings to it.
+ * What a hive's team brings to it, and asks of it.
  *
  * @param known The subjects it has discovered ([Discoveries]).
+ * @param blocks What the hive was told to leave alone.
  * @param unlocked Whether it can found hives of an archetype ([com.itszuvalex.femtocraft.host.NaniteArchetype.isUnlocked]).
  */
-class HiveTeam(val known: Set<Identifier>, val unlocked: (String) -> Boolean)
+class HiveTeam(val known: Set<Identifier>, val blocks: HiveBlocks = HiveBlocks.NONE, val unlocked: (String) -> Boolean)
 
 /** The rules of hives and their cores (DECISIONS D29). Pure. */
 object Hives {
@@ -34,8 +46,13 @@ object Hives {
         if (!subjects.canStudy(id, core.archetype, core.talents)) return null
         if (core.isUnfounded) {
             val founds = subject.founds.orElse(null) ?: return null
-            return if (team.unlocked(founds)) Interest.NEW else Interest.LOCKED
+            return when {
+                !team.unlocked(founds) -> Interest.LOCKED
+                id in team.blocks.subjects || founds in team.blocks.archetypes -> Interest.BLOCKED
+                else -> Interest.NEW
+            }
         }
+        if (id in team.blocks.subjects) return Interest.BLOCKED
         return when {
             id !in team.known || teaches(subject, core, talents) != null -> Interest.NEW
             id !in core.studied -> Interest.FRESH

@@ -59,6 +59,7 @@ import net.minecraft.core.GlobalPos
 import net.minecraft.core.UUIDUtil
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.ComponentSerialization
+import net.minecraft.network.codec.ByteBufCodecs
 import net.minecraft.resources.Identifier
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.sounds.SoundEvents
@@ -104,6 +105,15 @@ enum class HiveStatus {
 
     /** As [NOTHING_NEW], for an Archive core that found only subjects of archetypes its team has not unlocked. */
     LOCKED,
+
+    /** As [NOTHING_NEW], when players blocked all that it found ([HiveBlockEntity.skipped], [HiveBlockEntity.blockedKinds]). */
+    BLOCKED,
+
+    /** Players turned studying off ([HiveBlockEntity.studies]). */
+    STUDY_OFF,
+
+    /** It needs a host's Archive nanites, but players turned feeding off ([HiveBlockEntity.feeds]). */
+    FEED_OFF,
 }
 
 /** The thing being studied: the block at [pos], or the entity [entity] last seen there. */
@@ -164,14 +174,16 @@ class HiveTank(val bred: NaniteTank) : INaniteTank {
  *
  * Every [STEP_TICKS] ticks, with a core:
  * - It looks at the blocks around it a few at a time ([AreaSweep], as far as [TalentStats.STUDY_RADIUS]) and, at the end of
- *   each pass, at the animals, for the subject that would give it most ([Hives.interest]), the nearest first.
+ *   each pass, at the animals, for the subject that would give it most ([Hives.interest]), of those the one it has studied least, of those the nearest.
+ *   It leaves alone what players told it to: [skipped] subjects, and archetypes an Archive core must not become ([blockedKinds]).
+ *   With studying turned off ([studies]) it does not look at all, and a study under way waits.
  * - It studies that for the subject's time ([TalentStats.STUDY_SPEED]), using one of the nanites it has bred every
  *   [TICKS_PER_NANITE] ticks of study. What the team already knows it only studies while it holds [KNOWN_RESERVE], so a hive
  *   with nothing left to find leaves nanites to take. A subject that goes away ends the study.
  * - A finished study is the core's ([Hives.studied]): it may found an Archive core or teach a talent. The first of a
  *   subject in the team is a discovery ([Discoveries]).
  * - A core that has its archetype breeds nanites of it, one every [BREED_TICKS] ticks ([TalentStats.BREED_RATE]), out of
- *   what its kind eats ([HiveFoods]; an Energy hive, power).
+ *   what its kind eats ([HiveFoods]; an Energy hive, power). With feeding turned off ([feeds]) it takes nothing, from a host or from its food.
  *
  * Its core is reported to [HiveRegistry]. Gaining talents from aspects (swarming) is plan milestone M3.
  */
@@ -196,7 +208,7 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
 
     /** Takes part only for an Energy core. Asks [view], which both sides have. */
     @JvmField
-    val leaf = FragWirelessPowerLeafNode({ battery }, PowerStorageNodeType.CONSUMER, rate = { POWER_RATE }, active = { drinksPower(view.archetype) })
+    val leaf = FragWirelessPowerLeafNode({ battery }, PowerStorageNodeType.CONSUMER, rate = { POWER_RATE }, active = { view.feeds && drinksPower(view.archetype) })
 
     /** Nanites that what was eaten last still makes, for a core of [mealKind]. */
     private var meal = 0
@@ -224,20 +236,39 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
     var subjectName: Component = Component.empty()
         private set
 
+    /** The subjects players told this hive to leave alone, by the name of the thing it was studying then ([skip]). */
+    var skipped: Map<Identifier, Component> = emptyMap()
+        private set
+
+    /** The archetypes ([NaniteArchetypes] ids) an Archive core in this hive must not become ([toggleKind]). */
+    var blockedKinds: Set<String> = emptySet()
+        private set
+
+    /** Whether it may look for things to study, and study them. */
+    var studies = true
+        private set
+
+    /** Whether it may take anything: a host's Archive nanites, or what it breeds from. */
+    var feeds = true
+        private set
+
     private var breeding = 0.0
     private val sweep = AreaSweep(TalentStats.STUDY_RADIUS.base.toInt(), AreaSweep.Shape.SPHERE)
 
-    private class Candidate(val subject: Identifier, val target: HiveTarget, val interest: Interest, val distance: Double)
+    private class Candidate(val subject: Identifier, val target: HiveTarget, val interest: Interest, val times: Int, val distance: Double) {
+        fun beats(other: Candidate): Boolean = compareValuesBy(this, other, Candidate::interest, Candidate::times, Candidate::distance) < 0
+    }
 
     private var best: Candidate? = null
     private var sawLocked = false
+    private var sawBlocked = false
 
     /** Ticks for which the studied entity has not been found: entities load after block entities do. */
     private var missing = 0
     private var reported: HiveRecord? = null
 
     /** What clients see: the core's archetype, the thing being studied (an entity by its network id) and the [host] feeding it. */
-    data class View(val archetype: String = "", val target: Optional<BlockPos> = Optional.empty(), val entity: Int = -1, val host: Int = -1) {
+    data class View(val archetype: String = "", val target: Optional<BlockPos> = Optional.empty(), val entity: Int = -1, val host: Int = -1, val feeds: Boolean = true) {
         companion object {
             @JvmField
             val CODEC: Codec<View> = RecordCodecBuilder.create { i ->
@@ -246,6 +277,7 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
                     BlockPos.CODEC.optionalFieldOf("target").forGetter(View::target),
                     Codec.INT.optionalFieldOf("entity", -1).forGetter(View::entity),
                     Codec.INT.optionalFieldOf("host", -1).forGetter(View::host),
+                    Codec.BOOL.optionalFieldOf("feeds", true).forGetter(View::feeds),
                 ).apply(i, ::View)
             }
         }
@@ -298,6 +330,10 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
         output.putDouble("Breeding", breeding)
         output.putInt("Meal", meal)
         output.putString("MealKind", mealKind)
+        output.putBoolean("Studies", studies)
+        output.putBoolean("Feeds", feeds)
+        if (skipped.isNotEmpty()) output.store("Skipped", SKIPPED, skipped)
+        if (blockedKinds.isNotEmpty()) output.store("BlockedKinds", KINDS, blockedKinds.sorted())
     }
 
     private fun load(scope: NBTSerializationScope, input: ValueInput) {
@@ -311,6 +347,10 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
         breeding = input.getDoubleOr("Breeding", 0.0)
         meal = input.getIntOr("Meal", 0)
         mealKind = input.getStringOr("MealKind", "")
+        studies = input.getBooleanOr("Studies", true)
+        feeds = input.getBooleanOr("Feeds", true)
+        skipped = input.read("Skipped", SKIPPED).orElse(emptyMap())
+        blockedKinds = input.read("BlockedKinds", KINDS).orElse(emptyList()).toSet()
     }
 
     fun core(): HiveCore? = HiveCore.of(slot.get(0).toMinecraft())
@@ -330,6 +370,46 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
     fun claim(player: UUID) {
         if (owner != null) return
         owner = player
+        markDirty()
+    }
+
+    /** Leaves alone what is being studied, if that is [subject], from now on: the hive looks for something else. */
+    fun skip(subject: Identifier) {
+        if (study?.subject != subject) return
+        skipped = skipped + (subject to subjectName.takeIf { it.string.isNotBlank() }.let { it ?: Component.literal(subject.path) })
+        endStudy()
+        lookAgain()
+    }
+
+    /** Lets the hive study [subject] again. */
+    fun unskip(subject: Identifier) {
+        if (subject !in skipped) return
+        skipped = skipped - subject
+        lookAgain()
+    }
+
+    /** Stops an Archive core in this hive from becoming [archetype], or allows it again. */
+    fun toggleKind(archetype: String) {
+        blockedKinds = if (archetype in blockedKinds) blockedKinds - archetype else blockedKinds + archetype
+        lookAgain()
+    }
+
+    /** Turns studying on or off. */
+    fun toggleStudies() {
+        studies = !studies
+        lookAgain()
+    }
+
+    /** Turns feeding on or off. */
+    fun toggleFeeds() {
+        feeds = !feeds
+        markDirty()
+    }
+
+    /** What may be studied has changed: [Work] drops a study that no longer may, and the search forgets what it had found. */
+    private fun lookAgain() {
+        best = null
+        if (study == null && (status in WAITING || status == HiveStatus.STUDYING || status == HiveStatus.NO_NANITES)) status = HiveStatus.SEARCHING
         markDirty()
     }
 
@@ -385,7 +465,7 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
                 val technologies = TechTree.of(level.registryAccess())
                 val research = team.get(Research.TYPE)
                 val known = Discoveries.subjects(team.get(Knowledge.TYPE))
-                val view = HiveTeam(known) { a -> NaniteArchetypes.byId(a)?.isUnlocked(technologies, research) == true }
+                val view = HiveTeam(known, HiveBlocks(skipped.keys, blockedKinds)) { a -> NaniteArchetypes.byId(a)?.isUnlocked(technologies, research) == true }
                 Work(level, core, team.id, view, HiveSubjects.REGISTRY.of(level.registryAccess()), talents).run()
             }
         }
@@ -411,6 +491,12 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
     }
 
     private fun fillShell(level: ServerLevel, team: UUID) {
+        if (!feeds) {
+            feeder = null
+            lastFeeder = null
+            status = HiveStatus.FEED_OFF
+            return
+        }
         status = HiveStatus.FILLING
         shellTicks += STEP_TICKS
         if (shellTicks < SHELL_TICKS) {
@@ -453,7 +539,7 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
         val archetype = core()?.archetype ?: if (shell().isEmpty) "" else NaniteArchetypes.ARCHIVE.id
         val now = View(
             archetype, Optional.ofNullable(target?.pos), target?.entity?.map { level.getEntity(it)?.id ?: -1 }?.orElse(-1) ?: -1,
-            feeder?.let { level.getPlayerByUUID(it)?.id } ?: -1,
+            feeder?.let { level.getPlayerByUUID(it)?.id } ?: -1, feeds,
         )
         if (now == view) return
         view = now
@@ -468,8 +554,11 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
         private val radius = core.stat(TalentStats.STUDY_RADIUS, talents).toInt().coerceIn(1, AreaSweep.MAX_RADIUS)
 
         fun run() {
-            breed()
-            if (study == null) search() else study()
+            if (feeds) breed() else feeder = null
+            if (!studies) {
+                feeder = null
+                status = HiveStatus.STUDY_OFF
+            } else if (study == null) search() else study()
         }
 
         private fun interest(id: Identifier) = Hives.interest(id, core, known, subjects, talents)
@@ -511,7 +600,7 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
         }
 
         private fun search() {
-            if (status != HiveStatus.NOTHING_NEW && status != HiveStatus.LOCKED) status = HiveStatus.SEARCHING
+            if (status !in WAITING) status = HiveStatus.SEARCHING
             sweep.radius = radius
             val side = 2 * radius + 1
             val done = sweep.next(ILevel.of(level), blockPos, maxOf(MIN_SWEEP, side * side * side / PASS_STEPS)) { at ->
@@ -522,9 +611,14 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
                 subjects.index.forEntity(entity.type)?.let { consider(it.id, HiveTarget(entity.blockPosition(), Optional.of(entity.uuid)), entity.position()) }
             }
             val found = best
-            status = if (sawLocked) HiveStatus.LOCKED else HiveStatus.NOTHING_NEW
+            status = when {
+                found == null && sawBlocked -> HiveStatus.BLOCKED
+                sawLocked -> HiveStatus.LOCKED
+                else -> HiveStatus.NOTHING_NEW
+            }
             best = null
             sawLocked = false
+            sawBlocked = false
             // What is not new waits until there are nanites to spare.
             if (found == null || (found.interest != Interest.NEW && own() < KNOWN_RESERVE)) return
             study = HiveStudy(found.subject, found.target, core.id)
@@ -539,9 +633,12 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
                 sawLocked = true
                 return
             }
-            val distance = at.distanceToSqr(blockPos.center)
-            val best = best
-            if (best == null || interest < best.interest || (interest == best.interest && distance < best.distance)) this@HiveBlockEntity.best = Candidate(id, target, interest, distance)
+            if (interest == Interest.BLOCKED) {
+                sawBlocked = true
+                return
+            }
+            val candidate = Candidate(id, target, interest, core.studied[id] ?: 0, at.distanceToSqr(blockPos.center))
+            if (best?.let(candidate::beats) != false) best = candidate
         }
 
         private fun study() {
@@ -549,7 +646,7 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
             val subject = subjects[study.subject]
             val interest = interest(study.subject)
             // The data, the team or what it has unlocked may have changed since the study started.
-            if (subject == null || interest == null || interest == Interest.LOCKED) return drop()
+            if (subject == null || interest == null || interest == Interest.LOCKED || interest == Interest.BLOCKED) return drop()
             when (find(study)) {
                 Presence.GONE -> return drop()
                 Presence.UNKNOWN -> return
@@ -559,7 +656,7 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
             if (paid <= 0.0) {
                 if (!takeNanite()) {
                     if (interest != Interest.NEW) return drop()
-                    status = if (core.isUnfounded) HiveStatus.NO_HOST else HiveStatus.NO_NANITES
+                    status = if (core.isUnfounded) (if (feeds) HiveStatus.NO_HOST else HiveStatus.FEED_OFF) else HiveStatus.NO_NANITES
                     return
                 }
                 paid += TICKS_PER_NANITE
@@ -612,7 +709,7 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
 
         /** A nanite to study with: a host's while the core is an Archive core, then the hive's own. */
         private fun takeNanite(): Boolean =
-            if (core.isUnfounded) drawFromHost(level, team) else tank.bred.drain(NaniteStack(core.archetype, 1), true).amount > 0
+            if (core.isUnfounded) feeds && drawFromHost(level, team) else tank.bred.drain(NaniteStack(core.archetype, 1), true).amount > 0
 
         private fun finish(study: HiveStudy, subject: HiveSubject) {
             val name = subjectName
@@ -705,6 +802,13 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
         private const val PASS_STEPS = 40
         private const val MIN_SWEEP = 64
 
+        /** The last look around found nothing to do. */
+        private val WAITING = setOf(HiveStatus.NOTHING_NEW, HiveStatus.LOCKED, HiveStatus.BLOCKED)
+
+        @JvmField
+        val SKIPPED: Codec<Map<Identifier, Component>> = Codec.unboundedMap(Identifier.CODEC, ComponentSerialization.CODEC)
+        private val KINDS: Codec<List<String>> = Codec.STRING.listOf()
+
         private const val MISSING_TICKS = 200
         private const val ENTITY_LEEWAY = 4.0
         private const val BURST = 16
@@ -756,8 +860,8 @@ class HiveBlock(p: BlockBehaviour.Properties) : FemtoEntityBlock<HiveBlockEntity
 
 /**
  * The hive's menu: the core's slot, what the hive is doing, what it eats, and its nanites. [ACTION_TAKE] takes up to [MOVED]
- * of the nanites it has bred. The core's talents come with its
- * stack, and the team's aspects are synced to its members already.
+ * of the nanites it has bred; [ACTION_SKIP], [ACTION_UNSKIP] and [ACTION_KIND] choose what it leaves alone,
+ * [ACTION_STUDIES] and [ACTION_FEEDS] whether it studies and feeds at all. The core's talents come with its stack, and the team's aspects are synced to its members already.
  */
 class HiveMenu(containerId: Int, inventory: Inventory, be: HiveBlockEntity?) :
     FemtoMenu<HiveBlockEntity>(HiveContent.HIVE_MENU.get(), containerId, inventory, be) {
@@ -773,10 +877,23 @@ class HiveMenu(containerId: Int, inventory: Inventory, be: HiveBlockEntity?) :
     var hungry = false
         private set
 
+    var studies = true
+        private set
+    var feeds = true
+        private set
+
     /** The host whose Archive nanites the core is using; empty for none. */
     var feeder: Component = Component.empty()
         private set
     var bred: List<NaniteStack> = emptyList()
+        private set
+
+    /** The subject being studied, or null. */
+    var subject: Identifier? = null
+        private set
+    var skipped: Map<Identifier, Component> = emptyMap()
+        private set
+    var blockedKinds: Set<String> = emptySet()
         private set
 
     init {
@@ -787,8 +904,13 @@ class HiveMenu(containerId: Int, inventory: Inventory, be: HiveBlockEntity?) :
         addSync(MenuSync({ be?.subjectName ?: Component.empty() }, { subjectName = it }, ComponentSerialization.STREAM_CODEC))
         addSync(MenuSyncs.double({ be?.progress() ?: 0.0 }, { progress = it }))
         addSync(MenuSyncs.int({ if (be?.hungry == true) 1 else 0 }, { hungry = it != 0 }))
+        addSync(MenuSyncs.int({ if (be?.studies != false) 1 else 0 }, { studies = it != 0 }))
+        addSync(MenuSyncs.int({ if (be?.feeds != false) 1 else 0 }, { feeds = it != 0 }))
         addSync(MenuSync({ be?.feederName() ?: Component.empty() }, { feeder = it }, ComponentSerialization.STREAM_CODEC))
         addSync(MenuSync({ be?.tank?.bred?.contents() ?: emptyList() }, { bred = it }, NaniteMachineMenu.LIST))
+        addSync(MenuSync({ Optional.ofNullable(be?.study?.subject) }, { subject = it.orElse(null) }, ByteBufCodecs.optional(Identifier.STREAM_CODEC).cast()))
+        addSync(MenuSync({ be?.skipped ?: emptyMap() }, { skipped = it }, ByteBufCodecs.fromCodecWithRegistries(HiveBlockEntity.SKIPPED)))
+        addSync(MenuSync({ be?.blockedKinds?.sorted() ?: emptyList() }, { blockedKinds = it.toSet() }, ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()).cast()))
     }
 
     /** The core in the slot. */
@@ -811,13 +933,24 @@ class HiveMenu(containerId: Int, inventory: Inventory, be: HiveBlockEntity?) :
 
     override fun handleAction(player: Player, action: Int, data: Int): Boolean {
         val be = blockEntity ?: return false
+        when (action) {
+            ACTION_TAKE -> take(be, player)
+            ACTION_SKIP -> be.study?.subject?.takeIf { key(it) == data }?.let(be::skip)
+            ACTION_UNSKIP -> be.skipped.keys.firstOrNull { key(it) == data }?.let(be::unskip)
+            ACTION_KIND -> NaniteArchetypes.ALL.getOrNull(data)?.let { be.toggleKind(it.id) }
+            ACTION_STUDIES -> be.toggleStudies()
+            ACTION_FEEDS -> be.toggleFeeds()
+            else -> return false
+        }
+        return true
+    }
+
+    private fun take(be: HiveBlockEntity, player: Player) {
         val tank = be.tank
         val own = PlayerNanites.tank(player)
         val before = tank.bred.contents()
-        if (action != ACTION_TAKE) return false
         if (FragNaniteAutoIO.move(tank, own, MOVED) > 0) PlayerNanites.save(player, own)
         showTaken(be, player, before)
-        return true
     }
 
     /** What was taken flows from the hive to [player] in its own colour, and is named above their hotbar. */
@@ -839,6 +972,20 @@ class HiveMenu(containerId: Int, inventory: Inventory, be: HiveBlockEntity?) :
 
     companion object {
         const val ACTION_TAKE = 0
+
+        /** Leave alone what is being studied, if its [key] is still the action's data. */
+        const val ACTION_SKIP = 1
+
+        /** Allow the skipped subject with the [key] in the action's data again. */
+        const val ACTION_UNSKIP = 2
+
+        /** Block or allow the archetype at the data's index of [NaniteArchetypes.ALL]. */
+        const val ACTION_KIND = 3
+        const val ACTION_STUDIES = 4
+        const val ACTION_FEEDS = 5
+
+        /** A subject as the number a menu action carries. */
+        fun key(subject: Identifier): Int = subject.toString().hashCode()
         const val MOVED = 10
         const val SLOT_X = 9
         const val SLOT_Y = 19

@@ -55,6 +55,16 @@ class HivesTest {
     }
 
     @Test
+    fun Interest_Blocked_BySubjectOrByWhatItFounds() {
+        fun with(core: HiveCore, blocks: HiveBlocks) = Hives.interest(wheat, core, HiveTeam(emptySet(), blocks) { it == "Growth" }, subjects, talents)
+        assertEquals(Interest.BLOCKED, with(archive, HiveBlocks(setOf(wheat))))
+        assertEquals(Interest.BLOCKED, with(growth, HiveBlocks(setOf(wheat))))
+        assertEquals(Interest.BLOCKED, with(archive, HiveBlocks(archetypes = setOf("Growth"))))
+        assertEquals(Interest.NEW, with(growth, HiveBlocks(archetypes = setOf("Growth"))), "a core that has its archetype keeps studying")
+        assertEquals(Interest.NEW, with(archive, HiveBlocks(setOf(cow), setOf("Fauna"))))
+    }
+
+    @Test
     fun Interest_FoundedCore_DiscoveriesThenItsOwnFirstsThenRepeats() {
         assertEquals(Interest.NEW, interest(wheat, growth))
         assertEquals(Interest.FRESH, interest(wheat, growth, wheat))

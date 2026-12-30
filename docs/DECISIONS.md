@@ -682,6 +682,10 @@ Built (plan milestone M2, the hive itself; one block, no swarming yet):
   Growth, meat and hide for Fauna, metal for Industry; Energy hives draw power wirelessly) and studies with the nanites it
   has bred, so taking them and letting it learn compete. What the team already knows is only studied while the hive holds
   50, so there is something to take.
+- **Players say what a hive leaves alone** (maintainer, 2026-12-30: a core picks the nearest thing, so one oak log could
+  beat a whole iron mine). Per hive block, from the start, so nobody can be stuck before unlocking it: kinds an Archive core
+  must not become, subjects to skip (Skip drops the current study; the Skipped tab allows them again), and switches for
+  studying and for feeding (off: nothing from a host, its food or power). Repeats take what the core has studied least.
 - **Trees say what is clicked** (maintainer, 2026-12-30): a yellow frame always means a click would choose it, so only the
   host's Archive tree has them. Hive trees show what the core has and what it gains by itself, a star marks talents from
   rare subjects, and a key under each tree says so.

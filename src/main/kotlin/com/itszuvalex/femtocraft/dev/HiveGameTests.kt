@@ -72,6 +72,10 @@ object HiveGameTests {
         DevGameTests.test("founded_hive_breeds_and_gives_nanites", body = ::breeds)
         DevGameTests.test("each_hive_eats_its_own_kind_of_food", body = ::foods)
         DevGameTests.test("energy_hive_breeds_from_power", body = ::power)
+        DevGameTests.test("hive_leaves_skipped_subjects_alone", body = ::skips)
+        DevGameTests.test("archive_core_does_not_become_a_blocked_kind", body = ::blocksKinds)
+        DevGameTests.test("hive_repeats_what_it_studied_least", body = ::rotates)
+        DevGameTests.test("hive_study_and_feed_switches", body = ::switches)
         DevGameTests.test("hive_registry_follows_the_core", body = ::registry)
         DevGameTests.test("hive_store_round_trips", body = ::store)
         DevGameTests.test("hive_keeps_a_study_through_a_reload", body = ::reload)
@@ -152,6 +156,7 @@ object HiveGameTests {
 
     private val HIVE = BlockPos(4, 1, 4)
     private val SUBJECT = BlockPos(5, 1, 4)
+    private val FARTHER = BlockPos(1, 2, 1)
 
     private fun player(helper: GameTestHelper, name: String): Pair<Player, UUID> {
         val player = helper.makeMockPlayer(GameType.SURVIVAL)
@@ -394,6 +399,108 @@ object HiveGameTests {
         helper.succeed()
     }
 
+    private fun skips(helper: GameTestHelper) {
+        val (player, _) = player(helper, "hive_skips")
+        plant(helper, Blocks.WHEAT)
+        plant(helper, Blocks.CARROTS, at = FARTHER)
+        val be = hive(helper, player, core("Growth"))
+        val menu = HiveMenu(1, player.inventory, be)
+        run(helper, be, 60) { be.study != null }
+        be.step(helper.level)
+        helper.assertValueEqual(be.study!!.subject, id("growth/wheat"), "the nearest")
+        menu.dispatchAction(player, HiveMenu.ACTION_SKIP, HiveMenu.key(id("growth/carrots")))
+        helper.assertTrue(be.study != null && be.skipped.isEmpty(), "a click meant for something else does nothing")
+        menu.dispatchAction(player, HiveMenu.ACTION_SKIP, HiveMenu.key(id("growth/wheat")))
+        helper.assertTrue(be.study == null, "the study stops")
+        helper.assertValueEqual(be.skipped[id("growth/wheat")]!!, Blocks.WHEAT.name, "listed by name")
+        run(helper, be, 60) { be.study != null }
+        be.step(helper.level)
+        helper.assertValueEqual(be.study!!.subject, id("growth/carrots"), "the other one")
+        menu.dispatchAction(player, HiveMenu.ACTION_SKIP, HiveMenu.key(id("growth/carrots")))
+        run(helper, be, 90) { be.status == HiveStatus.BLOCKED }
+        repeat(60) { be.step(helper.level) }
+        helper.assertTrue(be.study == null && be.status == HiveStatus.BLOCKED, "nothing is left")
+        menu.dispatchAction(player, HiveMenu.ACTION_UNSKIP, HiveMenu.key(id("growth/wheat")))
+        run(helper, be, 90) { be.study != null }
+        helper.assertValueEqual(be.study!!.subject, id("growth/wheat"), "allowed again")
+
+        // It is saved with its name.
+        val saved = be.saveWithFullMetadata(helper.level.registryAccess())
+        val loaded = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(helper.absolutePos(HIVE), helper.getBlockState(HIVE), saved, helper.level.registryAccess()) as HiveBlockEntity
+        helper.assertValueEqual(loaded.skipped, mapOf(id("growth/carrots") to Blocks.CARROTS.name as net.minecraft.network.chat.Component), "after a reload")
+        helper.succeed()
+    }
+
+    private fun blocksKinds(helper: GameTestHelper) {
+        val (player, team) = host(helper)
+        unlock(helper, team, NaniteArchetypes.GROWTH)
+        plant(helper, Blocks.WHEAT)
+        val be = hive(helper, player, HiveCore.fresh())
+        val menu = HiveMenu(1, player.inventory, be)
+        run(helper, be, 60) { be.study != null }
+        val growth = NaniteArchetypes.ALL.indexOf(NaniteArchetypes.GROWTH)
+        menu.dispatchAction(player, HiveMenu.ACTION_KIND, growth)
+        run(helper, be, 90) { be.status == HiveStatus.BLOCKED }
+        helper.assertTrue(be.study == null && be.core()!!.isUnfounded, "it does not become Growth")
+        val left = NaniteHost.archiveNanites(player)
+        repeat(60) { be.step(helper.level) }
+        helper.assertValueEqual(NaniteHost.archiveNanites(player), left, "and takes nothing meanwhile")
+        menu.dispatchAction(player, HiveMenu.ACTION_KIND, growth)
+        run(helper, be, 90) { be.study != null }
+        leave(helper, player)
+        helper.succeed()
+    }
+
+    private fun rotates(helper: GameTestHelper) {
+        val (player, team) = player(helper, "hive_rotates")
+        plant(helper, Blocks.WHEAT)
+        plant(helper, Blocks.CARROTS, at = FARTHER)
+        for (path in listOf("growth/wheat", "growth/carrots")) TeamKnowledge.learn(helper.level.server, team, Discoveries.CATEGORY, id(path))
+        val be = hive(helper, player, core("Growth").copy(studied = mapOf(id("growth/wheat") to 2, id("growth/carrots") to 1)), nanites = 100)
+        run(helper, be, 60) { be.study != null }
+        helper.assertValueEqual(be.study!!.subject, id("growth/carrots"), "studied less often, though farther away")
+        helper.succeed()
+    }
+
+    private fun switches(helper: GameTestHelper) {
+        val (player, _) = host(helper)
+        plant(helper, Blocks.WHEAT)
+        val be = hive(helper, player, null)
+        val menu = HiveMenu(1, player.inventory, be)
+        menu.dispatchAction(player, HiveMenu.ACTION_FEEDS, 0)
+        be.seat(ItemStack(HiveContent.HIVE_CORE_SHELL.get()))
+        repeat(20) { be.step(helper.level) }
+        helper.assertValueEqual(be.status, HiveStatus.FEED_OFF, "a shell waits")
+        helper.assertValueEqual(NaniteHost.archiveNanites(player), 10, "the host keeps theirs")
+
+        be.slot.setSlot(0, IItemStack.of(HiveCore.stack(core("Growth"))))
+        be.food.setSlot(0, IItemStack.of(ItemStack(Items.WHEAT, 4)))
+        repeat(50) { be.step(helper.level) }
+        helper.assertTrue(be.food.get(0).toMinecraft().count == 4 && be.tank.bred.amount == 0 && !be.hungry, "it does not eat")
+        menu.dispatchAction(player, HiveMenu.ACTION_FEEDS, 0)
+        repeat(50) { be.step(helper.level) }
+        helper.assertTrue(be.food.get(0).toMinecraft().count == 3, "it eats again")
+
+        be.tank.bred.fill(NaniteStack("Growth", 20), true)
+        run(helper, be, 60) { (be.study?.progress ?: 0.0) > 50 }
+        menu.dispatchAction(player, HiveMenu.ACTION_STUDIES, 0)
+        val study = be.study!!
+        repeat(60) { be.step(helper.level) }
+        helper.assertTrue(be.study == study && be.status == HiveStatus.STUDY_OFF && be.view.target.isEmpty, "the study waits")
+        menu.dispatchAction(player, HiveMenu.ACTION_STUDIES, 0)
+        run(helper, be, 130) { be.study == null }
+        helper.assertTrue(id("growth/wheat") in be.core()!!.studied, "and goes on")
+
+        be.slot.setSlot(0, IItemStack.of(HiveCore.stack(core("Energy"))))
+        be.step(helper.level)
+        helper.assertTrue(be.leaf.isActive(), "an Energy hive takes power")
+        be.toggleFeeds()
+        be.step(helper.level)
+        helper.assertTrue(!be.leaf.isActive(), "unless told not to")
+        leave(helper, player)
+        helper.succeed()
+    }
+
     private fun registry(helper: GameTestHelper) {
         val (player, team) = player(helper, "hive_registry")
         val be = hive(helper, player, core("Growth"))
@@ -427,6 +534,8 @@ object HiveGameTests {
         val be = hive(helper, player, core("Growth"))
         run(helper, be, 60) { be.study != null }
         repeat(30) { be.step(helper.level) }
+        be.toggleKind("Fauna")
+        be.toggleFeeds()
         val saved = be.saveWithFullMetadata(helper.level.registryAccess())
         val study = be.study!!
         val core = be.core()!!
@@ -438,6 +547,7 @@ object HiveGameTests {
         helper.assertValueEqual(loaded.core()!!, core, "the core")
         helper.assertValueEqual(loaded.owner!!, player.uuid, "the owner")
         helper.assertValueEqual(loaded.tank.bred.amount, be.tank.bred.amount, "nanites")
+        helper.assertTrue(loaded.blockedKinds == setOf("Fauna") && !loaded.feeds && loaded.studies, "what it was told")
         helper.assertValueEqual(run(helper, loaded, 200) { loaded.study == null }, 90, "it goes on where it was")
         helper.succeed()
     }
