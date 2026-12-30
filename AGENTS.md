@@ -184,7 +184,8 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   `IMultiblockState` on the home block (the anchor), reached from every block through `FragMultiblockPart.sharedState()`;
   its `onBreak` drops the contents at the anchor. `FragMultiblockTickable` runs each structure once per tick; the home
   block is the chamber's wireless power consumer.
-- **Nanites**: one API (DECISIONS D5): `NaniteStack(archetype, strain, version, amount)` in `NaniteTank`s, exposed by
+- **Nanites**: one API (DECISIONS D5): `NaniteStack(archetype, amount)` in `NaniteTank`s, plain shells that
+  carry no strain, version or talents (D28, D29; older saves load merged by archetype), exposed by
   `FragNaniteTank` and moved by `FragNaniteAutoIO`; the player's tank is a synced data attachment (`PlayerNanites`).
 - **Archive and research** (DECISIONS D15): Femtocraft's tech tree is ItszuLib technologies in tree
   `femtocraft:archive` (`data/femtocraft/itszulib/technology`, generated from `tools/technologies.json`), researched per
@@ -208,10 +209,10 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   host unlocks in a tree is their strain of it (`HostStrains`, a synced attachment kept on death); talent points are one
   per technology the team has researched, minus what is spent, and a reset gives a tree's points back. Talents add to
   `TalentStats`: `HOST` stats shape the host's body (`HostStats`: stocked Archive nanites, breeding speed and hunger,
-  reach for machines, tank capacity; `NaniteHost` and `PlayerNanites` read them), `NANITE` stats travel with the nanites:
-  `NaniteStack.talents` holds the talents of the strain that bred them (version 0.<count>), so whatever receives them
-  reads `Talents.stat(stat, stack.talents)` (the Archive: research per nanite). Draw from hosts with
-  `NaniteHost.drawStacks`/`drawStacksTo` to get the stacks. Add a stat with `TalentStats.register`; add talents in data.
+  reach for machines, tank capacity; `NaniteHost` and `PlayerNanites` read them), `LINK` stats shape what a
+  machine makes of its nanites: the host is a walking hive, so a machine they feed (`NaniteHost.drawTo`) reads
+  `HostStrains.linkStat(player, stat, archetype)` (the Archive: research per nanite). Nanites carry no talents; links
+  from machines to hives are planned (docs/PLAN-HIVES-ARTS.md, L1). Add a stat with `TalentStats.register`; add talents in data.
   The host screen (`HostScreen`, key N, `FemtoKeys.HOST`) shows the trees, the nanites carried and the body's stats.
 - **Machine lights** (DECISIONS D32): machines with a crystal colour use `crystalColorEffect { ... }`
   (`fragList.addColorEffect`), ItszuLib's colour effect with "From crystal" as its source, so their screens get the

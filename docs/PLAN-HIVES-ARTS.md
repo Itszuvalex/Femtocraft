@@ -33,9 +33,9 @@ and `./gradlew runGameTestServer` in both repos), sized for one pull request eac
 | Archetypes, colours | `host/NaniteArchetypes` | Hive core archetypes, particle and cloud colours |
 | Talent registry `femtocraft:talent`, pure `Talents` rules, `TalentStats` | `host/Talents.kt` | Hive trees; gains aspect requirements and exclusive groups |
 | `HostStrain`, `HostStrains` | `host/HostStrains.kt` | Kept for the host's own Archive tree until D29's open point is decided |
-| `NaniteStack` (`strain`, `version`, `talents`), `NaniteStrainVersion` | `nanite/NaniteApi.kt` | Stacks shrink to archetype and amount (M0); the version moves to the core (generation, talent count) |
+| `NaniteStack` (`strain`, `version`, `talents`), `NaniteStrainVersion` | `nanite/NaniteApi.kt` | Stacks are an archetype and an amount (M0, done); the version moves to the core (generation, talent count) |
 | `NaniteTank`, `FragNaniteTank`, `FragNaniteAutoIO`, `NaniteModules.NANITE_TANK` | `nanite/` | A hive's nanite output; feeding pools and tables |
-| `NaniteHost.drawTo`/`drawStacksTo`, `FemtoParticles.naniteFlow` | `archive/NaniteHost.kt`, `core/FemtoParticles.kt` | Studies and conversions paid by a host, nanite streams |
+| `NaniteHost.drawTo`, `HostStrains.linkStat`, `FemtoParticles.naniteFlow` | `archive/NaniteHost.kt`, `core/FemtoParticles.kt` | Studies and conversions paid by a host, nanite streams |
 | Crystal cluster block entity, first contact | `worldgen/CrystalCluster.kt` | Lattice nodes (and later hive link range); conversion by bare hand follows first contact |
 | `WirelessPowerManager.addLeaf` (leaves attach to the nearest node by range) | `power/` | The pattern for hive links and lattice links |
 | Frame multiblocks (`FrameMultiblocks.register`), `IMultiblockState` | `industry/Frames.kt`, ItszuLib D11 | Larger hive bodies later; time and space multiblocks |
@@ -236,7 +236,7 @@ Fragments, each a `BlockEntityFragment` or internal fragment with LEVEL and DESC
 Ticking (server, every 5 ticks to keep cost down):
 
 1. **Fuel.** A study costs Archive nanites **(default: 1 per 100 ticks of study)**, from the body's tank or from the
-   owner's team's host within reach (`NaniteHost.drawStacksTo`).
+   owner's team's host within reach (`NaniteHost.drawTo`).
 2. **Pick a subject.** `AreaSweep` visits `perTick` positions; each loaded block is matched through
    `HiveSubjects.match` and filtered by `studied_by` (the core's archetype), `requires` and, for an Archive core,
    proposed specialization gating: only subjects whose `founds` archetype the team has unlocked
@@ -288,12 +288,13 @@ updates when the copy or the original is seated).
 
 ### Nanite shells and hive links
 
-**Shells (M0).** `NaniteStack` becomes `NaniteStack(archetype, amount)`. Old saves still decode: the codec reads and
+**Shells (M0, done).** `NaniteStack` becomes `NaniteStack(archetype, amount)`. Old saves still decode: the codec reads and
 drops `strain`, `v` and `talents`, and `NaniteTank.setContents` merges stacks that became the same. `NaniteRegistry`
 keeps archetypes only (`isKnown` checks the archetype). What changes with it, from a search of `main`:
 
-- `NaniteStack.isSameNanite`/`isSameStrain` become one archetype check; `NaniteHost.drawStacks` stops caring about age.
-- `HostStrains.nanites` breeds plain Archive nanites; the reset no longer has nanites to leave alone.
+- `NaniteStack.isSameNanite`/`isSameStrain` become one archetype check; `NaniteHost.drawStacks` goes
+  (`draw` and `drawTo` return the count).
+- `HostStrains.nanites` goes, and hosts breed plain Archive nanites; the reset no longer has nanites to leave alone.
 - The Archive's research per nanite (`Archive.kt`, the only reader of carried talents) reads the `LINK` stat of the
   host it drew from, or of its Archive link, instead of each stack's talents.
 - Display and sorting that show strain or version: the nanite chip (`logistics/Chips.kt` `describe`, `sortKey`,
@@ -505,7 +506,7 @@ Each is one pull request (ItszuLib first where it has a part), with game tests a
 | # | Repo | Scope | Depends on |
 |---|---|---|---|
 | H | ItszuLib | H1 data registries (technologies move onto it), H2 matchers, H3 area sweep, H4 team knowledge, H5 requirement badges. H6 and H7 can wait for A3/A1. | |
-| M0 | Femtocraft | Nanite shells: `NaniteStack(archetype, amount)` with old-save decoding, `LINK` stat scope, Archive reads the host's talents, chip, vault, JEI and host screen updates, tests | |
+| M0 (done) | Femtocraft | Nanite shells: `NaniteStack(archetype, amount)` with old-save decoding, `LINK` stat scope, Archive reads the host's talents, chip, vault, JEI and host screen updates, tests | |
 | M1 | Femtocraft | Aspects and hive subject registries; talents onto H1; talent `aspects` and `exclusive_group`; `Talents.affordable`; `Discoveries.aspects`; `HIVE` stat scope; `gen_assets.py` tables (Growth, Fauna first-guess trees); problems logged; unit tests | H1, H2, H4 |
 | M2 | Femtocraft | Hive core item and component, shell crafting and filling, hive body block with core, study, fuel, discovery, founding, breeding; study particles and payload; hive screen (study, tree, aspects); `HiveRegistry` | M1, H3, H5 |
 | L1 | Femtocraft | Hive links: `HiveSource`, `HiveLinks` manager, `FragHiveLinks` on nanite-consuming machines, nearest-in-range default, Hive tab to choose, capacity, base stats without a link, registry-backed links in unloaded chunks | M0, M2 |

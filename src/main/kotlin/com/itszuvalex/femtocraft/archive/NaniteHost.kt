@@ -4,9 +4,7 @@ import com.itszuvalex.femtocraft.FemtoRegistries
 import com.itszuvalex.femtocraft.core.FemtoParticles
 import com.itszuvalex.femtocraft.host.HostStats
 import com.itszuvalex.femtocraft.host.HostStrains
-import com.itszuvalex.femtocraft.host.NaniteArchetypes
 import com.itszuvalex.femtocraft.nanite.NaniteRegistry
-import com.itszuvalex.femtocraft.nanite.NaniteStack
 import com.itszuvalex.femtocraft.nanite.PlayerNanites
 import com.mojang.serialization.Codec
 import net.minecraft.ChatFormatting
@@ -29,9 +27,8 @@ import net.neoforged.neoforge.registries.DeferredHolder
  * [REGEN_CAP]; machines such as the Archive draw them from a host standing nearby.
  *
  * Being a host is permanent (kept on death); the nanites in the tank are lost on death, as before. The numbers are
- * first guesses, to tune in play. The host's talents change them ([com.itszuvalex.femtocraft.host.HostStats]), and the
- * nanites they breed carry their Archive strain's talents
- * ([com.itszuvalex.femtocraft.host.HostStrains.nanites]).
+ * first guesses, to tune in play. The host's talents change them ([com.itszuvalex.femtocraft.host.HostStats]), and
+ * machines they feed work by their Archive strain ([com.itszuvalex.femtocraft.host.HostStrains.linkStat]).
  */
 object NaniteHost {
     /** Archive nanites a host's body keeps itself stocked with, before talents ([HostStats.regenCap]). */
@@ -65,7 +62,7 @@ object NaniteHost {
     fun isHost(player: Player): Boolean = player.getData(ATTACHMENT.get())
 
     /** Archive nanites in [player]'s tank. */
-    fun archiveNanites(player: Player): Int = PlayerNanites.tank(player).contents().filter { it.isSameStrain(NaniteRegistry.archive(1)) }.sumOf { it.amount }
+    fun archiveNanites(player: Player): Int = PlayerNanites.tank(player).contents().filter { it.isSameNanite(NaniteRegistry.archive(1)) }.sumOf { it.amount }
 
     /**
      * First contact: makes [player] a host and stocks them with as many Archive nanites as their body keeps
@@ -100,57 +97,40 @@ object NaniteHost {
     }
 
     /**
-     * Puts up to [amount] Archive nanites into [player]'s tank, bred with their strain's talents.
+     * Puts up to [amount] Archive nanites into [player]'s tank.
      *
      * @return Nanites added.
      */
     fun give(player: Player, amount: Int): Int {
         val tank = PlayerNanites.tank(player)
-        val left = tank.fill(HostStrains.nanites(player, NaniteArchetypes.ARCHIVE, amount), true)
+        val left = tank.fill(NaniteRegistry.archive(amount), true)
         val added = amount - left.amount
         if (added > 0) PlayerNanites.save(player, tank)
         return added
     }
 
     /**
-     * Takes up to [amount] Archive nanites from [player]'s tank, whatever talents they carry (oldest first).
+     * Takes up to [amount] Archive nanites from [player]'s tank.
      *
      * @return Nanites taken.
      */
-    fun draw(player: Player, amount: Int): Int = drawStacks(player, amount).sumOf { it.amount }
-
-    /**
-     * Takes up to [amount] Archive nanites from [player]'s tank, oldest first, as the stacks taken: a consumer reads
-     * what they do from their talents ([com.itszuvalex.femtocraft.host.Talents.stat]).
-     */
-    fun drawStacks(player: Player, amount: Int): List<NaniteStack> {
+    fun draw(player: Player, amount: Int): Int {
         val tank = PlayerNanites.tank(player)
-        val taken = ArrayList<NaniteStack>()
-        var left = amount
-        for (stack in tank.contents().filter { it.isSameStrain(NaniteRegistry.archive(1)) }) {
-            if (left <= 0) break
-            val drained = tank.drain(stack.withAmount(minOf(left, stack.amount)), true)
-            if (drained.isEmpty) continue
-            taken += drained
-            left -= drained.amount
-        }
-        if (taken.isNotEmpty()) PlayerNanites.save(player, tank)
+        val taken = tank.drain(NaniteRegistry.archive(amount), true).amount
+        if (taken > 0) PlayerNanites.save(player, tank)
         return taken
     }
 
     /**
      * Takes up to [amount] Archive nanites from [player] for a consumer at [target] and shows them flowing there
-     * ([FemtoParticles.naniteFlow]), as any machine fed by a host should.
+     * ([FemtoParticles.naniteFlow]), as any machine fed by a host should. The nanites carry no talents: the machine works
+     * by [player]'s, read with [HostStrains.linkStat].
      *
      * @return Nanites taken.
      */
-    fun drawTo(player: Player, amount: Int, level: ServerLevel, target: Vec3): Int = drawStacksTo(player, amount, level, target).sumOf { it.amount }
-
-    /** [drawTo], returning the stacks taken (see [drawStacks]). */
-    fun drawStacksTo(player: Player, amount: Int, level: ServerLevel, target: Vec3): List<NaniteStack> {
-        val taken = drawStacks(player, amount)
-        val count = taken.sumOf { it.amount }
-        if (count > 0) FemtoParticles.naniteFlow(level, player.position().add(0.0, player.bbHeight * .6, 0.0), target, ARCHIVE_COLOR, 4 + 2 * count)
+    fun drawTo(player: Player, amount: Int, level: ServerLevel, target: Vec3): Int {
+        val taken = draw(player, amount)
+        if (taken > 0) FemtoParticles.naniteFlow(level, player.position().add(0.0, player.bbHeight * .6, 0.0), target, ARCHIVE_COLOR, 4 + 2 * taken)
         return taken
     }
 

@@ -176,7 +176,7 @@ private class NaniteExtractionCategory(gui: IGuiHelper) :
 }
 
 /**
- * Nanites are not a JEI ingredient type yet, so recipes name them in text: amount, strain and version.
+ * Nanites are not a JEI ingredient type yet, so recipes name them in text: amount and archetype.
  */
 private fun naniteText(key: String, nanites: NaniteStack): Component =
-    Component.translatable(key, nanites.amount, nanites.strain, "${nanites.version.major}.${nanites.version.minor}")
+    Component.translatable(key, nanites.amount, nanites.archetype)

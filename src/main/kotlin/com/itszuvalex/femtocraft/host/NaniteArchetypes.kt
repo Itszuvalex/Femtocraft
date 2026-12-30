@@ -5,8 +5,8 @@ import net.minecraft.network.chat.Component
 
 /**
  * One of the nanite archetypes every host has (2020 "Nanites" notes): a kind of nanite with its own talent tree
- * ([Talents]). A host's unlocked talents in an archetype are their strain of it ([HostStrains]), carried by the nanites
- * they breed.
+ * ([Talents]). A host's unlocked talents in an archetype are their strain of it ([HostStrains]), which
+ * machines they feed work by.
  *
  * @param id The archetype's name on nanite stacks ([com.itszuvalex.femtocraft.nanite.NaniteStack.archetype]).
  * @param color RGB, for screens and nanite particles.
@@ -37,11 +37,8 @@ object NaniteArchetypes {
 
     fun byId(id: String): NaniteArchetype? = ALL.firstOrNull { it.id.equals(id, ignoreCase = true) }
 
-    /** Registers each archetype, with a strain of its own name, so stacks of them are known ([NaniteRegistry.isKnown]). */
+    /** Registers each archetype, so stacks of them are known ([NaniteRegistry.isKnown]). */
     fun init() {
-        for (a in ALL) {
-            NaniteRegistry.addArchetype(a.id)
-            NaniteRegistry.addStrain(a.id, a.id)
-        }
+        for (a in ALL) NaniteRegistry.addArchetype(a.id)
     }
 }

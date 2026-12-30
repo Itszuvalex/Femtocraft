@@ -208,7 +208,7 @@ class FluidReservoirState(onChanged: Runnable) : PackedState {
 }
 
 /**
- * The nanite vault's contents: one [NaniteTank] of [VOLUME] holding any number of strains.
+ * The nanite vault's contents: one [NaniteTank] of [VOLUME] holding any number of archetypes.
  */
 class NaniteVaultState(onChanged: Runnable) : PackedState {
     @JvmField
@@ -353,7 +353,7 @@ class FluidReservoirBlockEntity(pos: BlockPos, state: BlockState) :
 }
 
 /**
- * A block of the nanite vault (3x3x3, built from frames): one tank for any number of strains.
+ * A block of the nanite vault (3x3x3, built from frames): one tank for any number of archetypes.
  */
 class NaniteVaultBlockEntity(pos: BlockPos, state: BlockState) :
     FrameMachineBlockEntity<NaniteVaultState>(LogisticsContent.NANITE_VAULT_BE.get(), pos, state, { FrameMultiblocks.NANITE_VAULT }) {
@@ -457,7 +457,7 @@ class FluidReservoirMenu(containerId: Int, inventory: Inventory, be: FluidReserv
 }
 
 /**
- * The nanite vault's menu: its strains, the player's nanites, and buttons to fill the vault from the player or drain it
+ * The nanite vault's menu: its nanites, the player's nanites, and buttons to fill the vault from the player or drain it
  * into them.
  */
 class NaniteVaultMenu(containerId: Int, inventory: Inventory, be: NaniteVaultBlockEntity?) :

@@ -12,8 +12,6 @@ import com.itszuvalex.femtocraft.nanite.NaniteInfuserBlockEntity
 import com.itszuvalex.femtocraft.nanite.NaniteMachineMenu
 import com.itszuvalex.femtocraft.nanite.NaniteModules
 import com.itszuvalex.femtocraft.nanite.NaniteRegistry
-import com.itszuvalex.femtocraft.nanite.NaniteStack
-import com.itszuvalex.femtocraft.nanite.NaniteStrainVersion
 import com.itszuvalex.femtocraft.nanite.NaniteTank
 import com.itszuvalex.femtocraft.nanite.NanoLashEntity
 import com.itszuvalex.femtocraft.nanite.PlayerNanites
@@ -47,11 +45,11 @@ object NaniteGameTests {
 
     private fun tank(helper: GameTestHelper) {
         val tank = NaniteTank(10)
-        val other = NaniteStack("Dumb", "Dumb", NaniteStrainVersion(1, 0), 3)
+        val other = NaniteRegistry.archive(3)
         helper.assertValueEqual(tank.fill(NaniteRegistry.dumb(8), true).amount, 0, "fits")
         helper.assertValueEqual(tank.fill(other, true).amount, 1, "only two more fit (shared capacity)")
-        helper.assertValueEqual(tank.contents().size, 2, "two versions kept apart")
-        helper.assertValueEqual(tank.drain(NaniteRegistry.dumb(5), true).amount, 5, "drain by strain and version")
+        helper.assertValueEqual(tank.contents().size, 2, "two archetypes kept apart")
+        helper.assertValueEqual(tank.drain(NaniteRegistry.dumb(5), true).amount, 5, "drain by archetype")
         val ops = helper.level.registryAccess().createSerializationContext(NbtOps.INSTANCE)
         val tag = NaniteTank.LIST.encodeStart(ops, tank.contents()).getOrThrow()
         helper.assertTrue(NaniteTank.LIST.parse(ops, tag).getOrThrow() == tank.contents(), "codec round trip")

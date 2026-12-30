@@ -298,7 +298,7 @@ object FluidChipKind : ChipKind<FluidStack>("fluid", FluidStack.OPTIONAL_CODEC, 
 }
 
 /**
- * Nanite chips: 5 nanites per operation and a 25-nanite buffer of one strain and version, through the nanite tank
+ * Nanite chips: 5 nanites per operation and a 25-nanite buffer of one archetype, through the nanite tank
  * module ([NaniteModules.NANITE_TANK]). v3 had the item but no connection; the amounts are new.
  */
 object NaniteChipKind : ChipKind<NaniteStack>("nanite", NaniteStack.CODEC, NaniteStack.EMPTY, 5, 25) {
@@ -307,8 +307,8 @@ object NaniteChipKind : ChipKind<NaniteStack>("nanite", NaniteStack.CODEC, Nanit
     override fun sameType(a: NaniteStack, b: NaniteStack) = a.isSameNanite(b)
     override fun amount(b: NaniteStack) = b.amount
     override fun withAmount(b: NaniteStack, amount: Int) = b.withAmount(amount)
-    override fun describe(b: NaniteStack): Component = Component.literal("${b.amount} ${b.archetype}/${b.strain} v${b.version.major}.${b.version.minor}")
-    override fun sortKey(b: NaniteStack) = "${b.archetype}/${b.strain}/${b.version.major}.${b.version.minor}"
+    override fun describe(b: NaniteStack): Component = Component.literal("${b.amount} ${b.archetype}")
+    override fun sortKey(b: NaniteStack) = b.archetype
 
     private fun tank(level: Level, pos: BlockPos, side: Direction): INaniteTank? {
         if (!level.isLoaded(pos)) return null
@@ -337,14 +337,14 @@ object NaniteChipKind : ChipKind<NaniteStack>("nanite", NaniteStack.CODEC, Nanit
 }
 
 /**
- * Nanite filter entries: the same strain, and with component matching the same version too. A held item names no
+ * Nanite filter entries: the same archetype (nanites have no components to match). A held item names no
  * nanites, so these filters are not set by clicking (yet).
  */
 object NaniteFilterKind : FilterKind<NaniteStack> {
     override val empty: NaniteStack get() = NaniteStack.EMPTY
     override val codec: Codec<NaniteStack> get() = NaniteStack.CODEC
     override fun isEmpty(t: NaniteStack) = t.isEmpty
-    override fun same(a: NaniteStack, b: NaniteStack, components: Boolean) = if (components) a.isSameNanite(b) else a.isSameStrain(b)
+    override fun same(a: NaniteStack, b: NaniteStack, components: Boolean) = a.isSameNanite(b)
     override fun entryOf(t: NaniteStack) = t.withAmount(1)
     override fun fromHeld(held: ItemStack): NaniteStack? = if (held.isEmpty) NaniteStack.EMPTY else null
     override fun equal(a: NaniteStack, b: NaniteStack) = (a.isEmpty && b.isEmpty) || a == b

@@ -243,7 +243,7 @@ class ReservoirTanksView(private val menu: FluidReservoirMenu) : com.itszuvalex.
 }
 
 /**
- * The nanite vault: its strains (the largest first), the player's nanites, and fill and drain buttons.
+ * The nanite vault: its nanites by archetype (the largest first), the player's nanites, and fill and drain buttons.
  */
 class NaniteVaultScreen(menu: NaniteVaultMenu, inventory: Inventory, title: Component) : FemtoScreen<NaniteVaultMenu>(menu, inventory, title) {
     override fun init() {
@@ -256,15 +256,15 @@ class NaniteVaultScreen(menu: NaniteVaultMenu, inventory: Inventory, title: Comp
 
     override fun extractContents(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
         text(graphics, Component.translatable("gui.femtocraft.nanite.tank", menu.tank.sumOf { it.amount }, NaniteVaultState.VOLUME), 8, 20)
-        val strains = menu.tank.sortedByDescending { it.amount }
-        strains.take(STRAIN_LINES).forEachIndexed { i, s ->
-            text(graphics, Component.translatable("gui.femtocraft.nanite_vault.strain", s.strain, "${s.version.major}.${s.version.minor}", s.amount), 12, 32 + i * 10)
+        val nanites = menu.tank.sortedByDescending { it.amount }
+        nanites.take(NANITE_LINES).forEachIndexed { i, s ->
+            text(graphics, Component.translatable("gui.femtocraft.nanite_vault.nanites", s.archetype, s.amount), 12, 32 + i * 10)
         }
-        if (strains.size > STRAIN_LINES) text(graphics, Component.translatable("gui.femtocraft.nanite_vault.more", strains.size - STRAIN_LINES), 12, 32 + STRAIN_LINES * 10)
+        if (nanites.size > NANITE_LINES) text(graphics, Component.translatable("gui.femtocraft.nanite_vault.more", nanites.size - NANITE_LINES), 12, 32 + NANITE_LINES * 10)
         text(graphics, Component.translatable("gui.femtocraft.nanite.player", menu.playerTank.sumOf { it.amount }), 8, 72)
     }
 
     companion object {
-        const val STRAIN_LINES = 3
+        const val NANITE_LINES = 3
     }
 }

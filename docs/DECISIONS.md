@@ -76,6 +76,8 @@ version that changes with every point would split a tank into many unstackable v
 track that. Versions stay `major.minor`; if build points come back with the hive, they belong to the hive, not to
 the nanites.
 
+Changed 2026-12-30 (maintainer; D29): stacks lost strain and version too. A `NaniteStack` is an archetype and an amount.
+
 ## D6. Menus use vanilla slots — DECIDED (maintainer, 2026-10-01)
 
 As ItszuLib D6: menus are ItszuLib `MenuCore`s with vanilla `Slot`s over `WrapperContainerIItemStorage`; values that
@@ -383,7 +385,7 @@ things.
   - **Screen**: one gauge per tank, as wide as its cells; "+"/"-" buttons between cells to link or split (inactive,
     with the reason in the tooltip, when the tanks cannot link); a Lock/Unlock button under each tank. A locked tank
     shows a padlock and, while empty, a faint fill of its fluid; tooltips give contents, lock and links.
-- **Nanite vault.** One 10,000-nanite tank for any number of strains; the screen lists the largest strains and fills
+- **Nanite vault.** One 10,000-nanite tank for any number of archetypes; the screen lists the largest amounts and fills
   from or drains into the player. Nanites are lost when it breaks.
 - **Seeing the reservoir's tanks** (maintainer): its blocks use the fluid repository's windowed textures (cutout), and
   a renderer on the home block (`FemtoRenderers.ReservoirRenderer`) draws the inside: an opaque inner shell (floor,
@@ -539,11 +541,17 @@ nanites shipped to another player's machines should behave differently from thei
 should also come from elsewhere.
 
 Changed 2026-12-30 (maintainer; D29, "Talents live on cores"): talents no longer travel with the nanites. A
-`NaniteStack` becomes an archetype and an amount, and what it does comes from the hive (or host) a machine is linked to.
+`NaniteStack` is an archetype and an amount, and what it does comes from the hive (or host) a machine is linked to.
 This replaces the bullets "Talents travel with the nanites" and "Consumers read the nanites", and the reset bullet's
 "nanites already bred keep their talents". The host stays a source of talents: machines a host feeds directly use the
 host's Archive talents. The archetypes, the talent registry, stats and the host screen stay; the screen's Nanites panel
 loses strain, version and talents.
+
+Built (plan milestone M0): `NANITE` stats became `LINK` stats, read from the host feeding a machine with
+`HostStrains.linkStat`, so unlocking or resetting a talent changes what an Archive makes of that host's nanites at once,
+whenever they were bred. `NaniteHost.drawStacks` is gone (`draw` and `drawTo` return the count). Older saves load: a
+stack's `strain`, `v` and `talents` are ignored, and tanks merge stacks of one archetype without losing any. Links to
+hives come with the hives (L1).
 
 
 ## D29. Nanite hives: discovery, aspects, strains as builds, swarming — OPEN (proposal, maintainer, 2026-10-09)

@@ -11,7 +11,6 @@ import com.itszuvalex.femtocraft.host.TalentState
 import com.itszuvalex.femtocraft.host.TalentStat
 import com.itszuvalex.femtocraft.host.TalentStats
 import com.itszuvalex.femtocraft.host.Talents
-import com.itszuvalex.femtocraft.nanite.NaniteStack
 import com.itszuvalex.femtocraft.nanite.PlayerNanites
 import com.itszuvalex.itszulib.client.screen.ButtonAccents
 import com.itszuvalex.itszulib.client.screen.ButtonComponent
@@ -46,7 +45,7 @@ import java.util.Optional
 /**
  * The nanite host screen (the host key, [FemtoKeys.HOST]): the player's strains as talent trees, one per archetype
  * ([NaniteArchetypes]), with the talent points they have to spend; a talent's details and the buttons to integrate it
- * or reset the archetype's strain; and side panels with the nanites they carry (strain, version, talents, amount)
+ * or reset the archetype's strain; and side panels with the nanites they carry (archetype and amount)
  * and their body as their talents make it ([HostStats]). Everything shown is synced to the player already (host,
  * tank and strain attachments, the talent registry); actions go through [HostMenu].
  */
@@ -77,7 +76,7 @@ class HostScreen(menu: HostMenu, inventory: Inventory, title: Component) : Femto
                 Component.translatable("gui.femtocraft.host.reset.tip"), ButtonAccents.DANGER, { strain().talents(archetype.id).isNotEmpty() }),
         ), gap = 4), WIDTH - 8 - 132, BUTTONS_Y)
         addPanel(SidePanel(Component.translatable("gui.femtocraft.host.nanites.tab"), Component.translatable("gui.femtocraft.host.nanites.title"),
-            TitledPanel(Component.translatable("gui.femtocraft.host.nanites.title"), NanitesPanel(::player, ::talents)), icon = ItemStack(Items.GLOWSTONE_DUST), accent = ButtonAccents.INFO))
+            TitledPanel(Component.translatable("gui.femtocraft.host.nanites.title"), NanitesPanel(::player)), icon = ItemStack(Items.GLOWSTONE_DUST), accent = ButtonAccents.INFO))
         addPanel(SidePanel(Component.translatable("gui.femtocraft.host.body.tab"), Component.translatable("gui.femtocraft.host.body.title"),
             TitledPanel(Component.translatable("gui.femtocraft.host.body.title"), bodyPanel()), icon = ItemStack(Items.GOLDEN_APPLE), accent = ButtonAccents.INFO))
     }
@@ -96,8 +95,7 @@ class HostScreen(menu: HostMenu, inventory: Inventory, title: Component) : Femto
         rows += StatRow(Component.translatable("gui.femtocraft.host.body.tank"), { Component.literal(stats().tankCapacity.toString()) }, PANEL_W)
         rows += StatRow(Component.translatable("gui.femtocraft.host.body.research"), {
             val p = player() ?: return@StatRow Component.literal("-")
-            val carried = HostStrains.of(p).talents(NaniteArchetypes.ARCHIVE.id)
-            Component.literal(TalentStats.RESEARCH_PER_NANITE.format(talents().stat(TalentStats.RESEARCH_PER_NANITE, carried)))
+            Component.literal(TalentStats.RESEARCH_PER_NANITE.format(HostStrains.linkStat(p, TalentStats.RESEARCH_PER_NANITE, NaniteArchetypes.ARCHIVE)))
         }, PANEL_W)
         return Column(rows, gap = 3)
     }
@@ -149,7 +147,7 @@ class HostScreen(menu: HostMenu, inventory: Inventory, title: Component) : Femto
         for ((statId, amount) in talent.effects) {
             val stat = TalentStats[statId] ?: continue
             lines += Component.translatable("gui.femtocraft.host.effect", stat.displayName, stat.formatEffect(amount))
-                .withStyle(if (stat.scope == TalentStat.Scope.NANITE) ChatFormatting.AQUA else ChatFormatting.BLUE)
+                .withStyle(if (stat.scope == TalentStat.Scope.LINK) ChatFormatting.AQUA else ChatFormatting.BLUE)
         }
         when (state) {
             TalentState.UNLOCKED -> lines += Component.translatable("gui.femtocraft.host.unlocked").withStyle(ChatFormatting.GREEN)
@@ -263,10 +261,9 @@ class ArchetypeTabs(
 }
 
 /**
- * The nanites a host carries: their tank's fill, then one line per kind of nanite (archetype colour, strain and
- * version, how many talents they carry, amount), with the talents listed on hover.
+ * The nanites a host carries: their tank's fill, then one line per archetype (its colour, name and amount).
  */
-class NanitesPanel(private val player: () -> Player?, private val talents: () -> Talents) : ScreenComponent(HostScreen.PANEL_W, 10 + ROWS * LINE) {
+class NanitesPanel(private val player: () -> Player?) : ScreenComponent(HostScreen.PANEL_W, 10 + ROWS * LINE) {
     override fun extract(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, host: ComponentHost) {
         val font = host.hostFont
         val p = player() ?: return
@@ -281,23 +278,11 @@ class NanitesPanel(private val player: () -> Player?, private val talents: () ->
             val ly = y + 12 + i * LINE
             val color = NaniteArchetypes.byId(stack.archetype)?.color ?: 0x808080
             graphics.fill(x, ly + 1, x + 6, ly + 7, color or (0xFF shl 24))
-            val name = "${stack.strain} v${stack.version.major}.${stack.version.minor}"
-            graphics.text(font, name, x + 9, ly, ScreenStyle.TEXT, false)
+            graphics.text(font, stack.archetype, x + 9, ly, ScreenStyle.TEXT, false)
             val amount = stack.amount.toString()
             graphics.text(font, amount, x + width - font.width(amount), ly, ScreenStyle.TEXT, false)
-            if (mouseX >= x && mouseX < x + width && mouseY >= ly && mouseY < ly + LINE) graphics.setTooltipForNextFrame(font, tooltip(stack), Optional.empty(), mouseX, mouseY)
         }
         if (contents.size > ROWS) graphics.text(font, Component.translatable("gui.femtocraft.host.nanites.more", contents.size - ROWS), x, y + 12 + ROWS * LINE, ScreenStyle.TEXT_MUTED, false)
-    }
-
-    private fun tooltip(stack: NaniteStack): List<Component> {
-        val talents = talents()
-        val lines = ArrayList<Component>()
-        lines += Component.literal("${stack.amount} × ").append(NaniteArchetypes.byId(stack.archetype)?.displayName ?: Component.literal(stack.archetype))
-        lines += Component.translatable("gui.femtocraft.host.nanites.strain", stack.strain, "${stack.version.major}.${stack.version.minor}").withStyle(ChatFormatting.GRAY)
-        if (stack.talents.isEmpty()) lines += Component.translatable("gui.femtocraft.host.nanites.no_talents").withStyle(ChatFormatting.DARK_GRAY)
-        for (t in stack.talents) lines += Component.literal("  ").append(talents[t]?.displayName(t) ?: Component.literal(t.toString())).withStyle(ChatFormatting.AQUA)
-        return lines
     }
 
     companion object {
