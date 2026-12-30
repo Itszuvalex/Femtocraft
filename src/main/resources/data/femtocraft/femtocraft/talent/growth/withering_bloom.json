@@ -1,0 +1,11 @@
+{
+  "archetype": "Growth",
+  "prerequisites": [],
+  "icon": "minecraft:wither_rose",
+  "effects": {
+    "femtocraft:work_speed": 0.4,
+    "femtocraft:breed_rate": -0.5
+  },
+  "taught": true,
+  "exclusive_group": "growth_gift"
+}

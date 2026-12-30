@@ -1,0 +1,15 @@
+{
+  "archetype": "Fauna",
+  "prerequisites": [
+    "femtocraft:fauna/herd_instinct"
+  ],
+  "icon": "minecraft:goat_horn",
+  "effects": {
+    "femtocraft:work_speed": 0.25
+  },
+  "aspects": {
+    "femtocraft:herd": 1,
+    "femtocraft:vigor": 2
+  },
+  "exclusive_group": "fauna_temper"
+}

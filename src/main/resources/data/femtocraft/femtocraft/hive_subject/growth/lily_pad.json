@@ -1,0 +1,16 @@
+{
+  "match": {
+    "blocks": [
+      "minecraft:lily_pad"
+    ]
+  },
+  "studied_by": [
+    "Growth",
+    "Archive"
+  ],
+  "founds": "Growth",
+  "aspects": {
+    "femtocraft:bloom": 1,
+    "femtocraft:tide": 1
+  }
+}

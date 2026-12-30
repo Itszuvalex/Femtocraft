@@ -1,0 +1,15 @@
+{
+  "match": {
+    "block_tags": [
+      "minecraft:logs"
+    ]
+  },
+  "studied_by": [
+    "Growth",
+    "Archive"
+  ],
+  "founds": "Growth",
+  "aspects": {
+    "femtocraft:timber": 1
+  }
+}

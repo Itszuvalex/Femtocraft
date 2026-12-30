@@ -1,0 +1,15 @@
+{
+  "archetype": "Growth",
+  "prerequisites": [
+    "femtocraft:growth/quick_harvest"
+  ],
+  "icon": "minecraft:honey_bottle",
+  "effects": {
+    "femtocraft:work_speed": 0.25
+  },
+  "aspects": {
+    "femtocraft:growth": 2,
+    "femtocraft:harvest": 2
+  },
+  "exclusive_group": "growth_habit"
+}

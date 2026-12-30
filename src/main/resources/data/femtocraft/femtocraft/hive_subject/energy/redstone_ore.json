@@ -1,0 +1,15 @@
+{
+  "match": {
+    "block_tags": [
+      "minecraft:redstone_ores"
+    ]
+  },
+  "studied_by": [
+    "Energy",
+    "Archive"
+  ],
+  "founds": "Energy",
+  "aspects": {
+    "femtocraft:charge": 1
+  }
+}

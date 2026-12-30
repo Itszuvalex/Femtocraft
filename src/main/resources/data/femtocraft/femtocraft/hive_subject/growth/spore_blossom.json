@@ -1,0 +1,15 @@
+{
+  "match": {
+    "blocks": [
+      "minecraft:spore_blossom"
+    ]
+  },
+  "studied_by": [
+    "Growth"
+  ],
+  "teaches": "femtocraft:growth/drifting_spores",
+  "study_time": 2400,
+  "aspects": {
+    "femtocraft:bloom": 1
+  }
+}

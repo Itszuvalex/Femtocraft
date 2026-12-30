@@ -1,0 +1,11 @@
+{
+  "archetype": "Fauna",
+  "prerequisites": [],
+  "icon": "minecraft:rabbit_foot",
+  "effects": {
+    "femtocraft:study_speed": 0.25
+  },
+  "aspects": {
+    "femtocraft:swift": 1
+  }
+}

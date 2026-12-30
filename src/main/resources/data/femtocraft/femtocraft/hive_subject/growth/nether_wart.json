@@ -1,0 +1,16 @@
+{
+  "match": {
+    "blocks": [
+      "minecraft:nether_wart"
+    ]
+  },
+  "studied_by": [
+    "Growth",
+    "Archive"
+  ],
+  "founds": "Growth",
+  "aspects": {
+    "femtocraft:fungus": 1,
+    "femtocraft:harvest": 1
+  }
+}

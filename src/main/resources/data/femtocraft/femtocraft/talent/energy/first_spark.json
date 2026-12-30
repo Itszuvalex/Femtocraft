@@ -1,0 +1,11 @@
+{
+  "archetype": "Energy",
+  "prerequisites": [],
+  "icon": "minecraft:redstone",
+  "effects": {
+    "femtocraft:work_speed": 0.1
+  },
+  "aspects": {
+    "femtocraft:charge": 1
+  }
+}

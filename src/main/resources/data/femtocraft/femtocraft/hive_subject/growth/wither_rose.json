@@ -1,0 +1,15 @@
+{
+  "match": {
+    "blocks": [
+      "minecraft:wither_rose"
+    ]
+  },
+  "studied_by": [
+    "Growth"
+  ],
+  "teaches": "femtocraft:growth/withering_bloom",
+  "study_time": 2400,
+  "aspects": {
+    "femtocraft:thorn": 1
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "archetype": "Growth",
+  "prerequisites": [
+    "femtocraft:growth/pollen_sense"
+  ],
+  "icon": "minecraft:brown_mushroom",
+  "effects": {
+    "femtocraft:study_speed": 0.25,
+    "femtocraft:link_capacity": 1
+  },
+  "aspects": {
+    "femtocraft:fungus": 2
+  }
+}

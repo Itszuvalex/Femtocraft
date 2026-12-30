@@ -1,0 +1,15 @@
+{
+  "archetype": "Industry",
+  "prerequisites": [
+    "femtocraft:industry/true_bearings"
+  ],
+  "icon": "minecraft:blast_furnace",
+  "effects": {
+    "femtocraft:work_speed": 0.25
+  },
+  "aspects": {
+    "femtocraft:heat": 1,
+    "femtocraft:metal": 2
+  },
+  "exclusive_group": "industry_line"
+}

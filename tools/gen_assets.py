@@ -441,6 +441,10 @@ LANG = {
     "gui.femtocraft.host.reset.tip": "Forget every talent of this archetype and get its points back",
     "gui.femtocraft.host.not_host": "You are not a nanite host. Touch a crystal cluster with a bare hand to let the Archive in.",
     "gui.femtocraft.host.not_host.short": "not a host",
+    "gui.femtocraft.host.excludes": "Only one of this and:",
+    "gui.femtocraft.host.hive_only": "For hive cores: needs these of your team's aspects",
+    "gui.femtocraft.host.hive_only.short": "For hive cores",
+    "gui.femtocraft.host.taught": "For hive cores: learned by studying something rare",
     "gui.femtocraft.host.tab.count": "%s of %s talents unlocked",
     "gui.femtocraft.host.effect": "%s %s",
     "gui.femtocraft.host.unlocked": "Unlocked",
@@ -1009,11 +1013,11 @@ def technologies(lang):
 # Nanite archetypes (host/NaniteArchetypes.kt): name, short tab label, description.
 ARCHETYPES = {
     "archive": ("Archive", "Arc", "The Archive's own nanites, bred by your body. Their talents shape you and your Archives."),
-    "industry": ("Industry", "Ind", "Nanites for making and processing. No talents yet."),
-    "energy": ("Energy", "Ene", "Nanites for power. No talents yet."),
-    "growth": ("Growth", "Gro", "Nanites for plants and flora. No talents yet."),
+    "industry": ("Industry", "Ind", "Nanites for making and processing. Their talents grow in hives."),
+    "energy": ("Energy", "Ene", "Nanites for power. Their talents grow in hives."),
+    "growth": ("Growth", "Gro", "Nanites for plants and flora. Their talents grow in hives."),
     "utility": ("Utility", "Uti", "Nanites for movement and tools. No talents yet."),
-    "fauna": ("Fauna", "Fau", "Nanites for animals. No talents yet."),
+    "fauna": ("Fauna", "Fau", "Nanites for animals. Their talents grow in hives."),
     "military": ("Military", "Mil", "Nanites for combat. No talents yet."),
 }
 
@@ -1025,6 +1029,13 @@ TALENT_STATS = {
     "host_reach": "Reach for machines",
     "tank_capacity": "Tank capacity",
     "research_per_nanite": "Research per nanite",
+    "work_speed": "Machine speed",
+    "nanite_cost": "Nanites used",
+    "link_capacity": "Machines supported",
+    "link_range": "Link range",
+    "study_radius": "Study range",
+    "study_speed": "Study speed",
+    "breed_rate": "Breeding rate",
 }
 
 # Talents (data/femtocraft/femtocraft/talent/<archetype>/<id>.json): archetype, prerequisites, cost, icon, effects,
@@ -1048,12 +1059,211 @@ TALENTS = {
 }
 
 
+# Aspects (data/femtocraft/femtocraft/aspect/<id>.json, hive/Aspects.kt): color, icon, name, description.
+ASPECTS = {
+    "growth": ("#5AD25A", "minecraft:wheat_seeds", "Growth", "What makes a thing get bigger."),
+    "harvest": ("#E6C84B", "minecraft:wheat", "Harvest", "What a plant gives away."),
+    "timber": ("#96643C", "minecraft:oak_log", "Timber", "Wood, slow and strong."),
+    "bloom": ("#F078C8", "minecraft:poppy", "Bloom", "Colour that calls to others."),
+    "arid": ("#DCBE78", "minecraft:sand", "Arid", "Living on almost nothing."),
+    "thorn": ("#468C3C", "minecraft:cactus", "Thorn", "Keeping others away."),
+    "fungus": ("#B45046", "minecraft:red_mushroom", "Fungus", "Threads that spread in the dark."),
+    "tide": ("#3C78DC", "minecraft:kelp", "Tide", "Life in the water."),
+    "herd": ("#C8966E", "minecraft:leather", "Herd", "Many that move as one."),
+    "hide": ("#A06E50", "minecraft:rabbit_hide", "Hide", "A skin that holds."),
+    "fleece": ("#F0F0E6", "minecraft:white_wool", "Fleece", "Warmth that grows back."),
+    "vigor": ("#E65A46", "minecraft:beef", "Vigor", "Strength of the body."),
+    "swift": ("#A0DCF0", "minecraft:rabbit_foot", "Swift", "Being gone already."),
+    "flight": ("#D2DCFA", "minecraft:feather", "Flight", "Leaving the ground."),
+    "hunt": ("#8C3228", "minecraft:bone", "Hunt", "Finding, following, catching."),
+    "metal": ("#C8C8D2", "minecraft:iron_ingot", "Metal", "What tools are made of."),
+    "heat": ("#FA8228", "minecraft:blaze_powder", "Heat", "What changes everything else."),
+    "charge": ("#DC2828", "minecraft:redstone", "Charge", "Force waiting to move."),
+}
+
+
+def founding(archetype):
+    """A subject that archetype's hives study, and that turns an Archive core into one."""
+    return {"studied_by": [archetype, "Archive"], "founds": archetype}
+
+
+def rare(archetype, talent):
+    """A subject only a core that already has its archetype studies, and that teaches it a talent directly."""
+    return {"studied_by": [archetype], "teaches": f"{NS}:{talent}", "study_time": 2400}
+
+
+def mc(*ids):
+    return [f"minecraft:{i}" for i in ids]
+
+
+# Hive subjects (data/femtocraft/femtocraft/hive_subject/<archetype>/<id>.json, hive/HiveSubjects.kt): what they match,
+# their aspects, and the rest. A direct match beats a tag, so the tag entries catch what has no entry of its own (other
+# mods' crops, say). First guesses. Utility and Military have no subjects until what founds them is chosen (D29).
+HIVE_SUBJECTS = {
+    "growth/wheat": ({"blocks": mc("wheat")}, {"growth": 1, "harvest": 1}, founding("Growth")),
+    "growth/carrots": ({"blocks": mc("carrots")}, {"growth": 1, "harvest": 1}, founding("Growth")),
+    "growth/potatoes": ({"blocks": mc("potatoes")}, {"growth": 1, "harvest": 1}, founding("Growth")),
+    "growth/beetroots": ({"blocks": mc("beetroots")}, {"growth": 1, "harvest": 1}, founding("Growth")),
+    "growth/crops": ({"block_tags": mc("crops")}, {"growth": 1, "harvest": 1}, founding("Growth")),
+    "growth/sugar_cane": ({"blocks": mc("sugar_cane")}, {"growth": 1, "tide": 1}, founding("Growth")),
+    "growth/kelp": ({"blocks": mc("kelp", "kelp_plant")}, {"growth": 1, "tide": 1}, founding("Growth")),
+    "growth/lily_pad": ({"blocks": mc("lily_pad")}, {"bloom": 1, "tide": 1}, founding("Growth")),
+    "growth/saplings": ({"block_tags": mc("saplings")}, {"growth": 1, "timber": 1}, founding("Growth")),
+    "growth/logs": ({"block_tags": mc("logs")}, {"timber": 1}, founding("Growth")),
+    "growth/bamboo": ({"blocks": mc("bamboo", "bamboo_sapling")}, {"growth": 1, "timber": 1}, founding("Growth")),
+    "growth/vines": ({"blocks": mc("vine")}, {"growth": 1, "timber": 1}, founding("Growth")),
+    "growth/flowers": ({"block_tags": mc("small_flowers")}, {"bloom": 1}, founding("Growth")),
+    "growth/tall_flowers": ({"blocks": mc("sunflower", "lilac", "rose_bush", "peony")}, {"bloom": 1}, founding("Growth")),
+    "growth/cactus": ({"blocks": mc("cactus")}, {"arid": 1, "thorn": 1}, founding("Growth")),
+    "growth/dead_bush": ({"blocks": mc("dead_bush")}, {"arid": 1}, founding("Growth")),
+    "growth/sweet_berries": ({"blocks": mc("sweet_berry_bush")}, {"harvest": 1, "thorn": 1}, founding("Growth")),
+    "growth/mushrooms": ({"blocks": mc("brown_mushroom", "red_mushroom")}, {"fungus": 1}, founding("Growth")),
+    "growth/nether_wart": ({"blocks": mc("nether_wart")}, {"fungus": 1, "harvest": 1}, founding("Growth")),
+    "growth/mycelium": ({"blocks": mc("mycelium")}, {"fungus": 1}, founding("Growth")),
+    "growth/spore_blossom": ({"blocks": mc("spore_blossom")}, {"bloom": 1}, rare("Growth", "growth/drifting_spores")),
+    "growth/wither_rose": ({"blocks": mc("wither_rose")}, {"thorn": 1}, rare("Growth", "growth/withering_bloom")),
+
+    "fauna/cow": ({"entities": mc("cow")}, {"herd": 1, "hide": 1}, founding("Fauna")),
+    "fauna/pig": ({"entities": mc("pig")}, {"herd": 1, "vigor": 1}, founding("Fauna")),
+    "fauna/sheep": ({"entities": mc("sheep")}, {"herd": 1, "fleece": 1}, founding("Fauna")),
+    "fauna/chicken": ({"entities": mc("chicken")}, {"herd": 1, "flight": 1}, founding("Fauna")),
+    "fauna/goat": ({"entities": mc("goat")}, {"herd": 1, "vigor": 1}, founding("Fauna")),
+    "fauna/horse": ({"entities": mc("horse", "donkey", "mule")}, {"herd": 1, "swift": 1, "vigor": 1}, founding("Fauna")),
+    "fauna/llama": ({"entities": mc("llama", "trader_llama")}, {"herd": 1, "fleece": 1}, founding("Fauna")),
+    "fauna/mooshroom": ({"entities": mc("mooshroom")}, {"herd": 1, "fungus": 1}, founding("Fauna")),
+    "fauna/rabbit": ({"entities": mc("rabbit")}, {"swift": 1, "hide": 1}, founding("Fauna")),
+    "fauna/fox": ({"entities": mc("fox")}, {"swift": 1, "hunt": 1}, founding("Fauna")),
+    "fauna/wolf": ({"entities": mc("wolf")}, {"hunt": 1, "herd": 1}, founding("Fauna")),
+    "fauna/cat": ({"entities": mc("cat", "ocelot")}, {"hunt": 1, "swift": 1}, founding("Fauna")),
+    "fauna/bee": ({"entities": mc("bee")}, {"flight": 1, "bloom": 1}, founding("Fauna")),
+    "fauna/parrot": ({"entities": mc("parrot")}, {"flight": 1}, founding("Fauna")),
+    "fauna/fish": ({"entities": mc("cod", "salmon", "tropical_fish", "pufferfish")}, {"tide": 1}, founding("Fauna")),
+    "fauna/sniffer": ({"entities": mc("sniffer")}, {"hunt": 1}, rare("Fauna", "fauna/ancient_scent")),
+    "fauna/axolotl": ({"entities": mc("axolotl")}, {"tide": 1}, rare("Fauna", "fauna/regrowth")),
+
+    "industry/iron_ore": ({"block_tags": mc("iron_ores")}, {"metal": 1}, founding("Industry")),
+    "industry/copper_ore": ({"block_tags": mc("copper_ores")}, {"metal": 1}, founding("Industry")),
+    "industry/gold_ore": ({"block_tags": mc("gold_ores")}, {"metal": 1}, founding("Industry")),
+    "industry/coal_ore": ({"block_tags": mc("coal_ores")}, {"heat": 1}, founding("Industry")),
+    "industry/furnace": ({"blocks": mc("furnace", "blast_furnace", "smoker")}, {"heat": 1, "metal": 1}, founding("Industry")),
+
+    "energy/redstone_ore": ({"block_tags": mc("redstone_ores")}, {"charge": 1}, founding("Energy")),
+    "energy/lightning_rod": ({"block_tags": mc("lightning_rods")}, {"charge": 1, "metal": 1}, founding("Energy")),
+    "energy/crystal_cluster": ({"blocks": [f"{NS}:crystal_cluster"]}, {"charge": 1}, founding("Energy")),
+    "energy/magma": ({"blocks": mc("magma_block")}, {"heat": 1}, founding("Energy")),
+}
+
+# Talents of hive cores (the same files as TALENTS): archetype, prerequisites, icon, effects, aspects (None for a taught
+# talent, which a rare subject above teaches), exclusive group (None for none), name, description. First guesses:
+# Growth and Fauna have trees, Industry and Energy stubs.
+HIVE_TALENTS = {
+    "growth/quick_harvest": ("Growth", [], "minecraft:iron_hoe", {"work_speed": 0.1}, {"growth": 1, "harvest": 1}, None,
+                             "Quick Harvest", "Linked machines work a little faster."),
+    "growth/wide_roots": ("Growth", ["growth/quick_harvest"], "minecraft:hanging_roots", {"link_capacity": 2}, {"growth": 2, "harvest": 2}, "growth_habit",
+                          "Wide Roots", "The hive spreads out and supports more machines."),
+    "growth/rich_sap": ("Growth", ["growth/quick_harvest"], "minecraft:honey_bottle", {"work_speed": 0.25}, {"growth": 2, "harvest": 2}, "growth_habit",
+                        "Rich Sap", "The hive pours itself into the machines it has."),
+    "growth/runners": ("Growth", ["growth/wide_roots"], "minecraft:vine", {"link_range": 8}, {"growth": 1, "timber": 1}, None,
+                       "Runners", "Machines can link from further away."),
+    "growth/heartwood": ("Growth", ["growth/rich_sap"], "minecraft:stripped_oak_log", {"nanite_cost": -0.2}, {"timber": 2}, None,
+                         "Heartwood", "Linked machines use fewer nanites."),
+    "growth/barbed_stems": ("Growth", ["growth/quick_harvest"], "minecraft:sweet_berries", {"nanite_cost": -0.1}, {"thorn": 1}, None,
+                            "Barbed Stems", "Nothing is taken that is not needed: linked machines use fewer nanites."),
+    "growth/dry_roots": ("Growth", ["growth/barbed_stems"], "minecraft:dead_bush", {"nanite_cost": -0.15}, {"arid": 2, "thorn": 1}, None,
+                         "Dry Roots", "The hive gets by on very little, and so do its machines."),
+    "growth/pollen_sense": ("Growth", [], "minecraft:dandelion", {"study_radius": 4}, {"bloom": 1}, None,
+                            "Pollen Sense", "The hive notices subjects further away."),
+    "growth/full_bloom": ("Growth", ["growth/pollen_sense"], "minecraft:peony", {"breed_rate": 0.5}, {"bloom": 2, "growth": 1}, None,
+                          "Full Bloom", "The hive breeds nanites faster."),
+    "growth/mycelial_web": ("Growth", ["growth/pollen_sense"], "minecraft:brown_mushroom", {"study_speed": 0.25, "link_capacity": 1}, {"fungus": 2}, None,
+                            "Mycelial Web", "Threads under everything: faster studies, and room for another machine."),
+    "growth/overgrowth": ("Growth", ["growth/full_bloom"], "minecraft:moss_block", {"link_capacity": 2}, {"growth": 3, "timber": 2, "tide": 1}, None,
+                          "Overgrowth", "The hive supports more machines."),
+    "growth/drifting_spores": ("Growth", [], "minecraft:spore_blossom", {"link_range": 16}, None, "growth_gift",
+                               "Drifting Spores", "Learned from the spore blossom: the hive's reach drifts far on the air."),
+    "growth/withering_bloom": ("Growth", [], "minecraft:wither_rose", {"work_speed": 0.4, "breed_rate": -0.5}, None, "growth_gift",
+                               "Withering Bloom", "Learned from the wither rose: linked machines race, and the hive breeds slowly."),
+
+    "fauna/herd_instinct": ("Fauna", [], "minecraft:lead", {"link_capacity": 1}, {"herd": 1}, None,
+                            "Herd Instinct", "The hive supports another machine."),
+    "fauna/pack": ("Fauna", ["fauna/herd_instinct"], "minecraft:bone", {"link_capacity": 2}, {"herd": 2, "hunt": 1}, "fauna_temper",
+                   "Pack", "The hive supports more machines."),
+    "fauna/alpha": ("Fauna", ["fauna/herd_instinct"], "minecraft:goat_horn", {"work_speed": 0.25}, {"herd": 1, "vigor": 2}, "fauna_temper",
+                    "Alpha", "The hive drives the machines it has harder."),
+    "fauna/litter": ("Fauna", ["fauna/herd_instinct"], "minecraft:egg", {"breed_rate": 0.5}, {"herd": 2}, None,
+                     "Litter", "The hive breeds nanites faster."),
+    "fauna/thick_hide": ("Fauna", ["fauna/herd_instinct"], "minecraft:leather", {"nanite_cost": -0.15}, {"fleece": 1, "hide": 1}, None,
+                         "Thick Hide", "Linked machines use fewer nanites."),
+    "fauna/hibernation": ("Fauna", ["fauna/thick_hide"], "minecraft:sweet_berries", {"nanite_cost": -0.15}, {"hide": 1, "vigor": 1}, None,
+                          "Hibernation", "Linked machines use fewer nanites still."),
+    "fauna/great_herd": ("Fauna", ["fauna/litter"], "minecraft:hay_block", {"link_capacity": 2}, {"herd": 3, "vigor": 1}, None,
+                         "Great Herd", "The hive supports more machines."),
+    "fauna/quick_blood": ("Fauna", [], "minecraft:rabbit_foot", {"study_speed": 0.25}, {"swift": 1}, None,
+                          "Quick Blood", "The hive studies faster."),
+    "fauna/long_stride": ("Fauna", ["fauna/quick_blood"], "minecraft:saddle", {"link_range": 8}, {"swift": 2}, None,
+                          "Long Stride", "Machines can link from further away."),
+    "fauna/wings": ("Fauna", ["fauna/quick_blood"], "minecraft:feather", {"study_radius": 6}, {"flight": 2}, None,
+                    "Wings", "The hive notices subjects further away."),
+    "fauna/ancient_scent": ("Fauna", [], "minecraft:sniffer_egg", {"study_radius": 8, "study_speed": 0.5}, None, "fauna_gift",
+                            "Ancient Scent", "Learned from the sniffer: the hive finds what others miss, and studies it fast."),
+    "fauna/regrowth": ("Fauna", [], "minecraft:axolotl_bucket", {"breed_rate": 1.0}, None, "fauna_gift",
+                       "Regrowth", "Learned from the axolotl: the hive replaces what it loses twice as fast."),
+
+    "industry/true_bearings": ("Industry", [], "minecraft:iron_nugget", {"work_speed": 0.1}, {"heat": 1, "metal": 1}, None,
+                               "True Bearings", "Linked machines work a little faster."),
+    "industry/long_lines": ("Industry", ["industry/true_bearings"], "minecraft:rail", {"link_capacity": 2}, {"metal": 3}, "industry_line",
+                            "Long Lines", "The hive supports more machines."),
+    "industry/hot_forge": ("Industry", ["industry/true_bearings"], "minecraft:blast_furnace", {"work_speed": 0.25}, {"heat": 1, "metal": 2}, "industry_line",
+                           "Hot Forge", "The hive drives the machines it has harder."),
+
+    "energy/first_spark": ("Energy", [], "minecraft:redstone", {"work_speed": 0.1}, {"charge": 1}, None,
+                           "First Spark", "Linked machines work a little faster."),
+    "energy/wide_field": ("Energy", ["energy/first_spark"], "minecraft:lightning_rod", {"link_capacity": 1, "link_range": 8}, {"charge": 2, "metal": 1}, "energy_field",
+                          "Wide Field", "The hive reaches further and supports another machine."),
+    "energy/slow_burn": ("Energy", ["energy/first_spark"], "minecraft:magma_block", {"nanite_cost": -0.2}, {"charge": 1, "heat": 2}, "energy_field",
+                         "Slow Burn", "Linked machines use fewer nanites."),
+}
+
+
+def clear_json(folder):
+    """Empties a generated data folder, so an entry taken out of its table does not stay behind."""
+    for root, _, files in os.walk(folder):
+        for f in files:
+            os.remove(os.path.join(root, f))
+
+
+def hives(lang):
+    """Aspects and hive subjects; the talents that go with them are written by talents()."""
+    def ids(amounts):
+        return {f"{NS}:{a}": n for a, n in sorted(amounts.items())}
+
+    folder = os.path.join(DATA, NS, "aspect")
+    clear_json(folder)
+    for key, (color, icon, name, desc) in ASPECTS.items():
+        write(os.path.join(folder, f"{key}.json"), {"color": color, "icon": icon})
+        lang[f"aspect.{NS}.{key}"] = name
+        lang[f"aspect.{NS}.{key}.desc"] = desc
+    folder = os.path.join(DATA, NS, "hive_subject")
+    clear_json(folder)
+    for key, (match, aspects, extra) in HIVE_SUBJECTS.items():
+        write(os.path.join(folder, f"{key}.json"), {"match": match, **extra, "aspects": ids(aspects)})
+
+
 def talents(lang):
     folder = os.path.join(DATA, NS, "talent")
-    if os.path.isdir(folder):
-        for root, _, files in os.walk(folder):
-            for f in files:
-                os.remove(os.path.join(root, f))
+    clear_json(folder)
+    for key, (archetype, pre, icon, effects, aspects, group, name, desc) in HIVE_TALENTS.items():
+        obj = {"archetype": archetype, "prerequisites": [f"{NS}:{p}" for p in pre], "icon": icon,
+               "effects": {f"{NS}:{stat}": amount for stat, amount in effects.items()}}
+        if aspects is None:
+            obj["taught"] = True
+        else:
+            obj["aspects"] = {f"{NS}:{a}": n for a, n in sorted(aspects.items())}
+        if group:
+            obj["exclusive_group"] = group
+        write(os.path.join(folder, f"{key}.json"), obj)
+        lang[f"talent.{NS}.{key.replace('/', '.')}"] = name
+        lang[f"talent.{NS}.{key.replace('/', '.')}.desc"] = desc
     for key, (archetype, pre, cost, icon, effects, name, desc) in TALENTS.items():
         obj = {"archetype": archetype, "prerequisites": [f"{NS}:{p}" for p in pre], "cost": cost, "icon": icon,
                "effects": {f"{NS}:{stat}": amount for stat, amount in effects.items()}}
@@ -1071,6 +1281,7 @@ def talents(lang):
 def main():
     lang = dict(LANG)
     talents(lang)
+    hives(lang)
     chip_nodes()
     machine_lights_textures()
     front_glyphs()

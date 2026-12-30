@@ -1,0 +1,11 @@
+{
+  "archetype": "Fauna",
+  "prerequisites": [],
+  "icon": "minecraft:sniffer_egg",
+  "effects": {
+    "femtocraft:study_radius": 8,
+    "femtocraft:study_speed": 0.5
+  },
+  "taught": true,
+  "exclusive_group": "fauna_gift"
+}

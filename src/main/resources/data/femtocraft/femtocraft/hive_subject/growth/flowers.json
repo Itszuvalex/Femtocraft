@@ -1,0 +1,15 @@
+{
+  "match": {
+    "block_tags": [
+      "minecraft:small_flowers"
+    ]
+  },
+  "studied_by": [
+    "Growth",
+    "Archive"
+  ],
+  "founds": "Growth",
+  "aspects": {
+    "femtocraft:bloom": 1
+  }
+}

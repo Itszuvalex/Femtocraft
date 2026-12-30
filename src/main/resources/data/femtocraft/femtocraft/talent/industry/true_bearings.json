@@ -1,0 +1,12 @@
+{
+  "archetype": "Industry",
+  "prerequisites": [],
+  "icon": "minecraft:iron_nugget",
+  "effects": {
+    "femtocraft:work_speed": 0.1
+  },
+  "aspects": {
+    "femtocraft:heat": 1,
+    "femtocraft:metal": 1
+  }
+}

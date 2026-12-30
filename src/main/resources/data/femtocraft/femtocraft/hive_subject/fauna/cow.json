@@ -1,0 +1,16 @@
+{
+  "match": {
+    "entities": [
+      "minecraft:cow"
+    ]
+  },
+  "studied_by": [
+    "Fauna",
+    "Archive"
+  ],
+  "founds": "Fauna",
+  "aspects": {
+    "femtocraft:herd": 1,
+    "femtocraft:hide": 1
+  }
+}

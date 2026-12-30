@@ -1,0 +1,16 @@
+{
+  "match": {
+    "block_tags": [
+      "minecraft:lightning_rods"
+    ]
+  },
+  "studied_by": [
+    "Energy",
+    "Archive"
+  ],
+  "founds": "Energy",
+  "aspects": {
+    "femtocraft:charge": 1,
+    "femtocraft:metal": 1
+  }
+}

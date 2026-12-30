@@ -1,0 +1,16 @@
+{
+  "match": {
+    "entities": [
+      "minecraft:fox"
+    ]
+  },
+  "studied_by": [
+    "Fauna",
+    "Archive"
+  ],
+  "founds": "Fauna",
+  "aspects": {
+    "femtocraft:hunt": 1,
+    "femtocraft:swift": 1
+  }
+}

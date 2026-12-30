@@ -1,0 +1,16 @@
+{
+  "match": {
+    "blocks": [
+      "minecraft:sweet_berry_bush"
+    ]
+  },
+  "studied_by": [
+    "Growth",
+    "Archive"
+  ],
+  "founds": "Growth",
+  "aspects": {
+    "femtocraft:harvest": 1,
+    "femtocraft:thorn": 1
+  }
+}

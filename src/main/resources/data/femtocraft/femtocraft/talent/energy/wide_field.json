@@ -1,0 +1,16 @@
+{
+  "archetype": "Energy",
+  "prerequisites": [
+    "femtocraft:energy/first_spark"
+  ],
+  "icon": "minecraft:lightning_rod",
+  "effects": {
+    "femtocraft:link_capacity": 1,
+    "femtocraft:link_range": 8
+  },
+  "aspects": {
+    "femtocraft:charge": 2,
+    "femtocraft:metal": 1
+  },
+  "exclusive_group": "energy_field"
+}

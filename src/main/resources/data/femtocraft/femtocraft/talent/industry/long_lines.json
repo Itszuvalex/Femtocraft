@@ -1,0 +1,14 @@
+{
+  "archetype": "Industry",
+  "prerequisites": [
+    "femtocraft:industry/true_bearings"
+  ],
+  "icon": "minecraft:rail",
+  "effects": {
+    "femtocraft:link_capacity": 2
+  },
+  "aspects": {
+    "femtocraft:metal": 3
+  },
+  "exclusive_group": "industry_line"
+}

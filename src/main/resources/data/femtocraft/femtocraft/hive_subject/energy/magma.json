@@ -1,0 +1,15 @@
+{
+  "match": {
+    "blocks": [
+      "minecraft:magma_block"
+    ]
+  },
+  "studied_by": [
+    "Energy",
+    "Archive"
+  ],
+  "founds": "Energy",
+  "aspects": {
+    "femtocraft:heat": 1
+  }
+}

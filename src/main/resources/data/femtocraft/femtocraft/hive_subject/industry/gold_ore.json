@@ -1,0 +1,15 @@
+{
+  "match": {
+    "block_tags": [
+      "minecraft:gold_ores"
+    ]
+  },
+  "studied_by": [
+    "Industry",
+    "Archive"
+  ],
+  "founds": "Industry",
+  "aspects": {
+    "femtocraft:metal": 1
+  }
+}

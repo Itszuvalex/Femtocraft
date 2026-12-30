@@ -1,0 +1,15 @@
+{
+  "match": {
+    "entities": [
+      "minecraft:parrot"
+    ]
+  },
+  "studied_by": [
+    "Fauna",
+    "Archive"
+  ],
+  "founds": "Fauna",
+  "aspects": {
+    "femtocraft:flight": 1
+  }
+}

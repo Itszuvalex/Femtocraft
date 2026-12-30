@@ -1,0 +1,17 @@
+{
+  "match": {
+    "entities": [
+      "minecraft:llama",
+      "minecraft:trader_llama"
+    ]
+  },
+  "studied_by": [
+    "Fauna",
+    "Archive"
+  ],
+  "founds": "Fauna",
+  "aspects": {
+    "femtocraft:fleece": 1,
+    "femtocraft:herd": 1
+  }
+}

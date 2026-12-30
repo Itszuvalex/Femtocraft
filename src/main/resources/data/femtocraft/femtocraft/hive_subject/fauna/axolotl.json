@@ -1,0 +1,15 @@
+{
+  "match": {
+    "entities": [
+      "minecraft:axolotl"
+    ]
+  },
+  "studied_by": [
+    "Fauna"
+  ],
+  "teaches": "femtocraft:fauna/regrowth",
+  "study_time": 2400,
+  "aspects": {
+    "femtocraft:tide": 1
+  }
+}

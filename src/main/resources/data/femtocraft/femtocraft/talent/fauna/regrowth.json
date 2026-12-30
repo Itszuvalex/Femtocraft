@@ -1,0 +1,10 @@
+{
+  "archetype": "Fauna",
+  "prerequisites": [],
+  "icon": "minecraft:axolotl_bucket",
+  "effects": {
+    "femtocraft:breed_rate": 1.0
+  },
+  "taught": true,
+  "exclusive_group": "fauna_gift"
+}

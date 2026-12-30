@@ -1,0 +1,12 @@
+{
+  "archetype": "Growth",
+  "prerequisites": [],
+  "icon": "minecraft:iron_hoe",
+  "effects": {
+    "femtocraft:work_speed": 0.1
+  },
+  "aspects": {
+    "femtocraft:growth": 1,
+    "femtocraft:harvest": 1
+  }
+}

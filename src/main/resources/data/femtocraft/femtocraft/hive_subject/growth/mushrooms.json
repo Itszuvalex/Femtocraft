@@ -1,0 +1,16 @@
+{
+  "match": {
+    "blocks": [
+      "minecraft:brown_mushroom",
+      "minecraft:red_mushroom"
+    ]
+  },
+  "studied_by": [
+    "Growth",
+    "Archive"
+  ],
+  "founds": "Growth",
+  "aspects": {
+    "femtocraft:fungus": 1
+  }
+}

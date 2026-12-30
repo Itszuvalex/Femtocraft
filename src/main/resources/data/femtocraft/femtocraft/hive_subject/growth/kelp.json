@@ -1,0 +1,17 @@
+{
+  "match": {
+    "blocks": [
+      "minecraft:kelp",
+      "minecraft:kelp_plant"
+    ]
+  },
+  "studied_by": [
+    "Growth",
+    "Archive"
+  ],
+  "founds": "Growth",
+  "aspects": {
+    "femtocraft:growth": 1,
+    "femtocraft:tide": 1
+  }
+}

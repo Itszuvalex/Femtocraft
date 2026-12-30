@@ -1,0 +1,14 @@
+{
+  "archetype": "Growth",
+  "prerequisites": [
+    "femtocraft:growth/wide_roots"
+  ],
+  "icon": "minecraft:vine",
+  "effects": {
+    "femtocraft:link_range": 8
+  },
+  "aspects": {
+    "femtocraft:growth": 1,
+    "femtocraft:timber": 1
+  }
+}
