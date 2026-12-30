@@ -7,12 +7,15 @@ changing them, and commit the outputs:
     python3 tools/gen_assets.py
 
 Everything under src/main/resources/{assets,data}/femtocraft that this script writes is overwritten on each run.
-Placeholder textures are only written when the file does not exist yet.
+Textures drawn here are AI-generated and marked as such (tools/ai_art.py, docs/AI-ART.md); one that has lost its mark has
+been replaced by real art and is left alone.
 """
 import json
 import os
 import struct
 import zlib
+
+import ai_art
 
 NS = "femtocraft"
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "main", "resources")
@@ -28,26 +31,9 @@ def write(path, obj):
 
 
 def png(path, rgba, size=16, border=None):
-    """A solid placeholder texture (optionally with a 1px border), written with zlib only."""
-    if os.path.exists(path):
-        return
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    rows = b""
-    for y in range(size):
-        row = b"\x00"
-        for x in range(size):
-            edge = border is not None and (x in (0, size - 1) or y in (0, size - 1))
-            row += bytes(border if edge else rgba)
-        rows += row
-
-    def chunk(kind, data):
-        c = struct.pack(">I", len(data)) + kind + data
-        return c + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
-
-    data = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0))
-    data += chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
-    with open(path, "wb") as f:
-        f.write(data)
+    """A solid placeholder texture (optionally with a 1px border)."""
+    edge = (0, size - 1)
+    write_png(path, [[border if border is not None and (x in edge or y in edge) else rgba for x in range(size)] for y in range(size)])
 
 
 def read_png(path):
@@ -85,18 +71,20 @@ def read_png(path):
     return rows
 
 
-def write_png(path, rows):
-    """Writes rows of (r, g, b, a) tuples as an RGBA PNG (overwriting: for textures derived from others)."""
+def write_png(path, rows, derived=False):
+    """
+    Writes rows of (r, g, b, a) tuples as an RGBA PNG. Art drawn in this script is marked as AI-generated, and a file
+    without the mark is art that replaced it, so it is kept. Pass derived=True only for textures made mechanically from
+    existing art: they are not marked and always overwritten.
+    """
+    if not derived and os.path.exists(path) and not ai_art.is_marked(path):
+        return
     os.makedirs(os.path.dirname(path), exist_ok=True)
     raw = b"".join(b"\x00" + b"".join(bytes(p) for p in row) for row in rows)
-
-    def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
-
-    data = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", len(rows[0]), len(rows), 8, 6, 0, 0, 0))
-    data += chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b"")
+    data = ai_art.SIGNATURE + ai_art.chunk(b"IHDR", struct.pack(">IIBBBBB", len(rows[0]), len(rows), 8, 6, 0, 0, 0))
+    data += ai_art.chunk(b"IDAT", zlib.compress(raw, 9)) + ai_art.chunk(b"IEND", b"")
     with open(path, "wb") as f:
-        f.write(data)
+        f.write(data if derived else ai_art.with_mark(data))
 
 
 # The cubes a conduit draws for its chips (ChipNodes) wear their chip: the item texture's 8x6 chip (its pins, then the
@@ -116,7 +104,7 @@ def chip_nodes():
             face.append([p if p[3] else dark for p in src[y][x0:x1]])
         face.append([dark] * 8)
         doubled = [[p for p in row for _ in (0, 1)] for row in face for _ in (0, 1)]
-        write_png(os.path.join(ASSETS, "textures", "block", f"chip_node_{kind}.png"), doubled)
+        write_png(os.path.join(ASSETS, "textures", "block", f"chip_node_{kind}.png"), doubled, derived=True)
 
 
 # The machine lights' textures (machine_lights_model): the colour layer's ring grown by one texel. The renderer draws
@@ -135,7 +123,7 @@ def machine_lights_textures():
             return any(src[j][i][3] for j in range(max(y - 1, 0), min(y + 2, h)) for i in range(max(x - 1, 0), min(x + 2, w)))
 
         rows = [[src[y][x] if src[y][x][3] else lit if near(x, y) else (0, 0, 0, 0) for x in range(w)] for y in range(h)]
-        write_png(os.path.join(ASSETS, "textures", "block", f"{name}.png"), rows)
+        write_png(os.path.join(ASSETS, "textures", "block", f"{name}.png"), rows, derived=True)
 
 
 def tex(name):
