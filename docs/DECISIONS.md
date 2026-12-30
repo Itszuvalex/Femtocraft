@@ -492,7 +492,7 @@ included, whatever the tool rules and mining time. It is a dismantler, not a con
   the same controls as the chips tab, acting on that chip only. Using the conduit anywhere else opens the conduit's
   screen as before.
 
-## D28. Host strains: archetypes, talent trees, talents carried by nanites — DECIDED (maintainer, 2026-10-07)
+## D28. Host strains: archetypes, talent trees, talents carried by nanites — DECIDED (maintainer, 2026-10-07; talents on nanites replaced 2026-12-30, see D29)
 
 The maintainer asked for the framework for player nanite improvements: a screen showing the host's enhancements, the
 nanites they carry and their strains, the "magic" part of the mod held in the player. Their direction: every player
@@ -537,6 +537,13 @@ Open: talents for the other archetypes and where their nanites come from (hives,
 2016 notes' blink, flight, platforms), which would add an activation hook and keys beside these passive stats; whether
 nanites shipped to another player's machines should behave differently from their own; and whether talent points
 should also come from elsewhere.
+
+Changed 2026-12-30 (maintainer; D29, "Talents live on cores"): talents no longer travel with the nanites. A
+`NaniteStack` becomes an archetype and an amount, and what it does comes from the hive (or host) a machine is linked to.
+This replaces the bullets "Talents travel with the nanites" and "Consumers read the nanites", and the reset bullet's
+"nanites already bred keep their talents". The host stays a source of talents: machines a host feeds directly use the
+host's Archive talents. The archetypes, the talent registry, stats and the host screen stay; the screen's Nanites panel
+loses strain, version and talents.
 
 
 ## D29. Nanite hives: discovery, aspects, strains as builds, swarming — OPEN (proposal, maintainer, 2026-10-09)
@@ -607,9 +614,30 @@ agreed. Nothing is built yet.
   so a field of one thing still steers a hive; major talents belong to an archetype, minor ones are shared more
   widely.
 
-Replaces from D28: talent points from researched technologies (aspects from discoveries instead) and integrating
-talents in the host screen (swarming instead). D28's archetypes, talent registry, stats and talents carried by
-nanites stay.
+- **Talents live on cores; nanites are shells** (maintainer, 2026-12-30). Talents stay on the hive core (the queen)
+  and are not tracked on nanites in tanks. A `NaniteStack` is an archetype and an amount: strain, version and talents
+  move to the core. The archetype stays, so a machine can still need Growth or Industry nanites as its material. A
+  swarm changes the hive's machines at once, rather than once the old nanites drain out, and players trade or steal
+  cores instead of programmed nanites.
+- **Machines link to hives.** A machine draws its talent bonuses from a hive it is linked to, not from the nanites it
+  burns. Decided with the maintainer: a machine has **one link per kind of nanite it consumes**, so a machine that
+  uses Growth and Industry nanites can link to one Growth hive and one Industry hive.
+- **The host is a walking hive** (decided with the maintainer). Machines a host feeds directly
+  (`NaniteHost.drawTo`) use that host's Archive talents, so the host's own tree keeps a purpose.
+- **No falloff, and a limit per hive** (decided with the maintainer, 2026-12-30). A link gives the hive's full bonus
+  wherever the machine is in range. Each hive supports a limited number of linked machines, and talents can raise
+  it: a talent that adds machines competes with talents for efficiency or other effects, a tradeoff in a build (or,
+  late on, a talent sink). Several specialized hives then beat one perfect one.
+- Proposed (coordinator, 2026-12-30; not yet commented on by the maintainer): a machine links to a hive in range,
+  the nearest by default, and another can be chosen on its screen; links are visible connections rather than pure
+  proximity (overlapping hives would otherwise stack bonuses or make builds depend on block placement); a machine
+  with no link still runs on its nanites, at base stats; crystals can later extend a hive's range (a job for the D30 lattice; wireless power already
+  links leaves to the nearest node in range).
+
+Replaces from D28: talent points from researched technologies (aspects from discoveries instead), integrating
+talents in the host screen (swarming instead), and talents carried by nanites (talents on cores, read through links).
+D28's archetypes, talent registry and stats stay. The aspects-and-tree model and the talent library below are still
+both open.
 
 Implementation plan (with the defaults it assumes for the open points below): [PLAN-HIVES-ARTS](PLAN-HIVES-ARTS.md).
 
@@ -622,8 +650,8 @@ in the world (and whether an uncaught swarm could go feral); whether swarm windo
 agitated cloud and sound, and a line on the hive's screen); whether hives also act on their surroundings (a Growth
 hive speeding up the crops it knows); whether a pushed-out core's timer runs in the inventory (proposed: yes, with a
 vessel item that pauses it); who may catch another team's swarm; whether cores record their generation and parent
-(the D5 `major.minor` version could carry the generation); what nanites carrying talents beyond a team's aspects do
-in that team's machines (another team's strain); what founds Utility and Military (their subjects are less obvious than plants or animals); which technologies
+(the core could keep D5's `major.minor` version for this, now that stacks no longer carry it); whether a machine may
+link to another team's hive, and what a core holding talents beyond its team's aspects gives linked machines; what founds Utility and Military (their subjects are less obvious than plants or animals); which technologies
 unlock which specializations; and what a study costs and how long it takes.
 
 ## D30. Nanite arts: conversion, the lattice, dissolution, vessels, constructs, integration — OPEN (proposal, maintainer, 2026-10-09)

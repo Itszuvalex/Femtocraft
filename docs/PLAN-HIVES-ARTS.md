@@ -1,10 +1,17 @@
 # Plan: nanite hives (D29) and nanite arts (D30)
 
 An implementation plan for [DECISIONS](DECISIONS.md) D29 and D30 on Minecraft 26.1.2, NeoForge 26.1.2.112 and Kotlin
-2.4.0, written against `main` as of 2026-11-26 (ItszuLib `main` at "Draw any tree in the tech tree's view"). Both
+2.4.0, written against `main` as of 2026-11-26 (ItszuLib `main` at "Draw any tree in the tech tree's view") and
+updated 2026-12-30 for D29's "Talents live on cores" change (after D31 and D32 landed on `main`). Both
 decisions are still OPEN proposals, so this plan builds the agreed model first and puts every proposed or open point
 behind a default that is cheap to change. Defaults the plan picks are marked **(default)** and gathered in
-[Decisions to confirm](#decisions-to-confirm); the D28 talent library alternative is not planned.
+[Decisions to confirm](#decisions-to-confirm). D29's talent library alternative is still open against aspects and
+a tree; this plan builds aspects and a tree, and the parts that do not depend on that choice (cores, bodies, studies,
+swarming, links) would carry over to the library.
+
+**Talents live on cores** (D29, 2026-12-30): nanites in tanks are shells, an archetype and an amount. A machine gets
+talent bonuses from the hive it is linked to, one link per archetype of nanite it consumes; a host is a walking hive
+for the machines they feed directly. See [Nanite shells and hive links](#nanite-shells-and-hive-links).
 
 Nothing here is built. The plan is split into milestones that each end in a working, tested state (`./gradlew build`
 and `./gradlew runGameTestServer` in both repos), sized for one pull request each.
@@ -26,11 +33,11 @@ and `./gradlew runGameTestServer` in both repos), sized for one pull request eac
 | Archetypes, colours | `host/NaniteArchetypes` | Hive core archetypes, particle and cloud colours |
 | Talent registry `femtocraft:talent`, pure `Talents` rules, `TalentStats` | `host/Talents.kt` | Hive trees; gains aspect requirements and exclusive groups |
 | `HostStrain`, `HostStrains` | `host/HostStrains.kt` | Kept for the host's own Archive tree until D29's open point is decided |
-| `NaniteStack.talents`, `NaniteStrainVersion` | `nanite/NaniteApi.kt` | Nanites bred by a hive carry its core's talents; version major carries the generation |
+| `NaniteStack` (`strain`, `version`, `talents`), `NaniteStrainVersion` | `nanite/NaniteApi.kt` | Stacks shrink to archetype and amount (M0); the version moves to the core (generation, talent count) |
 | `NaniteTank`, `FragNaniteTank`, `FragNaniteAutoIO`, `NaniteModules.NANITE_TANK` | `nanite/` | A hive's nanite output; feeding pools and tables |
 | `NaniteHost.drawTo`/`drawStacksTo`, `FemtoParticles.naniteFlow` | `archive/NaniteHost.kt`, `core/FemtoParticles.kt` | Studies and conversions paid by a host, nanite streams |
-| Crystal cluster block entity, first contact | `worldgen/CrystalCluster.kt` | Lattice nodes; conversion by bare hand follows first contact |
-| `WirelessPowerManager.addLeaf` (leaves attach to the nearest node by range) | `power/` | The pattern for lattice links |
+| Crystal cluster block entity, first contact | `worldgen/CrystalCluster.kt` | Lattice nodes (and later hive link range); conversion by bare hand follows first contact |
+| `WirelessPowerManager.addLeaf` (leaves attach to the nearest node by range) | `power/` | The pattern for hive links and lattice links |
 | Frame multiblocks (`FrameMultiblocks.register`), `IMultiblockState` | `industry/Frames.kt`, ItszuLib D11 | Larger hive bodies later; time and space multiblocks |
 | Team research, `TechTree.isResearched`, `TeamDataTypes`, whole-team sync (`TeamSyncPayload`) | ItszuLib `research/`, `team/` | Discoveries as team data; gating specializations and mechanisms |
 | `NodeTreeView` + `NodeTreeModel` (ItszuLib D22), `HostScreen` | ItszuLib `client/screen`, `client/HostScreen.kt` | Hive tree screen |
@@ -172,7 +179,9 @@ microstructures; matcher ties; empty matchers).
 
 A new `TalentStat.Scope.HIVE` for stats a hive's core gives its hive: `femtocraft:study_speed`,
 `femtocraft:study_radius`, `femtocraft:swarm_window`, `femtocraft:takeover_bias`, `femtocraft:breed_rate`,
-`femtocraft:stability` (D30 stabilizers).
+`femtocraft:stability` (D30 stabilizers), `femtocraft:link_capacity` (machines it supports; decided) and
+`femtocraft:link_range`. D28's `NANITE` scope becomes `LINK`: stats a hive (or host) gives the machines linked to it,
+such as the Archive's `research_per_nanite` (M0).
 
 **Discoveries** are ItszuLib knowledge (H4), category `femtocraft:subject`. A team's aspects are derived, never stored:
 the sum of `aspects` over its discovered subjects (`Discoveries.aspects(knowledge, subjects)`), so changed data re-derives
@@ -201,8 +210,9 @@ data class HiveCore(
 ```
 
 Made by a host: a crafted **hive core shell** used by a host (bare-hand use while holding it) takes 50 Archive nanites
-(`NaniteHost.drawTo`, particles from player to item) and becomes an Archive core **(default numbers)**. Its version as
-nanites is `NaniteStrainVersion(generation, talents.size)`.
+(`NaniteHost.drawTo`, particles from player to item) and becomes an Archive core **(default numbers)**. Its
+version, shown on screens and tooltips, is `NaniteStrainVersion(generation, talents.size)`: D5's version now lives on
+the core, not on stacks.
 
 `HiveCores` (pure): `found(core, archetype)`, `swarmCopy(core, talent, random)`, `withStudy(core, subject)`,
 `drift(temperament, random)`.
@@ -242,9 +252,11 @@ Ticking (server, every 5 ticks to keep cost down):
    team) and a `HiveDiscoveryEvent(server, team, subject, hivePos)` on the game bus.
 5. **Found.** An Archive core finishing its first study of a subject with `founds` becomes a core of that archetype
    (`HiveCores.found`): no talents, generation 0, a burst and a swarm-coloured flash. This is the special-case swarm.
-6. **Breed.** A specialized core breeds its archetype into the tank at `breed_rate`, carrying its talents
-   (`NaniteStack(archetype, archetype, version, n, talents)`): this answers D28's "where do the other archetypes'
-   nanites come from".
+6. **Breed.** A specialized core breeds plain nanites of its archetype into the tank at `breed_rate`
+   (`NaniteStack(archetype, n)`): this answers D28's "where do the other archetypes' nanites come from". Its talents
+   reach machines through links, not through what it breeds.
+7. **Report.** Seating, removing or swarming a core updates the body's `HiveRegistry` record (archetype, talents,
+   generation, team), which machines' links read.
 
 ### Swarming
 
@@ -271,7 +283,51 @@ shows agitation (denser motes, a hum; D29 proposes a visible window). At `swarmA
    aspects.
 
 Talents a core holds beyond its current team's aspects stay on the core; that hive simply cannot swarm until the team
-affords a next talent, and its bred nanites carry what the core has.
+affords a next talent. Linked machines get what the core has; a swarm changes them at once (the registry record
+updates when the copy or the original is seated).
+
+### Nanite shells and hive links
+
+**Shells (M0).** `NaniteStack` becomes `NaniteStack(archetype, amount)`. Old saves still decode: the codec reads and
+drops `strain`, `v` and `talents`, and `NaniteTank.setContents` merges stacks that became the same. `NaniteRegistry`
+keeps archetypes only (`isKnown` checks the archetype). What changes with it, from a search of `main`:
+
+- `NaniteStack.isSameNanite`/`isSameStrain` become one archetype check; `NaniteHost.drawStacks` stops caring about age.
+- `HostStrains.nanites` breeds plain Archive nanites; the reset no longer has nanites to leave alone.
+- The Archive's research per nanite (`Archive.kt`, the only reader of carried talents) reads the `LINK` stat of the
+  host it drew from, or of its Archive link, instead of each stack's talents.
+- Display and sorting that show strain or version: the nanite chip (`logistics/Chips.kt` `describe`, `sortKey`,
+  `same`), the nanite vault screen (`LogisticsScreens`), the JEI nanite cost text (`FemtoJeiPlugin`), and the host
+  screen's Nanites panel (`HostScreen`: archetype and amount, no talents on hover).
+- `HostGameTests` assertions on carried talents become assertions on the host's link stats.
+
+**The link source.** A `HiveSource` is what a machine can link to: an archetype, its talents, a team, a position (or
+a player), a range and a capacity. Hives are sources through their `HiveRegistry` record, so a link works while the
+hive's chunk is unloaded and changes as soon as the record does; a removed core or broken body removes the record and
+drops its links to base stats. A host is a source for Archive through `HostStrains`, only for the draw they feed
+(`NaniteHost.drawTo` passes the host along), so the host needs no capacity or range of their own.
+
+**The link on a machine.** `FragHiveLinks(consumes: Set<String>)`, an internal fragment on every machine that uses
+nanites (processing machines with a nanite cost, the Archive, the integration table, chambers), saved at LEVEL scope:
+one entry per archetype it consumes (decided: one hive per kind of nanite), each a hive id or empty. It exposes
+`stat(stat, archetype)`: `Talents.stat` over the linked source's talents, or the base value with no link (proposed).
+A machine that draws from a host for one operation uses the host's talents for that operation instead.
+
+**Limits** (decided with the maintainer, 2026-12-30): a link gives the full bonus anywhere in range, with no
+falloff. `link_capacity` limits how many machines link to a hive (first guess: base 4); a full hive refuses new links,
+and the screen shows used and free. Talents that add capacity sit in the same trees as efficiency talents and cost the
+same aspects, so taking them is a tradeoff in the build; late talents that only add capacity also serve as a sink.
+`gen_assets.py` gets a capacity talent or two in each first-guess tree.
+
+**Choosing** (proposed, not yet commented on by the maintainer):
+
+- On load, an empty entry links to the nearest hive of that archetype in range with room, owned by the machine's
+  team, through a `HiveLinks` manager (server, per dimension, keyed by chunk like `WirelessPowerManager`; cleared at
+  server stop). A machine screen tab, "Hive", lists the sources in range for each archetype it consumes and lets the
+  player pick one or unlink (a menu action; `MenuSync` of the candidates).
+- Crystals extend range later: a hive within a lattice node's reach (A4) counts as in range for machines linked to
+  the same node.
+- Particles: a faint thread from hive to machine while the player holds the Codex, like lattice sight.
 
 ### Progression mechanisms (later milestone)
 
@@ -296,9 +352,12 @@ Each is gated by a technology in the archive tree (`gen_assets.py` technologies)
   since, agitated, time left once revealed), fuel. Syncs through `MenuSync`s.
 - **Codex** gains a Discoveries tab (subjects known, by archetype, with what each gave) and an Aspects panel (team
   totals). A hive list like the Archive list, from a `HiveRegistry` store (`StoreManager`, `<world>/data/femtocraft/hives.dat`:
-  position, owner, archetype, generation, status).
-- **Host screen**: unchanged for the Archive tree **(default)**; its other archetype tabs show "bred in hives" and
-  the team's best known strain of each.
+  position, owner team, archetype, talents, generation, status, linked machines). It is also what links read.
+- **Hive screen** also shows the linked machines (count against `link_capacity`, positions).
+- **Machine screens** that consume nanites get the Hive tab (above).
+- **Host screen**: unchanged for the Archive tree **(default)**, and its Body panel gains the `LINK` stats the
+  host gives the machines they feed. Its other archetype tabs show "bred in hives" and the team's best known strain
+  of each. The Nanites panel shows archetype and amount only.
 - `HostOverlay.addLine`: a line when one of the player's hives is about to swarm.
 
 ## D30: nanite arts
@@ -370,7 +429,7 @@ load attaches to the nearest node within 8 blocks, as wireless power leaves do (
 `LatticeManager` (server, per dimension; cleared at server stop; nodes and links re-added on load) answers "which
 links share a node with this one". Sharing is by query, not distribution: the integration table asks its node's
 vessels for what it needs when a phase draws. Stability (D30) also reads the node: hives within its range add their
-cores' `stability` stat.
+cores' `stability` stat. Proposed: the node also extends hive link range (see hive links).
 
 Hidden until known: links are server-side only; a team with `femtocraft:lattice_sight` researched (or a host with a
 lattice talent) receives `LatticeLinksPayload` for nodes near them while holding the Codex, drawn as faint particle
@@ -446,8 +505,10 @@ Each is one pull request (ItszuLib first where it has a part), with game tests a
 | # | Repo | Scope | Depends on |
 |---|---|---|---|
 | H | ItszuLib | H1 data registries (technologies move onto it), H2 matchers, H3 area sweep, H4 team knowledge, H5 requirement badges. H6 and H7 can wait for A3/A1. | |
+| M0 | Femtocraft | Nanite shells: `NaniteStack(archetype, amount)` with old-save decoding, `LINK` stat scope, Archive reads the host's talents, chip, vault, JEI and host screen updates, tests | |
 | M1 | Femtocraft | Aspects and hive subject registries; talents onto H1; talent `aspects` and `exclusive_group`; `Talents.affordable`; `Discoveries.aspects`; `HIVE` stat scope; `gen_assets.py` tables (Growth, Fauna first-guess trees); problems logged; unit tests | H1, H2, H4 |
 | M2 | Femtocraft | Hive core item and component, shell crafting and filling, hive body block with core, study, fuel, discovery, founding, breeding; study particles and payload; hive screen (study, tree, aspects); `HiveRegistry` | M1, H3, H5 |
+| L1 | Femtocraft | Hive links: `HiveSource`, `HiveLinks` manager, `FragHiveLinks` on nanite-consuming machines, nearest-in-range default, Hive tab to choose, capacity, base stats without a link, registry-backed links in unloaded chunks | M0, M2 |
 | M3 | Femtocraft | Swarming: readiness, window, weighted pick, copy, takeover, swarm cluster with expiry, catching, expiry in inventory; agitation effects | M2 |
 | M4 | Femtocraft | Codex discoveries and aspects; temperament and wild picks surfaced; progression mechanisms behind technologies; swarm vessel; swarm collector | M3 |
 | A1 | Femtocraft (+ ItszuLib H7 optional) | Microstructure registry, stacks, tank and module; subject entries for items; discovered microstructures | M1 |
@@ -457,20 +518,23 @@ Each is one pull request (ItszuLib first where it has a part), with game tests a
 | A5 | Femtocraft | Constructs: husk entity, core seating, markers, take/deliver goals, renderer | A2, M2 |
 | A6 | Femtocraft | Temporal chamber and spatial fold, fast/slow toggling, fold places and catalysts, collapse, time and space slips, construct fold marker | A3, A5 |
 
-M1 to M3 and A1 to A3 make the two loops playable; M4, A4 to A6 deepen them. A4 to A6 also want a DECISIONS update
+M0 can land before anything else (it only simplifies). M1 to M3 with L1, and A1 to A3, make the two loops playable; M4, A4 to A6 deepen them. A4 to A6 also want a DECISIONS update
 before they start, since several of their defaults are guesses.
 
 ## Testing
 
 - **Unit tests** (JUnit, no game): `Talents.affordable`/`aspectsUsed`/exclusive groups; `Discoveries.aspects`;
   `Hives.readiness`, `swarmWeights` (surroundings, history, temperament, wild picks with a seeded random),
-  takeover odds; `HiveCores.found`/`swarmCopy`/`drift`; matcher specificity and ties (ItszuLib); `AreaSweep` coverage
+  takeover odds; `HiveCores.found`/`swarmCopy`/`drift`; old `NaniteStack` saves decoding and merging; link stats with
+  and without a source, one link per consumed archetype, capacity refusals; matcher specificity and ties (ItszuLib); `AreaSweep` coverage
   and unloaded skips (ItszuLib); `Knowledge` merge (ItszuLib); `Integrations.instability`; `PhasedTask` pausing and
   saving (ItszuLib).
 - **Game tests** (`dev/HiveGameTests`, `dev/ArtsGameTests`, registered from `DevGameTests`): a hive studies a planted
   wheat block and the team learns it; an Archive core founds Growth; a gated archetype is not founded; a ready hive
   swarms (with `swarmAt` forced) and leaves a swarm cluster that expires after game time passes; catching gives the
-  core; hive core and body round-trip saves; conversion of a crafting table with a cluster on top; an item dissolves in
+  core; hive core and body round-trip saves; a machine links to the nearest Growth hive, keeps its bonus with the hive's
+  chunk unloaded, changes bonus when the hive swarms and falls to base when the core is removed; a two-archetype machine
+  holds one link of each; an Archive fed by a host uses the host's talents; conversion of a crafting table with a cluster on top; an item dissolves in
   a basin into microstructures only when discovered; a vessel fills from a basin; a table completes a recipe with
   power, nanites and microstructures, and pauses when one is missing; a lattice link shares a vessel with a table; a
   construct carries an item between markers.
@@ -485,6 +549,11 @@ before they start, since several of their defaults are guesses.
 
 The plan proceeds on these defaults; each is small to change. Items 1 to 4 matter before M2 starts.
 
+Decided since the first version (D29, 2026-12-30): talents live on cores and nanites are shells; a machine has one
+hive link per archetype it consumes; the host is a walking hive for machines they feed directly; links have no
+falloff; each hive has a machine limit that talents raise.
+
+
 1. **Host's Archive tree** keeps D28's points and integrating; only hive trees use aspects and swarming. (D29 open.)
 2. **Study cost**: Archive nanites per study time, from the body's tank or a nearby host.
 3. **Specialization gating**: an Archive core only studies subjects that found archetypes its team has unlocked, one
@@ -497,6 +566,10 @@ The plan proceeds on these defaults; each is small to change. Items 1 to 4 matte
 8. **Integration recipes**: a synced datapack registry rather than Kotlin tables (D12 chose tables for machines).
 9. **Constructs**: directed by markers in a level attachment; the core's strain sets their stats through `HIVE` stats.
 10. **Time and space multiblocks** link to a table through the lattice.
-11. **Existing nanite tanks, nanite vault and host-fed machines** stay as they are; hives become their source of
+11. **Existing nanite tanks, nanite vault and host-fed machines** stay, holding shells; hives become their source of
     non-Archive nanites. Retiring them is a separate decision.
 12. **Utility and Military** get no subjects or trees until their founding subjects are chosen.
+13. **Links** (proposed in D29, not yet commented on): nearest hive in range by default and choosable on the machine's
+    screen; base stats without a link; crystals extend range later; a base capacity of 4. Items 13 and 14 matter before L1 starts.
+14. **Whose hives**: a machine links only to its own team's hives, and a link reads the registry record so it works
+    while the hive's chunk is unloaded.
