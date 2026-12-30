@@ -1,0 +1,50 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "femtocraft:block/blockmachineblock_side_color",
+    "side_color": "femtocraft:block/machine_lights_side",
+    "front_color": "femtocraft:block/machine_lights_front"
+  },
+  "elements": [
+    {
+      "from": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "to": [
+        15.99,
+        15.99,
+        15.99
+      ],
+      "shade": false,
+      "faces": {
+        "north": {
+          "texture": "#front_color",
+          "tintindex": 0
+        },
+        "south": {
+          "texture": "#side_color",
+          "tintindex": 0
+        },
+        "east": {
+          "texture": "#side_color",
+          "tintindex": 0
+        },
+        "west": {
+          "texture": "#side_color",
+          "tintindex": 0
+        },
+        "up": {
+          "texture": "#side_color",
+          "tintindex": 0
+        },
+        "down": {
+          "texture": "#side_color",
+          "tintindex": 0
+        }
+      }
+    }
+  ]
+}

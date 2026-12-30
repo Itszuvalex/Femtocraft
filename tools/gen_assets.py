@@ -119,6 +119,25 @@ def chip_nodes():
         write_png(os.path.join(ASSETS, "textures", "block", f"chip_node_{kind}.png"), doubled)
 
 
+# The machine lights' textures (machine_lights_model): the colour layer's ring grown by one texel. The renderer draws
+# that layer a hair behind the baked base cube, whose holes match the ring exactly, and the two passes round the shared
+# edges differently, so an exact fit leaves one-pixel cracks. Grown, the ring reaches under the base around each hole.
+MACHINE_LIGHTS = {"machine_lights_side": "blockmachineblock_side_color", "machine_lights_front": "blockmachineblock_front_color"}
+
+
+def machine_lights_textures():
+    for name, source in MACHINE_LIGHTS.items():
+        src = read_png(os.path.join(ASSETS, "textures", "block", f"{source}.png"))
+        h, w = len(src), len(src[0])
+        lit = next(p for row in src for p in row if p[3])
+
+        def near(x, y):
+            return any(src[j][i][3] for j in range(max(y - 1, 0), min(y + 2, h)) for i in range(max(x - 1, 0), min(x + 2, w)))
+
+        rows = [[src[y][x] if src[y][x][3] else lit if near(x, y) else (0, 0, 0, 0) for x in range(w)] for y in range(h)]
+        write_png(os.path.join(ASSETS, "textures", "block", f"{name}.png"), rows)
+
+
 def tex(name):
     return f"{NS}:block/{name}"
 
@@ -183,6 +202,7 @@ BLOCKS = {
     "crystal_furnace": ("Crystal Furnace", ("machine", "crystal_furnace_front"), "self", "pickaxe"),
     "crystal_crusher": ("Crystal Crusher", ("machine", "crystal_crusher_front"), "self", "pickaxe"),
     "crystal_liquifier": ("Crystal Liquifier", ("machine", "liquifier_front"), "self", "pickaxe"),
+    "autocrafter": ("Autocrafter", ("machine", "autocrafter_front"), "self", "pickaxe"),
     # --- nanite ---
     "nanite_extractor": ("Nanite Extractor", ("machine", "naniteextractor_front"), "self", "pickaxe"),
     "nanite_infuser": ("Nanite Infuser", ("machine", "naniteinfuser_front"), "self", "pickaxe"),
@@ -263,6 +283,7 @@ ITEMS = {
     # The 1.7.10 alpha's textures.
     "micro_logic_core": ("Micro Logic Core", "micro_logic_core"),
     "orpheus_processor": ("Orpheus Processor", "orpheus_processor"),
+    "crafting_template": ("Crafting Template", "crafting_template"),
 }
 
 # Placeholder textures for blocks/items v3 had no flat texture for (it rendered them with OBJ models or TESRs).
@@ -273,6 +294,7 @@ PLACEHOLDERS = {
     "block/archive": ((40, 60, 80, 255), (90, 200, 220, 255)),
     "item/codex": ((30, 45, 60, 255), (90, 230, 255, 255)),
     "item/itemwrench": ((0, 0, 0, 0), (190, 195, 210, 255)),
+    "item/crafting_template": ((40, 60, 80, 255), (102, 255, 153, 255)),
 }
 
 # Machine fronts drawn as the v3 fronts are: a 10x10 dark panel in the middle of the face ("#"), the glyph cut out of
@@ -290,6 +312,19 @@ FRONT_GLYPHS = {
         "##########",
         "#.#.#.#.##",
         "##.#.#.#.#",
+        "##########",
+    ],
+    # A crafting grid: three by three cells.
+    "autocrafter_front": [
+        "##########",
+        "#..#..#..#",
+        "#..#..#..#",
+        "##########",
+        "#..#..#..#",
+        "#..#..#..#",
+        "##########",
+        "#..#..#..#",
+        "#..#..#..#",
         "##########",
     ],
     # A socket into the Archive: rings around its core.
@@ -342,6 +377,7 @@ LANG = {
     "gui.femtocraft.power_per_tick": "%s DE/t",
     "gui.femtocraft.power_unit": "DE",
     "gui.femtocraft.power_tab.tab": "Pwr",
+    "gui.femtocraft.color.from_crystal": "From crystal",
     "gui.femtocraft.power_tab.title": "Power networks",
     "gui.femtocraft.power_tab.wireless": "Wireless network",
     "gui.femtocraft.power_tab.wired": "Wired network",
@@ -472,6 +508,14 @@ LANG = {
     "tooltip.femtocraft.processor.flops": "%s FLOPS/t",
     "tooltip.femtocraft.processor.power": "%s DE per FLOP",
     "gui.femtocraft.mainframe.flops": "FLOPS: %s/t",
+    "gui.femtocraft.autocrafter.set": "Set",
+    "gui.femtocraft.autocrafter.set.tooltip": "Set recipe: writes the grid's recipe onto the blank template (click grid slots with items to choose it; nothing is taken). Real items in the grid count before ghosts and stay as the first craft.",
+    "gui.femtocraft.autocrafter.clear": "Clear",
+    "gui.femtocraft.autocrafter.clear.tooltip": "Clear recipe: blanks the template and hands the buffered items back.",
+    "gui.femtocraft.autocrafter.flops": "FLOPS: %s/%s for the next craft",
+    "tooltip.femtocraft.crafting_template.blank": "Blank: set a recipe in an autocrafter",
+    "tooltip.femtocraft.crafting_template.crafts": "Crafts %sx %s",
+    "tooltip.femtocraft.crafting_template.needs": "%sx %s",
     "gui.femtocraft.mainframe.capacity": "Max: %s/t",
     "gui.femtocraft.mainframe.temperature": "Heat: %s °C",
     "gui.femtocraft.mainframe.ambient": "Ambient: %s °C",
@@ -571,6 +615,8 @@ RECIPES = {
     "micro_logic_core": shaped(["RCR", "CDC", "RCR"], {"R": "minecraft:redstone", "C": f"{NS}:basic_circuit", "D": f"{NS}:crackling_dust"}, f"{NS}:micro_logic_core"),
     "orpheus_processor": shaped(["PMP", "MDM", "PMP"], {"P": f"{NS}:phasemetal_ingot_devoid", "M": f"{NS}:micro_logic_core", "D": f"{NS}:diamond_dust"}, f"{NS}:orpheus_processor"),
     "mainframe": shaped(["SCS", "CFC", "SRS"], {"S": f"{NS}:nanoweave_sheet", "C": f"{NS}:basic_circuit", "F": f"{NS}:frame", "R": f"{NS}:energy_regulator"}, f"{NS}:mainframe"),
+    "autocrafter": shaped(["SCS", "TFT", "SRS"], {"S": f"{NS}:nanoweave_sheet", "C": f"{NS}:basic_circuit", "T": "minecraft:crafting_table", "F": f"{NS}:frame", "R": f"{NS}:energy_regulator"}, f"{NS}:autocrafter"),
+    "crafting_template": shaped([" P ", "PCP", " P "], {"P": "minecraft:paper", "C": f"{NS}:basic_circuit"}, f"{NS}:crafting_template", 4),
     "archive_interface": shaped(["SDS", "CFC", "SCS"], {"S": f"{NS}:nanoweave_sheet", "D": f"{NS}:crackling_dust", "C": f"{NS}:basic_circuit", "F": f"{NS}:frame"}, f"{NS}:archive_interface"),
     "codex": shapeless(["minecraft:book", f"{NS}:crackling_dust"], f"{NS}:codex"),
     "frame": shaped(["CIC", "I I", "CIC"], {"C": f"{NS}:substrate", "I": "minecraft:iron_ingot"}, f"{NS}:frame"),
@@ -649,20 +695,60 @@ def part_models():
         parts[f"crystal_cluster_{i}"] = ("crystal_cluster", {"texture": "crystal_cluster"}, [f"Gengon{i:03d}"])
     for g in obj_groups("frame"):
         parts[f"frame_{g.lower()}"] = ("frame", {"texture": "frame"}, [g])
-    return {name: obj_model(obj, textures, show(obj, groups)) for name, (obj, textures, groups) in parts.items()}
+    models = {name: obj_model(obj, textures, show(obj, groups)) for name, (obj, textures, groups) in parts.items()}
+    for facing in ("north", "east", "south", "west"):
+        models[f"machine_lights_{facing}"] = machine_lights_model(facing)
+    return models
 
 
 # Block items whose item model is not the block model.
 # The frame's and mount's block models leave their renderers' parts out, so their items show the whole thing.
 ITEM_MODELS = {"crystal_cluster": "crystal_cluster_full", "frame": "frame_full", "crystal_mount": "crystal_mount_item"}
 
+# Machines with lights (DECISIONS D32): a colour effect drawn by their block entity renderer
+# (client/FemtoRenderers.MachineLightsRenderer), so the block model leaves the colour layer out and the item has its own.
+LIT_MACHINES = ["nano_furnace", "demolisher", "crystal_furnace", "crystal_crusher", "crystal_liquifier", "autocrafter",
+                "crystal_charging_array", "crystal_storage_array", "crystal_heat_exchanger", "nanite_extractor",
+                "nanite_infuser", "mainframe"]
+ITEM_MODELS.update({name: f"{name}_item" for name in LIT_MACHINES})
+
 CONDUIT_ARMS = ["north", "south", "east", "west", "up", "down"]
 WIRE_GROUPS = ["Core_Cube"] + [f"{d.capitalize()}_Cube" for d in CONDUIT_ARMS]
+
+
+def machine_model(front, with_color=True):
+    """v3's machine: a tinted colour cube, the base cube with holes over it, and the machine's front."""
+    faces = ["north", "south", "east", "west", "up", "down"]
+    base = {"from": [0, 0, 0], "to": [16, 16, 16],
+            "faces": {d: {"texture": "#front_base" if d == "north" else "#side", "cullface": d} for d in faces}}
+    color = {"from": [0, 0, 0], "to": [16, 16, 16],
+             "faces": {d: {"texture": "#front_color" if d == "north" else "#side_color", "cullface": d, "tintindex": 0} for d in faces}}
+    overlay = {"from": [0, 0, 0], "to": [16, 16, 16], "faces": {"north": {"texture": "#front", "cullface": "north"}}}
+    return {"parent": "minecraft:block/block", "render_type": "minecraft:cutout",
+            "textures": {"particle": tex(MACHINE_SIDE), "side": tex(MACHINE_SIDE), "front_base": tex(MACHINE_FRONT),
+                         "side_color": tex(MACHINE_SIDE_COLOR), "front_color": tex(MACHINE_FRONT_COLOR), "front": tex(front)},
+            "elements": ([color] if with_color else []) + [base, overlay]}
+
+
+def machine_lights_model(facing):
+    """
+    The lit machines' colour layer alone (client/ObjParts.machineLights), its front colour towards [facing], drawn by
+    their renderer in the effect's colour. A hair inside the block, so it never fights the baked base cube in front of it,
+    with its ring grown by a texel (machine_lights_textures) so no crack opens at the edges of the base's holes.
+    """
+    faces = ["north", "south", "east", "west", "up", "down"]
+    e = 0.01
+    return {"parent": "minecraft:block/block", "render_type": "minecraft:cutout",
+            "textures": {"particle": tex(MACHINE_SIDE_COLOR), "side_color": tex("machine_lights_side"), "front_color": tex("machine_lights_front")},
+            "elements": [{"from": [e, e, e], "to": [16 - e, 16 - e, 16 - e], "shade": False,
+                          "faces": {d: {"texture": "#front_color" if d == facing else "#side_color", "tintindex": 0} for d in faces}}]}
 
 
 def extra_models(name, kind):
     """Models besides <name>.json that a block's blockstate uses."""
     k = kind[0]
+    if k == "machine" and name in LIT_MACHINES:
+        return {ITEM_MODELS[name]: machine_model(kind[1])}
     if k == "mount_obj":
         # The item: the bottom plate with its grip and the crystal's shape, as a lone mount looks in the world (where the
         # renderer turns the grip and draws the crystal).
@@ -787,16 +873,8 @@ def block_model(name, kind):
     if k == "cube_all":
         return {"parent": "minecraft:block/cube_all", "textures": {"all": tex(kind[1])}}
     if k == "machine":
-        faces = ["north", "south", "east", "west", "up", "down"]
-        base = {"from": [0, 0, 0], "to": [16, 16, 16],
-                "faces": {d: {"texture": "#front_base" if d == "north" else "#side", "cullface": d} for d in faces}}
-        color = {"from": [0, 0, 0], "to": [16, 16, 16],
-                 "faces": {d: {"texture": "#front_color" if d == "north" else "#side_color", "cullface": d, "tintindex": 0} for d in faces}}
-        overlay = {"from": [0, 0, 0], "to": [16, 16, 16], "faces": {"north": {"texture": "#front", "cullface": "north"}}}
-        return {"parent": "minecraft:block/block", "render_type": "minecraft:cutout",
-                "textures": {"particle": tex(MACHINE_SIDE), "side": tex(MACHINE_SIDE), "front_base": tex(MACHINE_FRONT),
-                             "side_color": tex(MACHINE_SIDE_COLOR), "front_color": tex(MACHINE_FRONT_COLOR), "front": tex(kind[1])},
-                "elements": [color, base, overlay]}
+        # A machine with lights has its colour layer drawn by its renderer (DECISIONS D32); its item keeps it.
+        return machine_model(kind[1], name not in LIT_MACHINES)
     if k == "orientable":
         return {"parent": "minecraft:block/orientable", "textures": {"front": tex(kind[1]), "side": tex(kind[2]), "top": tex(kind[3])}}
     if k == "column":
@@ -996,6 +1074,7 @@ def main():
     lang = dict(LANG)
     talents(lang)
     chip_nodes()
+    machine_lights_textures()
     front_glyphs()
     technologies(lang)
     tools = {}

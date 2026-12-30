@@ -4,6 +4,9 @@ import com.itszuvalex.femtocraft.Femtocraft
 import com.itszuvalex.femtocraft.industry.ConfiguratorItem
 import com.itszuvalex.femtocraft.industry.ConfiguratorMode
 import com.itszuvalex.femtocraft.power.PowerNetworksView
+import com.itszuvalex.itszulib.api.Modules
+import com.itszuvalex.itszulib.api.adapters.IBlockEntity
+import com.itszuvalex.itszulib.api.color.IColorEffectHost
 import com.itszuvalex.itszulib.menu.BlockMenus
 import com.itszuvalex.itszulib.menu.MenuCore
 import com.itszuvalex.itszulib.menu.SideConfigCyclers
@@ -21,7 +24,8 @@ import net.minecraft.world.level.block.entity.BlockEntity
  *
  * Every menu offers side configuration ([MenuCore.enableSideConfig]) for the configurator's modes the block entity has
  * ([sideConfigModes]), so screens show ItszuLib's 3D side configuration panel, and every menu over a block with power
- * syncs its networks' statistics ([power]) for the screen's power tab.
+ * syncs its networks' statistics ([power]) for the screen's power tab. A block whose colour is an effect
+ * ([crystalColorEffect]) gets the colour tab ([MenuCore.enableColorEffect]).
  *
  * @param blockEntity Null only if the client could not find the block entity the server named.
  */
@@ -36,6 +40,9 @@ abstract class FemtoMenu<T : BlockEntity>(type: MenuType<*>, containerId: Int, i
 
     init {
         enableSideConfig(blockEntity, sideConfigModes())
+        // A block with a colour effect (a machine's lights) gets ItszuLib's colour tab.
+        val color = (blockEntity as? IBlockEntity)?.getModule(Modules.COLORABLE, null) as? IColorEffectHost
+        if (color != null) enableColorEffect { color }
     }
 
     override fun stillValid(player: Player): Boolean = BlockMenus.stillValid(blockEntity, player)

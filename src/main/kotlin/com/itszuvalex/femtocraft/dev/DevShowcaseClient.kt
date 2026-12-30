@@ -23,7 +23,8 @@ object DevShowcaseClient {
      */
     private fun shoot(mc: Minecraft) {
         val view = DevShowcase.currentView
-        if (view < 22) return
+        // The side configuration view (10) too: its 3D scene draws a lit machine (D32).
+        if (view < 22 && view != 10) return
         if (view == 28 && DevShowcase.viewTicks >= 60 && !asked) {
             asked = true
             val screen = mc.screen as? com.itszuvalex.itszulib.client.screen.ComponentScreen<*>
@@ -53,9 +54,14 @@ object DevShowcaseClient {
             mc.options.hideGui = !nanites && DevShowcase.currentView != 23
             shoot(mc)
             val screen = mc.screen as? com.itszuvalex.itszulib.client.screen.ComponentScreen<*>
-            if (screen != null && screen !== panelOpenedFor && screen.openPanel == null) {
+            if (screen != null && screen !== panelOpenedFor && screen.openPanel == null && DevShowcase.currentView < DevShowcase.AUTOCRAFTER_VIEW) {
                 panelOpenedFor = screen
                 screen.panels().firstOrNull()?.let(screen::togglePanel)
+            }
+            // The lights view opens the colour tab.
+            if (screen != null && screen !== panelOpenedFor && DevShowcase.currentView == DevShowcase.LIGHTS_VIEW) {
+                panelOpenedFor = screen
+                screen.panels().firstOrNull { it.component is com.itszuvalex.itszulib.client.screen.ColorEffectPanel }?.let(screen::togglePanel)
             }
         }
     }

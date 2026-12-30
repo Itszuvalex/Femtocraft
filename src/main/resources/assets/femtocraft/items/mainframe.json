@@ -1,7 +1,7 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "femtocraft:block/mainframe",
+    "model": "femtocraft:block/mainframe_item",
     "tints": [
       {
         "type": "minecraft:constant",

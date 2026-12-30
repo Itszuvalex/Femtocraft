@@ -48,7 +48,10 @@ abstract class FemtoBlockEntity(type: BlockEntityType<*>, pos: BlockPos, state: 
     private fun watchTint() {
         val level = level ?: return
         if ((level.gameTime + blockPos.hashCode()) % TINT_CHECK_TICKS != 0L) return
-        val color = getModule(com.itszuvalex.itszulib.api.Modules.COLORABLE, null)?.getColor()?.toInt() ?: return
+        val colorable = getModule(com.itszuvalex.itszulib.api.Modules.COLORABLE, null) ?: return
+        // A colour effect watches its own tint, faster while it animates.
+        if (colorable is com.itszuvalex.itszulib.api.color.IColorEffectHost) return
+        val color = colorable.getColor().toInt()
         val last = lastTint
         lastTint = color
         if (last != null && last != color) level.sendBlockUpdated(blockPos, blockState, blockState, net.minecraft.world.level.block.Block.UPDATE_CLIENTS)

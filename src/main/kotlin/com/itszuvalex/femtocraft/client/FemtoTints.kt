@@ -41,14 +41,8 @@ object FemtoTints {
         event.register(listOf(ColorableTint(CHAMBER_DEFAULT)), IndustryContent.GERMINATION_CHAMBER.get())
         event.register(listOf(GlowStickTint), PowerContent.GLOW_STICK.get())
         event.register(listOf(ColorableTint(COMPUTATION_CONDUIT_DEFAULT)), com.itszuvalex.femtocraft.computation.ComputationContent.COMPUTATION_CONDUIT.get())
-        event.register(
-            listOf(ColorableTint(MACHINE_DEFAULT)),
-            IndustryContent.NANO_FURNACE.get(), IndustryContent.DEMOLISHER.get(), IndustryContent.CRYSTAL_FURNACE.get(),
-            IndustryContent.CRYSTAL_CRUSHER.get(), IndustryContent.CRYSTAL_LIQUIFIER.get(),
-            PowerContent.CRYSTAL_CHARGING_ARRAY.get(), PowerContent.CRYSTAL_STORAGE_ARRAY.get(), PowerContent.CRYSTAL_HEAT_EXCHANGER.get(),
-            com.itszuvalex.femtocraft.nanite.NaniteContent.NANITE_EXTRACTOR.get(), com.itszuvalex.femtocraft.nanite.NaniteContent.NANITE_INFUSER.get(),
-            com.itszuvalex.femtocraft.computation.ComputationContent.MAINFRAME.get(), com.itszuvalex.femtocraft.computation.ComputationContent.ARCHIVE_INTERFACE.get(),
-        )
+        // The lit machines' colour layer is drawn by FemtoRenderers.MachineLightsRenderer (DECISIONS D32).
+        event.register(listOf(ColorableTint(MACHINE_DEFAULT)), com.itszuvalex.femtocraft.computation.ComputationContent.ARCHIVE_INTERFACE.get())
     }
 
     /**
@@ -72,7 +66,7 @@ object FemtoTints {
     }
 
     /**
-     * The block entity's [Modules.COLORABLE] color; [default] without one, or for v3's "no color" (opaque black).
+     * The block entity's [Modules.COLORABLE] color; [default] without one, or for "no color" ([FragDerivedColor.isNone]).
      */
     private class ColorableTint(private val default: Int) : BlockTintSource {
         override fun color(state: BlockState): Int = default
@@ -80,7 +74,7 @@ object FemtoTints {
         override fun colorInWorld(state: BlockState, level: BlockAndTintGetter, pos: BlockPos): Int {
             val be = level.getBlockEntity(pos) as? IBlockEntity ?: return default
             val color = be.getModule(Modules.COLORABLE, null)?.getColor() ?: return default
-            return if (color == FragDerivedColor.NONE) default else color.toInt() or 0xFF000000.toInt()
+            return if (FragDerivedColor.isNone(color)) default else color.toInt() or 0xFF000000.toInt()
         }
     }
 }
