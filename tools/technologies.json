@@ -566,5 +566,43 @@
   "description": "The patterns everything take.",
   "level": "macro",
   "prerequisites": []
+ },
+ {
+  "id": "growth_hives",
+  "name": "Growth Hives",
+  "description": "Let a hive learn from plants.",
+  "level": "macro",
+  "prerequisites": [
+   "scientific_theory"
+  ]
+ },
+ {
+  "id": "fauna_hives",
+  "name": "Fauna Hives",
+  "description": "Let a hive learn from animals.",
+  "level": "micro",
+  "prerequisites": [
+   "growth_hives"
+  ]
+ },
+ {
+  "id": "industry_hives",
+  "name": "Industry Hives",
+  "description": "Let a hive learn from ore and fire.",
+  "level": "micro",
+  "prerequisites": [
+   "growth_hives",
+   "machining"
+  ]
+ },
+ {
+  "id": "energy_hives",
+  "name": "Energy Hives",
+  "description": "Let a hive learn from raw power.",
+  "level": "micro",
+  "prerequisites": [
+   "growth_hives",
+   "potentiality"
+  ]
  }
 ]

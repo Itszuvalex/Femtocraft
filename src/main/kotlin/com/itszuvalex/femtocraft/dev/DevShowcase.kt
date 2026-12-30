@@ -103,6 +103,21 @@ object DevShowcase {
         // 40: the host screen on the Growth hives' tree, with some subjects discovered; 41: Fauna's
         Vec3(9.0, 4.5, -9.0) to Vec3(9.0, 1.0, 2.0),
         Vec3(9.0, 4.5, -9.0) to Vec3(9.0, 1.0, 2.0),
+        // 42: hives (D29): Growth studying a wither rose, Fauna a cow, and an Archive core; 43: the Growth hive and
+        // an empty one close up, on grass (no gaps in their shells);
+        // 44: its screen with the aspects tab; 45: the Archive core's screen, with what could found it
+        Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
+        Vec3(0.5, 1.7, -17.4) to Vec3(0.5, 0.4, -19.5),
+        Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
+        Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
+        // 46: a core shell drawing Archive nanites from the player, beside the hive; 47: its screen
+        Vec3(12.0, 1.62, -18.0) to Vec3(9.0, 0.6, -22.0),
+        Vec3(12.0, 1.62, -18.0) to Vec3(9.0, 0.6, -22.0),
+        // 48: the same in first person: motes near the camera shrink away
+        Vec3(12.0, 1.62, -18.0) to Vec3(9.0, 0.6, -22.0),
+        // 49: a Growth hive told to skip something and not to feed, with its Skipped tab; 50: an Archive core kept from Growth
+        Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
+        Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
     )
 
     private const val ITEMS_VIEW = 22
@@ -139,6 +154,9 @@ object DevShowcase {
     const val HIVE_TREE_VIEW = 40
     const val AUTOCRAFTER_VIEW = 34
 
+    /** Hives at work and their screens (D29). */
+    const val HIVES_VIEW = 42
+
     /** The colour tab (D32) and machines with their lights set. */
     const val LIGHTS_VIEW = 38
     private val ITEM_VAULT = BlockPos(22, 0, 0)
@@ -146,6 +164,7 @@ object DevShowcase {
     private val CHAMBER = BlockPos(17, 0, 0)
     private val FURNACE = BlockPos(9, 2, -7)
     private const val MENU_DELAY = 40
+    private var hivesBuilt = false
     private val LIQUIFIER = BlockPos(16, 0, 6)
 
     private var player: ServerPlayer? = null
@@ -271,6 +290,7 @@ object DevShowcase {
         viewTicks = (ticks - BUILD_AT) % VIEW_TICKS
         if (view >= ITEMS_VIEW) extraViews(p, level, view, viewTicks)
         if (view >= AUTOCRAFTER_VIEW) autocrafterViews(p, level, view, viewTicks)
+        if (view >= HIVES_VIEW) hiveViews(p, level, view, viewTicks)
         if ((ticks - BUILD_AT) % VIEW_TICKS != 0) return
         if (view >= VIEWS.size) {
             if (view == VIEWS.size) Femtocraft.LOGGER.info("SHOWCASE done")
@@ -308,7 +328,7 @@ object DevShowcase {
             return com.itszuvalex.femtocraft.industry.PackedMultiblocks.pack(multi, state, level.registryAccess())
         }
         val multis = listOf(FrameMultiblocks.ITEM_VAULT, FrameMultiblocks.FLUID_RESERVOIR, FrameMultiblocks.NANITE_VAULT)
-        if (view != HAND_VIEW && t == 1) p.setGameMode(GameType.SPECTATOR)
+        if (view != HAND_VIEW && view < HIVES_VIEW + 4 && t == 1) p.setGameMode(GameType.SPECTATOR)
         if (view == ITEMS_VIEW && t == 1) {
             for (x in 26..34) for (y in 0..2) level.setBlockAndUpdate(at(x, y, 8), Blocks.SMOOTH_STONE.defaultBlockState())
             val frame = net.minecraft.world.entity.EntityType.ITEM_FRAME
@@ -450,6 +470,74 @@ object DevShowcase {
         }
         if (view == LIGHTS_VIEW && t == MENU_DELAY) open(at(3, -7))
         if (view == LIGHTS_VIEW + 1 && t == 1) p.closeContainer()
+    }
+
+    /** Three hives claimed by the player, each with a core and fuel and something to study beside it. */
+    private fun hiveViews(p: ServerPlayer, level: ServerLevel, view: Int, t: Int) {
+        val hives = com.itszuvalex.femtocraft.hive.HiveContent
+        fun id(path: String) = net.minecraft.resources.Identifier.fromNamespaceAndPath(Femtocraft.ID, path)
+        fun hive(x: Int) = BASE.offset(x, 0, -20)
+        fun open(pos: BlockPos) = (level.getBlockEntity(pos) as? com.itszuvalex.itszulib.api.adapters.IBlockEntity)
+            ?.getModule(com.itszuvalex.itszulib.api.Modules.MENU, null)?.let { p.openMenu(it, it.menuPos()) }
+        if (!hivesBuilt && t == 1) {
+            hivesBuilt = true
+            p.closeContainer()
+            val team = com.itszuvalex.itszulib.ItszuLib.TEAMS.state.teamOf(p.uuid)?.id ?: return
+            com.itszuvalex.itszulib.research.TechTree.unlock(level.server, team, com.itszuvalex.femtocraft.host.NaniteArchetypes.GROWTH.unlockedBy!!)
+            for (subject in listOf("growth/wheat", "growth/carrots", "growth/potatoes", "growth/cactus", "fauna/sheep", "fauna/rabbit")) {
+                com.itszuvalex.itszulib.team.TeamKnowledge.learn(level.server, team, com.itszuvalex.femtocraft.hive.Discoveries.CATEGORY, id(subject))
+            }
+            for (x in -3..13) for (z in -24..-14) {
+                level.setBlockAndUpdate(BASE.offset(x, -1, z), Blocks.SMOOTH_STONE.defaultBlockState())
+                for (y in 0..5) level.setBlockAndUpdate(BASE.offset(x, y, z), Blocks.AIR.defaultBlockState())
+            }
+            val cores = listOf(
+                1 to com.itszuvalex.femtocraft.hive.HiveCore(java.util.UUID(1, 1), "Growth", listOf(id("growth/quick_harvest")), 1, mapOf(id("growth/wheat") to 3, id("growth/carrots") to 1)),
+                5 to com.itszuvalex.femtocraft.hive.HiveCore(java.util.UUID(1, 2), "Fauna"),
+                9 to com.itszuvalex.femtocraft.hive.HiveCore(java.util.UUID(1, 3)),
+            )
+            for (x in -2..2) for (z in -21..-19) level.setBlockAndUpdate(BASE.offset(x, -1, z), Blocks.GRASS_BLOCK.defaultBlockState())
+            level.setBlockAndUpdate(hive(-1), hives.HIVE.get().defaultBlockState())
+            for ((x, core) in cores) {
+                level.setBlockAndUpdate(hive(x), hives.HIVE.get().defaultBlockState())
+                (level.getBlockEntity(hive(x)) as? com.itszuvalex.femtocraft.hive.HiveBlockEntity)?.let { be ->
+                    be.claim(p.uuid)
+                    be.seat(com.itszuvalex.femtocraft.hive.HiveCore.stack(core))
+                    if (core.archetype == "Growth") be.food.setSlot(0, IItemStack.of(net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WHEAT, 24)))
+                    if (!core.isUnfounded) be.tank.bred.fill(com.itszuvalex.femtocraft.nanite.NaniteStack(core.archetype, 35), true)
+                }
+            }
+            level.setBlockAndUpdate(BASE.offset(3, -1, -20), Blocks.SOUL_SAND.defaultBlockState())
+            level.setBlockAndUpdate(BASE.offset(3, 0, -20), Blocks.WITHER_ROSE.defaultBlockState())
+            net.minecraft.world.entity.EntityType.COW.spawn(level, BASE.offset(6, 0, -18), net.minecraft.world.entity.EntitySpawnReason.COMMAND)?.isNoAi = true
+        }
+        if (view == HIVES_VIEW + 2 && t == MENU_DELAY) open(hive(1))
+        if (view == HIVES_VIEW + 3 && t == 1) p.closeContainer()
+        if (view == HIVES_VIEW + 3 && t == MENU_DELAY) open(hive(9))
+        if (view == HIVES_VIEW + 4 && t == 1) {
+            p.closeContainer()
+            p.setGameMode(GameType.CREATIVE)
+            com.itszuvalex.femtocraft.archive.NaniteHost.contact(p)
+            com.itszuvalex.femtocraft.archive.NaniteHost.give(p, 50)
+            (level.getBlockEntity(hive(9)) as? com.itszuvalex.femtocraft.hive.HiveBlockEntity)?.slot
+                ?.setSlot(0, IItemStack.of(net.minecraft.world.item.ItemStack(hives.HIVE_CORE_SHELL.get())))
+        }
+        if (view == HIVES_VIEW + 5 && t == MENU_DELAY) open(hive(9))
+        if (view == HIVES_VIEW + 6 && t == 1) p.closeContainer()
+        if (view == HIVES_VIEW + 7 && t == MENU_DELAY) {
+            val be = level.getBlockEntity(hive(1)) as? com.itszuvalex.femtocraft.hive.HiveBlockEntity
+            be?.toggleFeeds()
+            open(hive(1))
+        }
+        // Once it has something to skip.
+        if (view == HIVES_VIEW + 7 && t == 180) (level.getBlockEntity(hive(1)) as? com.itszuvalex.femtocraft.hive.HiveBlockEntity)?.let { be -> be.study?.subject?.let(be::skip) }
+        if (view == HIVES_VIEW + 8 && t == 1) p.closeContainer()
+        if (view == HIVES_VIEW + 8 && t == MENU_DELAY) {
+            val be = level.getBlockEntity(hive(9)) as? com.itszuvalex.femtocraft.hive.HiveBlockEntity
+            be?.slot?.setSlot(0, IItemStack.of(com.itszuvalex.femtocraft.hive.HiveCore.stack(com.itszuvalex.femtocraft.hive.HiveCore.fresh())))
+            be?.toggleKind("Growth")
+            open(hive(9))
+        }
     }
 
     private fun host(p: ServerPlayer, level: ServerLevel) {

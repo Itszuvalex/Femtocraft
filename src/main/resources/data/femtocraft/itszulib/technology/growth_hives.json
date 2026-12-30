@@ -1,0 +1,8 @@
+{
+  "tree": "femtocraft:archive",
+  "prerequisites": [
+    "femtocraft:scientific_theory"
+  ],
+  "cost": 20,
+  "icon": "minecraft:book"
+}

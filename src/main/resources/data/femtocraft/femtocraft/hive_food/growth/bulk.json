@@ -1,0 +1,14 @@
+{
+  "archetype": "Growth",
+  "match": {
+    "items": [
+      "minecraft:hay_block",
+      "minecraft:melon",
+      "minecraft:pumpkin",
+      "minecraft:dried_kelp_block",
+      "minecraft:nether_wart_block",
+      "minecraft:moss_block"
+    ]
+  },
+  "nanites": 12
+}

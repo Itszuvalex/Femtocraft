@@ -18,6 +18,8 @@ files differ.
 | `block/mainframe_front.png` | Mainframe front | Glyph: a server rack |
 | `item/codex.png` | Archive Codex | Flat dark blue square with a cyan border |
 | `item/crafting_template.png` | Crafting Template | Flat dark blue square with a green border |
+| `item/hive_core_heart.png` | Hive Core (the gem, tinted by its kind) | Glyph: a grey gem |
+| `item/hive_core_shell.png` | Hive Core Shell, Hive Core | Glyph: a metal ring around a hollow |
 | `item/itemwrench.png` | Wrench | A grey border, nothing else |
 
 ## Replacing one
@@ -25,7 +27,7 @@ files differ.
 1. Save the new texture over the old file. `tools/gen_assets.py` leaves a texture without the mark alone.
 2. Run `python3 tools/ai_art.py`. If the file is still listed, the editor kept the old comment: clear it with
    `python3 tools/ai_art.py --unmark <file>`.
-3. Delete its row above, and its entry in `PLACEHOLDERS` or `FRONT_GLYPHS` in `tools/gen_assets.py`.
+3. Delete its row above, and its entry in `PLACEHOLDERS`, `FRONT_GLYPHS` or `ITEM_GLYPHS` in `tools/gen_assets.py`.
 
 ## Adding one
 

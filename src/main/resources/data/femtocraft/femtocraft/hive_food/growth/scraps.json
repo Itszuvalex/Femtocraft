@@ -1,0 +1,11 @@
+{
+  "archetype": "Growth",
+  "match": {
+    "item_tags": [
+      "c:seeds",
+      "minecraft:saplings",
+      "minecraft:leaves"
+    ]
+  },
+  "nanites": 1
+}

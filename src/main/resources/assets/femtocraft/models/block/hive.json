@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "femtocraft:models/block/obj/nanite_hive.obj",
+  "flip_v": true,
+  "textures": {
+    "particle": "femtocraft:block/obj/nanite_hive",
+    "texture": "femtocraft:block/obj/nanite_hive",
+    "color": "femtocraft:block/obj/nanite_hive_color"
+  }
+}

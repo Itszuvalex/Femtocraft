@@ -62,6 +62,16 @@ object DevShowcaseClient {
             if (DevShowcase.currentView >= DevShowcase.HIVE_TREE_VIEW) (mc.screen as? com.itszuvalex.femtocraft.client.HostScreen)?.show(
                 if (DevShowcase.currentView == DevShowcase.HIVE_TREE_VIEW) com.itszuvalex.femtocraft.host.NaniteArchetypes.GROWTH else com.itszuvalex.femtocraft.host.NaniteArchetypes.FAUNA,
             )
+            mc.options.setCameraType(if (DevShowcase.currentView == DevShowcase.HIVES_VIEW + 4) net.minecraft.client.CameraType.THIRD_PERSON_BACK else net.minecraft.client.CameraType.FIRST_PERSON)
+            // The Growth hive's screen shows its aspects tab.
+            if (screen != null && screen !== panelOpenedFor && DevShowcase.currentView == DevShowcase.HIVES_VIEW + 2) {
+                panelOpenedFor = screen
+                screen.panels().firstOrNull()?.let(screen::togglePanel)
+            }
+            if (screen != null && screen !== panelOpenedFor && DevShowcase.currentView == DevShowcase.HIVES_VIEW + 7) {
+                panelOpenedFor = screen
+                screen.panels().getOrNull(1)?.let(screen::togglePanel)
+            }
             // The lights view opens the colour tab.
             if (screen != null && screen !== panelOpenedFor && DevShowcase.currentView == DevShowcase.LIGHTS_VIEW) {
                 panelOpenedFor = screen

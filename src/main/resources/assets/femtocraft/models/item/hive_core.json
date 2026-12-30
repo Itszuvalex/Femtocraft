@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "femtocraft:item/hive_core_shell",
+    "layer1": "femtocraft:item/hive_core_heart"
+  }
+}

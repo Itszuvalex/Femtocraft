@@ -123,7 +123,8 @@ src/main/kotlin/com/itszuvalex/femtocraft/
 ├── host/                  The host framework (DECISIONS D28): NaniteArchetypes, talents (datapack registry
 │                          femtocraft:talent, TalentStats, pure Talents rules), HostStrains (each host's strains,
 │                          talent points), HostStats, HostMenu/HostContent
-├── hive/                  Data for nanite hives (DECISIONS D29; the hives themselves are not built): Aspects, HiveSubjects,
+├── hive/                  Nanite hives (DECISIONS D29): the hive (Hive.kt: block, menu), its core (HiveCore), the rules for what
+│                          to study (Hives, pure), what hives eat (HiveFoods), every claimed hive (HiveRegistry); their data: Aspects, HiveSubjects,
 │                          Discoveries (a team's discovered subjects and the aspects they give)
 ├── computation/           Computation (DECISIONS D19): ComputationConduit network (ItszuLib distribution), leaves
 │                          (FragComputationLeaf), mainframe + processors + heat, Archive Interface (FLOPS to research)
@@ -213,7 +214,7 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   `HostStrains.linkStat(player, stat, archetype)` (the Archive: research per nanite). Nanites carry no talents; links
   from machines to hives are planned (docs/PLAN-HIVES-ARTS.md, L1). Add a stat with `TalentStats.register`; add talents in data.
   The host screen (`HostScreen`, key N, `FemtoKeys.HOST`) shows the trees, the nanites carried and the body's stats.
-- **Hive data** (DECISIONS D29, docs/PLAN-HIVES-ARTS.md; hive blocks, cores and links are not built yet): two synced
+- **Hive data** (DECISIONS D29, docs/PLAN-HIVES-ARTS.md; swarming and machine links are not built yet): two synced
   datapack registries on ItszuLib's `DataRegistry`, `femtocraft:aspect` (`Aspects`) and `femtocraft:hive_subject`
   (`HiveSubjects`: what blocks, entities or items it matches, which archetypes study it, which it founds, its aspects, a talent
   it `teaches`), generated from `ASPECTS` and `HIVE_SUBJECTS` in `tools/gen_assets.py`. A team's discoveries are ItszuLib team
@@ -221,7 +222,19 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   stored. A core can gain a talent when the team's aspects cover all its talents together (`Talents.affordable`; aspects
   are not spent), one per `exclusive_group`; `taught` talents come only from rare subjects (`Talents.learn`). `HIVE`
   stats describe the hive. Try it with `/itszulib knowledge learn <player> femtocraft:subject femtocraft:growth/wheat` and the
-  host screen's Growth tab. `HiveSubjects.problems` also reports talents no set of subjects could afford.
+  host screen's Growth tab. Yellow node frames are only for what a click chooses (`TalentTrees.key`). `HiveSubjects.problems` also reports talents no set of subjects could afford.
+- **Hives** (DECISIONS D29): a `HiveBlockEntity` holds a hive core (`HiveCore`, data component `femtocraft:hive_core`; a hive
+  core shell put in a hive becomes one) and belongs to the first player to use it. Every 5 ticks (`step`) it sweeps its
+  surroundings (`AreaSweep`), studies the subject `Hives.interest` ranks best, and breeds its archetype's nanites from
+  what they eat (`HiveFoods`, datapack registry `femtocraft:hive_food`, from `HIVE_FOODS` in gen_assets; Energy: wireless
+  power). Archive nanites, drawn from a team host nearby, only fill the shell and pay for the founding study; later studies
+  use bred nanites. `Hives.studied` is what a study makes of the core: an
+  Archive core is founded, a rare subject teaches its talent. Archetypes are locked behind a technology
+  (`NaniteArchetype.unlockedBy`, `tools/technologies.json`). `HiveTank` only gives bred nanites.
+  Players restrict a hive through its menu (`skip`, `toggleKind`, `toggleStudies`, `toggleFeeds`; `HiveBlocks` feeds
+  `Hives.interest`). Clients
+  draw the study from the synced `view`. Read a core's stats with `core.stat(stat, talents)`, and other hives through
+  `HiveRegistry.forTeam`.
 - **Machine lights** (DECISIONS D32): machines with a crystal colour use `crystalColorEffect { ... }`
   (`fragList.addColorEffect`), ItszuLib's colour effect with "From crystal" as its source, so their screens get the
   "Col" colour tab (solid, pulse, fade, cycle length, picker). Test "no colour" with `FragDerivedColor.isNone`. Their
@@ -296,7 +309,7 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
 
 `dev/DevGameTests.kt` registers every test on `femtocraft:test_area` (empty 9x5x9). Tests are grouped by area:
 `PowerGameTests`, `IndustryGameTests`, `NaniteGameTests`, `LogisticsGameTests`, `CyberGameTests`, `ArchiveGameTests`,
-`ComputationGameTests`, `AutocrafterGameTests` (autocrafter and conduit colour), `VaultGameTests`, `HiveGameTests` (hive data, discoveries), `IntegrityGameTests` (ItszuLib's checks over everything registered: assets, save/load/sync, break behaviour, ticking, menus, capabilities; technologies and machine recipe tables are sound), `ReachabilityGameTests` (which items can be obtained; baseline in REVIEW O13), `InfrastructureGameTests` (frame requirement slots, chip data codecs). Add one with
+`ComputationGameTests`, `AutocrafterGameTests` (autocrafter and conduit colour), `VaultGameTests`, `HiveGameTests` (hive data, discoveries, the hive stepped by hand), `IntegrityGameTests` (ItszuLib's checks over everything registered: assets, save/load/sync, break behaviour, ticking, menus, capabilities; technologies and machine recipe tables are sound), `ReachabilityGameTests` (which items can be obtained; baseline in REVIEW O13), `InfrastructureGameTests` (frame requirement slots, chip data codecs). Add one with
 `DevGameTests.test("name", maxTicks, ::body)` from the group's `register()`; use `succeedWhen` for anything that needs
 ticks. Level-wide APIs need `helper.absolutePos(...)`. `GameTestHelper#assertValueEqual(value, expected, name)` takes
 the actual value first. `makeMockServerPlayerInLevel` gives a creative-mode player at (0, 0, 0): set the game mode

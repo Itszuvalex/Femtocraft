@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SCS",
+    "NFN",
+    "SCS"
+  ],
+  "key": {
+    "S": "femtocraft:nanoweave_sheet",
+    "C": "femtocraft:basic_circuit",
+    "N": "femtocraft:nano_channel",
+    "F": "femtocraft:frame"
+  },
+  "result": {
+    "id": "femtocraft:hive",
+    "count": 1
+  }
+}

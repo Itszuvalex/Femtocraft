@@ -15,7 +15,6 @@ import net.minecraft.resources.Identifier
 import net.minecraft.resources.ResourceKey
 import net.minecraft.util.ExtraCodecs
 import net.minecraft.world.entity.player.Player
-import net.neoforged.bus.api.IEventBus
 import java.util.Optional
 
 /**
@@ -156,12 +155,4 @@ object Discoveries {
     @JvmStatic
     fun aspects(player: Player): Map<Identifier, Int> =
         aspects(TeamKnowledge.of(player), HiveSubjects.REGISTRY.of(player.level().registryAccess()))
-}
-
-/** The hives' registrations. So far only their data: aspects and subjects (plan milestone M1). */
-object HiveContent {
-    fun init(modBus: IEventBus) {
-        Aspects.REGISTRY.register(modBus, "Aspects")
-        HiveSubjects.REGISTRY.register(modBus, "Hive subjects")
-    }
 }

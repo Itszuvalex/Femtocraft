@@ -9,9 +9,19 @@ import com.itszuvalex.femtocraft.worldgen.CrystalClusterBlockEntity
 import com.itszuvalex.femtocraft.worldgen.WorldgenContent
 import com.itszuvalex.itszulib.api.Modules
 import com.itszuvalex.itszulib.api.adapters.IBlockEntity
+import com.itszuvalex.femtocraft.Femtocraft
+import com.itszuvalex.femtocraft.archive.NaniteHost
+import com.itszuvalex.femtocraft.hive.HiveContent
+import com.itszuvalex.femtocraft.hive.HiveCore
+import com.mojang.serialization.MapCodec
 import net.minecraft.client.color.block.BlockTintSource
+import net.minecraft.client.color.item.ItemTintSource
+import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.renderer.block.BlockAndTintGetter
 import net.minecraft.core.BlockPos
+import net.minecraft.resources.Identifier
+import net.minecraft.world.entity.LivingEntity
+import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.block.state.BlockState
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent
 
@@ -28,6 +38,9 @@ object FemtoTints {
     const val GLOW_STICK_DEFAULT = 0xFFFFE0C0.toInt()
     const val COMPUTATION_CONDUIT_DEFAULT = 0xFF66FF99.toInt()
 
+    /** A hive without a core. */
+    const val HIVE_DEFAULT = 0xFF30343C.toInt()
+
     /**
      * The colour behind the holes in v3's machine textures (tools/gen_assets.py "machine" models): the machine's own
      * colour if it has one, else black.
@@ -41,8 +54,23 @@ object FemtoTints {
         event.register(listOf(ColorableTint(CHAMBER_DEFAULT)), IndustryContent.GERMINATION_CHAMBER.get())
         event.register(listOf(GlowStickTint), PowerContent.GLOW_STICK.get())
         event.register(listOf(ColorableTint(COMPUTATION_CONDUIT_DEFAULT)), com.itszuvalex.femtocraft.computation.ComputationContent.COMPUTATION_CONDUIT.get())
+        event.register(listOf(ColorableTint(HIVE_DEFAULT)), HiveContent.HIVE.get())
         // The lit machines' colour layer is drawn by FemtoRenderers.MachineLightsRenderer (DECISIONS D32).
         event.register(listOf(ColorableTint(MACHINE_DEFAULT)), com.itszuvalex.femtocraft.computation.ComputationContent.ARCHIVE_INTERFACE.get())
+    }
+
+    fun registerItems(event: RegisterColorHandlersEvent.ItemTintSources) =
+        event.register(Identifier.fromNamespaceAndPath(Femtocraft.ID, "hive_core"), HiveCoreTint.CODEC)
+
+    /** A hive core item's archetype colour (an Archive core's if it has not been started). */
+    object HiveCoreTint : ItemTintSource {
+        @JvmField
+        val CODEC: MapCodec<HiveCoreTint> = MapCodec.unit(this)
+
+        override fun calculate(itemStack: ItemStack, level: ClientLevel?, owner: LivingEntity?): Int =
+            (HiveCore.of(itemStack)?.kind?.color ?: NaniteHost.ARCHIVE_COLOR) or 0xFF000000.toInt()
+
+        override fun type(): MapCodec<HiveCoreTint> = CODEC
     }
 
     /**
