@@ -711,6 +711,11 @@ Built (plan milestone M3, swarming; every number is a first guess, not confirmed
   its surroundings with cores.
 - **Experience** (asked for by the maintainer; amount and timing are first guesses). Catching or breaking the small hive
   drops 10 points, and 5 more per talent of its core. One that dies uncaught gives none.
+- **Eating a core** (the maintainer's idea; what it gives back is a first guess). A host recycles a core by holding use for
+  3 seconds, with a warning on the screen that this destroys it; letting go keeps it. It leaves the empty shell, and gives
+  back only what went into that core, so breeding cores to eat them gains nothing: 25 of the 50 Archive nanites if a host
+  filled its shell (none for a swarm's copy), and 3 experience for each subject it studied itself, not those it was born
+  with. Feeding a core to another hive is left for a later upgrade.
 - Not built: triggering, preventing, choosing and collecting swarms, and seeing the odds (M4).
 
 Open: whether a full tree costs more than every aspect a team can discover, so a strain can never take everything

@@ -119,6 +119,19 @@ class SwarmsTest {
     }
 
     @Test
+    fun Eaten_GivesBackOnlyWhatWentIntoThisCore() {
+        val wheat = Identifier.fromNamespaceAndPath("femtocraft", "growth/wheat")
+        val carrots = Identifier.fromNamespaceAndPath("femtocraft", "growth/carrots")
+        val old = HiveCore(UUID(0, 9), "Growth").withStudy(wheat).withStudy(wheat)
+        assertTrue(old.eatenNanites in 1 until HiveCoreShellItem.COST, "less than filling the shell again costs")
+        assertEquals(HiveCore.EXPERIENCE_PER_SUBJECT, old.eatenExperience, "repeats do not count")
+        val copy = Swarms.copy(old, barbs, RandomSource.create(1))
+        assertEquals(0, copy.eatenNanites, "nobody filled a swarm's shell")
+        assertEquals(0, copy.eatenExperience, "and it has learned nothing itself")
+        assertEquals(HiveCore.EXPERIENCE_PER_SUBJECT, copy.withStudy(wheat).withStudy(carrots).eatenExperience, "until it does")
+    }
+
+    @Test
     fun Core_DiesAtItsTime() {
         assertTrue(!core.isDead(Long.MAX_VALUE), "one from a hive never does")
         val loose = core.copy(expiresAt = 100)

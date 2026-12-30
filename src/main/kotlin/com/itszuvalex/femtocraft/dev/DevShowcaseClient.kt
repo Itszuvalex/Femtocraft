@@ -53,6 +53,8 @@ object DevShowcaseClient {
             val nanites = mc.player?.let { com.itszuvalex.femtocraft.nanite.PlayerNanites.tank(it).contents().isNotEmpty() } ?: false
             mc.options.hideGui = !nanites && DevShowcase.currentView != 23
             shoot(mc)
+            // Eating a core: the picture is taken while the key is held.
+            if (DevShowcase.currentView == DevShowcase.EATING_VIEW) mc.options.keyUse.setDown(DevShowcase.viewTicks in 165..205)
             val screen = mc.screen as? com.itszuvalex.itszulib.client.screen.ComponentScreen<*>
             if (screen != null && screen !== panelOpenedFor && screen.openPanel == null && DevShowcase.currentView < DevShowcase.AUTOCRAFTER_VIEW) {
                 panelOpenedFor = screen

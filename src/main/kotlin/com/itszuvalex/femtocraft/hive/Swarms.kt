@@ -106,6 +106,7 @@ object Swarms {
         talents = (core.talents + talent).distinct().sorted(),
         generation = core.generation + 1,
         parent = core.id,
+        inherited = core.studied.size,
         temperament = core.temperament.toSortedMap().mapValues { (_, bias) -> (bias + random.nextGaussian().toFloat() * DRIFT).coerceIn(-MAX_BIAS, MAX_BIAS) },
         expiresAt = null,
     )
