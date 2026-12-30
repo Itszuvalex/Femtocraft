@@ -103,10 +103,11 @@ object DevShowcase {
         // 40: the host screen on the Growth hives' tree, with some subjects discovered; 41: Fauna's
         Vec3(9.0, 4.5, -9.0) to Vec3(9.0, 1.0, 2.0),
         Vec3(9.0, 4.5, -9.0) to Vec3(9.0, 1.0, 2.0),
-        // 42: hives (D29): Growth studying a wither rose, Fauna a cow, and an Archive core; 43: the Growth hive close up;
+        // 42: hives (D29): Growth studying a wither rose, Fauna a cow, and an Archive core; 43: the Growth hive and
+        // an empty one close up, on grass (no gaps in their shells);
         // 44: its screen with the aspects tab; 45: the Archive core's screen, with what could found it
         Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
-        Vec3(2.0, 1.7, -17.2) to Vec3(2.0, 0.5, -19.5),
+        Vec3(0.5, 1.7, -17.4) to Vec3(0.5, 0.4, -19.5),
         Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
         Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
         // 46: a core shell drawing Archive nanites from the player, beside the hive; 47: its screen
@@ -490,6 +491,8 @@ object DevShowcase {
                 5 to com.itszuvalex.femtocraft.hive.HiveCore(java.util.UUID(1, 2), "Fauna"),
                 9 to com.itszuvalex.femtocraft.hive.HiveCore(java.util.UUID(1, 3)),
             )
+            for (x in -2..2) for (z in -21..-19) level.setBlockAndUpdate(BASE.offset(x, -1, z), Blocks.GRASS_BLOCK.defaultBlockState())
+            level.setBlockAndUpdate(hive(-1), hives.HIVE.get().defaultBlockState())
             for ((x, core) in cores) {
                 level.setBlockAndUpdate(hive(x), hives.HIVE.get().defaultBlockState())
                 (level.getBlockEntity(hive(x)) as? com.itszuvalex.femtocraft.hive.HiveBlockEntity)?.let { be ->
