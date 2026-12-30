@@ -660,15 +660,35 @@ class HiveMenu(containerId: Int, inventory: Inventory, be: HiveBlockEntity?) :
         super.stillValid(player) && (player.level().isClientSide || blockEntity?.canAccess(player) != false)
 
     override fun handleAction(player: Player, action: Int, data: Int): Boolean {
-        val tank = blockEntity?.tank ?: return false
+        val be = blockEntity ?: return false
+        val tank = be.tank
         val own = PlayerNanites.tank(player)
+        val before = tank.bred.contents()
         val moved = when (action) {
             ACTION_FEED -> FragNaniteAutoIO.move(own, tank, MOVED)
             ACTION_TAKE -> FragNaniteAutoIO.move(tank, own, MOVED)
             else -> return false
         }
         if (moved > 0) PlayerNanites.save(player, own)
+        if (action == ACTION_TAKE) showTaken(be, player, before)
         return true
+    }
+
+    /** What was taken flows from the hive to [player] in its own colour, and is named above their hotbar. */
+    private fun showTaken(be: HiveBlockEntity, player: Player, before: List<NaniteStack>) {
+        val level = player.level() as? ServerLevel ?: return
+        val left = be.tank.bred.contents().associate { it.archetype to it.amount }
+        val taken = before.map { it.withAmount(it.amount - (left[it.archetype] ?: 0)) }.filter { it.amount > 0 }
+        if (taken.isEmpty()) return
+        val message = Component.empty()
+        for ((i, stack) in taken.withIndex()) {
+            val kind = NaniteArchetypes.byId(stack.archetype)
+            val color = kind?.color ?: 0xFFFFFF
+            FemtoParticles.naniteFlow(level, be.blockPos.center, player.position().add(0.0, player.bbHeight * .6, 0.0), color, 4 + 2 * stack.amount)
+            if (i > 0) message.append(", ")
+            message.append(Component.translatable("message.femtocraft.hive.taken", stack.amount, kind?.displayName ?: stack.archetype).withColor(color))
+        }
+        player.sendOverlayMessage(message)
     }
 
     companion object {

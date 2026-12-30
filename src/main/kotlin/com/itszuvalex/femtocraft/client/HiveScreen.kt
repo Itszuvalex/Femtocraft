@@ -86,7 +86,7 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
         addComponent(object : NodeTreeView(WIDTH - 16, TREE_H, ::model) {
             override val visible: Boolean get() = founded() != null
         }, 8, TREE_Y)
-        addComponent(button("feed", HiveMenu.ACTION_FEED) { menu.fuel < HiveBlockEntity.FUEL_CAPACITY }, 95, NANITES_Y)
+        addComponent(button("feed", HiveMenu.ACTION_FEED) { menu.fuel < HiveBlockEntity.FUEL_CAPACITY }, 84, NANITES_Y)
         addComponent(button("take", HiveMenu.ACTION_TAKE) { menu.bred.isNotEmpty() }, WIDTH - 8 - BUTTON_W, NANITES_Y)
         addPanel(SidePanel(Component.translatable("gui.femtocraft.hive.aspects.tab"), Component.translatable("gui.femtocraft.hive.aspects.title"),
             TitledPanel(Component.translatable("gui.femtocraft.hive.aspects.title"), AspectsPanel(::teamAspects, { founded()?.let { talents().aspectsUsed(it.talents) }.orEmpty() }, ::aspects)),
@@ -146,8 +146,28 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
         line(graphics, statusLine(), 32, 28)
         progress(graphics, 8, 40, WIDTH - 16, 3, menu.progress, core?.kind?.let { it.color or (0xFF shl 24) } ?: PROGRESS)
         if (core?.isUnfounded == true) founding(graphics)
-        text(graphics, Component.translatable("gui.femtocraft.hive.fuel", menu.fuel, HiveBlockEntity.FUEL_CAPACITY), 8, NANITES_Y + 3)
-        text(graphics, Component.translatable("gui.femtocraft.hive.bred", menu.bred.sumOf { it.amount }, HiveBlockEntity.BRED_CAPACITY), 132, NANITES_Y + 3)
+        text(graphics, nanites(NaniteArchetypes.ARCHIVE.id, menu.fuel, HiveBlockEntity.FUEL_CAPACITY), 8, NANITES_Y + 3)
+        bred(graphics, core, mouseX, mouseY)
+    }
+
+    private fun nanites(archetype: String, amount: Int, capacity: Int): Component = Component.translatable("gui.femtocraft.hive.nanites", kindName(archetype), amount, capacity)
+
+    private fun kindName(archetype: String): Component = NaniteArchetypes.byId(archetype)?.let { it.displayName.copy().withColor(it.color) } ?: Component.literal(archetype)
+
+    /**
+     * The bred nanites by the name and in the colour of their kind: what Take moves next, or what the core will breed. Another
+     * core's may be left in the hive; the tooltip lists every kind.
+     */
+    private fun bred(graphics: GuiGraphicsExtractor, core: HiveCore?, mouseX: Int, mouseY: Int) {
+        val first = menu.bred.firstOrNull()
+        val archetype = first?.archetype ?: core?.takeIf { !it.isUnfounded }?.archetype
+        val capacity = HiveBlockEntity.BRED_CAPACITY
+        val label = if (archetype == null) Component.translatable("gui.femtocraft.hive.bred", 0, capacity) else nanites(archetype, first?.amount ?: 0, capacity)
+        text(graphics, label, BRED_X, NANITES_Y + 3)
+        if (mouseX - leftPos !in BRED_X until WIDTH - 8 - BUTTON_W || mouseY - topPos !in NANITES_Y until NANITES_Y + 13) return
+        val lines = menu.bred.map { Component.translatable("gui.femtocraft.hive.bred.kind", kindName(it.archetype), it.amount) } +
+            Component.translatable("gui.femtocraft.hive.bred.tip").withStyle(ChatFormatting.GRAY)
+        graphics.setTooltipForNextFrame(font, lines.map { it.visualOrderText }, mouseX, mouseY)
     }
 
     private fun statusLine(): Component = when (menu.status) {
@@ -201,6 +221,7 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
         const val TREE_H = 82
         const val NANITES_Y = TREE_Y + TREE_H + 5
         const val BUTTON_W = 30
+        const val BRED_X = 119
         const val HEIGHT = HiveMenu.INVENTORY_Y + 76 + 7
         const val PANEL_W = 130
     }
