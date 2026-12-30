@@ -206,6 +206,8 @@ BLOCKS = {
     # --- nanite ---
     "nanite_extractor": ("Nanite Extractor", ("machine", "naniteextractor_front"), "self", "pickaxe"),
     "nanite_infuser": ("Nanite Infuser", ("machine", "naniteinfuser_front"), "self", "pickaxe"),
+    # --- hive --- (v3's model for a small nanite hive, which v3 never used)
+    "hive": ("Nanite Hive", ("obj", "nanite_hive", {"texture": "nanite_hive", "color": "nanite_hive_color"}), "self", "pickaxe"),
     # --- logistics ---
     "item_repository": ("Item Repository", ("orientable", "blockitemrepository_front", "blockitemrepository_side", "blockitemrepository_top"), "self", "pickaxe"),
     "fluid_repository": ("Fluid Repository", ("orientable", "blockfluidrepository_front", "blockfluidrepository_side", "blockfluidrepository_top"), "self", "pickaxe"),
@@ -244,6 +246,8 @@ ITEMS = {
     # model; None means a special model below.
     "power_crystal": ("Power Crystal", None),
     "codex": ("Archive Codex", "codex"),
+    "hive_core_shell": ("Hive Core Shell", "hive_core_shell"),
+    "hive_core": ("Hive Core", None),
     "crackling_dust": ("Crackling Dust", "dust_crystal"),
     "riftiron_dust": ("Riftiron Dust", "dust_riftiron"),
     "phasemetal_dust": ("Phasemetal Dust", "dust_phasemetal"),
@@ -351,6 +355,53 @@ def front_glyphs():
                 if c == "#":
                     rows[3 + y][3 + x] = FRONT_DARK
         write_png(os.path.join(ASSETS, "textures", "block", f"{name}.png"), rows)
+
+
+# Item icons drawn here until they have art: a character per pixel, coloured by the item's palette ("." is empty).
+ITEM_GLYPHS = {
+    # An empty hexagonal husk, and the same husk around a grey heart that the item model tints with the archetype.
+    "hive_core_shell": ({"d": (38, 40, 46, 255), "m": (84, 90, 102, 255), "l": (150, 158, 172, 255), "h": (18, 19, 23, 255)}, [
+        "................",
+        "......llll......",
+        "....llmmmmll....",
+        "..llmmddddmmll..",
+        "..lmddhhhhddml..",
+        "..lmdhhhhhhdml..",
+        "..lmdhhhhhhdml..",
+        "..lmdhhhhhhdmm..",
+        "..lmdhhhhhhdmm..",
+        "..lmdhhhhhhdmm..",
+        "..lmdhhhhhhdmm..",
+        "..mmddhhhhddmm..",
+        "..mmmmddddmmmm..",
+        "....mmmmmmmm....",
+        "......mmmm......",
+        "................",
+    ]),
+    "hive_core_heart": ({"w": (255, 255, 255, 255), "g": (205, 205, 205, 255), "s": (140, 140, 140, 255)}, [
+        "................",
+        "................",
+        "................",
+        "................",
+        "......gggg......",
+        ".....gwwwgg.....",
+        ".....gwwggg.....",
+        ".....gwgggs.....",
+        ".....gggggs.....",
+        ".....gggsss.....",
+        ".....ggssss.....",
+        "......ssss......",
+        "................",
+        "................",
+        "................",
+        "................",
+    ]),
+}
+
+
+def item_glyphs():
+    for name, (palette, lines) in ITEM_GLYPHS.items():
+        write_png(os.path.join(ASSETS, "textures", "item", f"{name}.png"), [[palette.get(c, (0, 0, 0, 0)) for c in line] for line in lines])
 
 
 LANG = {
@@ -529,6 +580,45 @@ LANG = {
     "gui.femtocraft.atmospheric.uncapped": "No capacitor on top",
     "gui.femtocraft.atmospheric.strikes": "Lightning strikes: %s",
     "gui.femtocraft.cryo.generation": "Generating %s DE/t",
+    "tooltip.femtocraft.hive_core_shell": "Archive nanites: %s / %s",
+    "tooltip.femtocraft.hive_core_shell.use": "Use it as a nanite host to pour yours in",
+    "tooltip.femtocraft.hive_core.kind": "%s core %s",
+    "tooltip.femtocraft.hive_core.archive": "Place it in a hive to found a strain",
+    "tooltip.femtocraft.hive_core.talent": "  %s",
+    "tooltip.femtocraft.hive_core.studied": "Subjects studied: %s",
+    "message.femtocraft.hive_core_shell.not_host": "The shell stays empty: you are not a nanite host",
+    "message.femtocraft.hive_core_shell.no_nanites": "You have no Archive nanites to give (%s / %s)",
+    "message.femtocraft.hive_core_shell.filled": "Archive nanites: %s / %s",
+    "message.femtocraft.hive_core_shell.done": "The shell closes. Something in it begins to think.",
+    "message.femtocraft.hive.not_yours": "This hive belongs to another team",
+    "message.femtocraft.hive.discovered": "Your hive has studied something new: %s (%s)",
+    "message.femtocraft.hive.founded": "Your hive has taken its shape: a %s core",
+    "message.femtocraft.hive.learned": "Your hive has learned a talent: %s",
+    "gui.femtocraft.hive.core": "%s core %s",
+    "gui.femtocraft.hive.no_core": "No core",
+    "gui.femtocraft.hive.status.empty": "Needs a hive core",
+    "gui.femtocraft.hive.status.unclaimed": "Unclaimed: use the hive",
+    "gui.femtocraft.hive.status.searching": "Looking around...",
+    "gui.femtocraft.hive.status.studying": "Studying: %s",
+    "gui.femtocraft.hive.status.no_fuel": "Needs Archive nanites: %s",
+    "gui.femtocraft.hive.status.nothing": "Nothing new nearby",
+    "gui.femtocraft.hive.status.locked": "What is nearby needs research",
+    "gui.femtocraft.hive.fuel": "Archive: %s / %s",
+    "gui.femtocraft.hive.bred": "Bred: %s / %s",
+    "gui.femtocraft.hive.feed": "Feed",
+    "gui.femtocraft.hive.feed.tip": "Give up to 10 of your Archive nanites to the hive: studies run on them",
+    "gui.femtocraft.hive.take": "Take",
+    "gui.femtocraft.hive.take.tip": "Take up to 10 of the nanites the hive has bred",
+    "gui.femtocraft.hive.founding": "An Archive core takes the shape of the first thing it studies. Place the hive among what you want it to be:",
+    "gui.femtocraft.hive.founding.open": "%s",
+    "gui.femtocraft.hive.founding.locked": "%s (research %s)",
+    "gui.femtocraft.hive.talent.held": "This core has it",
+    "gui.femtocraft.hive.talent.within_reach": "Your team's aspects can carry it",
+    "gui.femtocraft.hive.aspects.tab": "Asp",
+    "gui.femtocraft.hive.aspects.title": "Aspects used",
+    "gui.femtocraft.hive.aspects.none": "Nothing discovered yet",
+    "gui.femtocraft.hive.stats.tab": "Stats",
+    "gui.femtocraft.hive.stats.title": "This hive",
 }
 
 TAGS = {
@@ -621,6 +711,8 @@ RECIPES = {
     "crafting_template": shaped([" P ", "PCP", " P "], {"P": "minecraft:paper", "C": f"{NS}:basic_circuit"}, f"{NS}:crafting_template", 4),
     "archive_interface": shaped(["SDS", "CFC", "SCS"], {"S": f"{NS}:nanoweave_sheet", "D": f"{NS}:crackling_dust", "C": f"{NS}:basic_circuit", "F": f"{NS}:frame"}, f"{NS}:archive_interface"),
     "codex": shapeless(["minecraft:book", f"{NS}:crackling_dust"], f"{NS}:codex"),
+    "hive_core_shell": shaped([" S ", "NDN", " S "], {"S": f"{NS}:nanoweave_sheet", "N": f"{NS}:nano_channel", "D": f"{NS}:crackling_dust"}, f"{NS}:hive_core_shell"),
+    "hive": shaped(["SCS", "NFN", "SCS"], {"S": f"{NS}:nanoweave_sheet", "C": f"{NS}:basic_circuit", "N": f"{NS}:nano_channel", "F": f"{NS}:frame"}, f"{NS}:hive"),
     "frame": shaped(["CIC", "I I", "CIC"], {"C": f"{NS}:substrate", "I": "minecraft:iron_ingot"}, f"{NS}:frame"),
     "logistics_fluid_chip_basic": shaped([" C ", "RBR"], {"R": f"{NS}:lapisreplacement_dust", "C": f"{NS}:nanite_beacon", "B": f"{NS}:basic_circuit"}, f"{NS}:logistics_fluid_chip_basic", 8),
     "logistics_item_chip_basic": shaped([" C ", "RBR"], {"R": f"{NS}:redstonereplacement_dust", "C": f"{NS}:nanite_beacon", "B": f"{NS}:basic_circuit"}, f"{NS}:logistics_item_chip_basic", 8),
@@ -936,6 +1028,7 @@ def loot(name, drops):
 # Tint index 0 of block items whose OBJ model has a tinted material: the block's default tint (client/FemtoTints.kt).
 ITEM_TINTS = {
     "glow_stick": 0xFFFFE0C0,
+    "hive": 0xFF5AE6FF,
     "crystal_cluster": 0xFF73E6FF,
     "power_conduit_crystal": 0xFF33CCFF,
     "conduit": 0xFFFFB040,
@@ -967,8 +1060,9 @@ def configurator_item():
 
 
 # Femtocraft's tech tree, `femtocraft:archive`. Placeholder content: the 1.7.10 alpha's technologies
-# (tools/technologies.json: names, short descriptions, levels, prerequisites), costed and drawn by level. They gate
-# nothing yet; their unlocks are to be re-pointed at v3 machines.
+# (tools/technologies.json: names, short descriptions, levels, prerequisites), costed and drawn by level. The
+# hive technologies (<archetype>_hives) let Archive cores found that archetype (host/NaniteArchetypes.kt); the rest gate
+# nothing yet, and their unlocks are to be re-pointed at v3 machines.
 TECH_TREE = f"{NS}:archive"
 TECH_LEVELS = {
     # level: (cost in research points, icon)
@@ -1283,6 +1377,7 @@ def main():
     talents(lang)
     hives(lang)
     chip_nodes()
+    item_glyphs()
     machine_lights_textures()
     front_glyphs()
     technologies(lang)
@@ -1323,6 +1418,14 @@ def main():
             for mode in ["item", "fluid", "nanite"]:
                 write(os.path.join(ASSETS, "models", "item", f"configurator_{mode}.json"),
                       {"parent": "minecraft:item/handheld", "textures": {"layer0": f"{NS}:item/itemconfigurator_{mode}"}})
+            continue
+        if name == "hive_core":
+            # The heart in the core's archetype colour (client/FemtoTints.HiveCoreTint).
+            write(os.path.join(ASSETS, "models", "item", f"{name}.json"),
+                  {"parent": "minecraft:item/generated", "textures": {"layer0": f"{NS}:item/hive_core_shell", "layer1": f"{NS}:item/hive_core_heart"}})
+            write(os.path.join(ASSETS, "items", f"{name}.json"), {"model": {
+                "type": "minecraft:model", "model": f"{NS}:item/{name}",
+                "tints": [{"type": "minecraft:constant", "value": -1}, {"type": f"{NS}:hive_core"}]}})
             continue
         if texture.startswith("packed:"):
             block = texture[7:]

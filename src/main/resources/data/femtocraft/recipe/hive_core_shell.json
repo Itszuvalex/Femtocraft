@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " S ",
+    "NDN",
+    " S "
+  ],
+  "key": {
+    "S": "femtocraft:nanoweave_sheet",
+    "N": "femtocraft:nano_channel",
+    "D": "femtocraft:crackling_dust"
+  },
+  "result": {
+    "id": "femtocraft:hive_core_shell",
+    "count": 1
+  }
+}

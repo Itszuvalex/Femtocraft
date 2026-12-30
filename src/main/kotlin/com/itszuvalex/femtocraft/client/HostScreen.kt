@@ -11,7 +11,6 @@ import com.itszuvalex.femtocraft.host.NaniteArchetype
 import com.itszuvalex.femtocraft.host.NaniteArchetypes
 import com.itszuvalex.femtocraft.host.Talent
 import com.itszuvalex.femtocraft.host.TalentState
-import com.itszuvalex.femtocraft.host.TalentStat
 import com.itszuvalex.femtocraft.host.TalentStats
 import com.itszuvalex.femtocraft.host.Talents
 import com.itszuvalex.femtocraft.nanite.PlayerNanites
@@ -20,7 +19,6 @@ import com.itszuvalex.itszulib.client.screen.ButtonComponent
 import com.itszuvalex.itszulib.client.screen.Column
 import com.itszuvalex.itszulib.client.screen.ComponentHost
 import com.itszuvalex.itszulib.client.screen.NodeLook
-import com.itszuvalex.itszulib.client.screen.NodeRequirement
 import com.itszuvalex.itszulib.client.screen.NodeState
 import com.itszuvalex.itszulib.client.screen.NodeTreeModel
 import com.itszuvalex.itszulib.client.screen.NodeTreeView
@@ -149,11 +147,7 @@ class HostScreen(menu: HostMenu, inventory: Inventory, title: Component) : Femto
      */
     private fun hiveLook(talents: Talents, id: Identifier, talent: Talent, teamAspects: Map<Identifier, Int>, aspects: Aspects): NodeLook {
         val reachable = !talent.taught && Aspects.missing(talents.aspectsUsed(talents.path(id)), teamAspects).isEmpty()
-        val requirements = talent.aspects.toSortedMap().map { (aspect, n) ->
-            NodeRequirement(aspects[aspect]?.iconStack() ?: ItemStack.EMPTY, n.toString(), (teamAspects[aspect] ?: 0) >= n, aspects.displayName(aspect))
-        }
-        return NodeLook(talent.iconStack(), if (reachable) NodeState.AVAILABLE else NodeState.LOCKED, requirements = requirements,
-            exclusiveGroup = talent.exclusiveGroup.orElse(null))
+        return TalentTrees.hiveLook(talent, if (reachable) NodeState.AVAILABLE else NodeState.LOCKED, teamAspects, aspects)
     }
 
     /** A talent's name, description, effects, cost or state, and missing prerequisites. */
@@ -166,17 +160,7 @@ class HostScreen(menu: HostMenu, inventory: Inventory, title: Component) : Femto
             TalentState.AVAILABLE -> ChatFormatting.YELLOW
             else -> ChatFormatting.GRAY
         })
-        lines += talent.displayDescription(id).copy().withStyle(ChatFormatting.GRAY)
-        for ((statId, amount) in talent.effects) {
-            val stat = TalentStats[statId] ?: continue
-            lines += Component.translatable("gui.femtocraft.host.effect", stat.displayName, stat.formatEffect(amount))
-                .withStyle(if (stat.scope == TalentStat.Scope.HOST) ChatFormatting.BLUE else ChatFormatting.AQUA)
-        }
-        val excludes = talent.exclusiveGroup.map { g -> talents.all.filter { (other, t) -> other != id && t.exclusiveGroup.orElse(null) == g } }.orElse(emptyMap())
-        if (excludes.isNotEmpty()) {
-            lines += Component.translatable("gui.femtocraft.host.excludes").withStyle(ChatFormatting.GOLD)
-            for ((other, t) in excludes) lines += Component.literal("  ").append(t.displayName(other)).withStyle(ChatFormatting.GOLD)
-        }
+        lines += TalentTrees.details(talents, id, talent)
         if (!HostStrains.isHostTree(talent.archetype)) {
             lines += Component.translatable(if (talent.taught) "gui.femtocraft.host.taught" else "gui.femtocraft.host.hive_only").withStyle(ChatFormatting.LIGHT_PURPLE)
             return lines

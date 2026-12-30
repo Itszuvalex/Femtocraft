@@ -1,0 +1,9 @@
+{
+  "tree": "femtocraft:archive",
+  "prerequisites": [
+    "femtocraft:growth_hives",
+    "femtocraft:potentiality"
+  ],
+  "cost": 100,
+  "icon": "femtocraft:basic_circuit"
+}

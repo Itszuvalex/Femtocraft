@@ -175,7 +175,7 @@ progress, and to start with the player as a nanite host carrying the absolute ti
 
 - **Research is per team**, through ItszuLib's team data: a solo player's team is theirs alone, and players who join
   share research. An Archive researches for the team of the player who claimed it (D17).
-- **The tech tree is placeholder content.** The alpha's 58 technologies (`tools/technologies.json`; the alpha listed 61
+- **The tech tree is placeholder content.** The alpha's 58 technologies (`tools/technologies.json`, which also holds the four hive technologies of D29; the alpha listed 61
   names, three never defined, and two prerequisite links to the undefined "Quantum Robotics" are dropped) are generated
   into tree `femtocraft:archive`, costed by level (macro 20 points up to temporal and dimensional 5000) with
   placeholder icons. They refer to alpha machines that do not exist and gate nothing; they are to be replaced or
@@ -665,6 +665,20 @@ DECISIONS D24) with the aspects derived from them, talents with `aspects`, `excl
 what a core can gain (`Talents.affordable`, `Talents.learn`), `HIVE` stats, and first-guess trees for Growth and Fauna
 with stubs for Industry and Energy. Hosts can no longer spend talent points outside the Archive tree (those trees were
 empty before), and the host screen shows the other trees with the aspects they need.
+
+Built (plan milestone M2, the hive itself; one block, no swarming yet):
+
+- **The core** (`HiveCore`, a data component on `femtocraft:hive_core`): id, archetype, talents, generation, what it has
+  studied. Made by using a crafted hive core shell as a host: it takes the host's Archive nanites, over as many uses as
+  it needs, until it holds 50 (a base host stocks 10, so all at once was not possible).
+- **The hive** (`HiveBlockEntity`): claimed on first use, like an Archive, and works for that player's team. It looks around
+  itself, studies the subject worth most (`Hives.interest`: discoveries, then subjects new to the core, then repeats;
+  nearest first), and breeds nanites of its archetype. A study uses an Archive nanite per 100 ticks, from the hive or,
+  only for something new, from a team host within 8 blocks: a hive with nothing left to find does not eat its host.
+- **Founding is gated by research**: `NaniteArchetype.unlockedBy` names a technology (`femtocraft:growth_hives` and so on,
+  in `tools/technologies.json`). An archetype whose technology a datapack removed is not locked.
+- `HiveRegistry` keeps every claimed hive with its core, for machine links (L1) to read while the hive is unloaded.
+- All numbers are first guesses: 50 nanites a core, 1 per 100 ticks of study, 1 bred per 200 ticks, the technologies' levels.
 
 Implementation plan (with the defaults it assumes for the open points below): [PLAN-HIVES-ARTS](PLAN-HIVES-ARTS.md).
 

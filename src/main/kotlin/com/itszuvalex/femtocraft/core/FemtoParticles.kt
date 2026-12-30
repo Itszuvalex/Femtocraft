@@ -75,6 +75,15 @@ object FemtoParticles {
         }
     }
 
+    /** [count] nanites flying apart from [at]. */
+    fun naniteBurst(level: ServerLevel, at: Vec3, color: Int, count: Int) {
+        val random = level.random
+        repeat(count) {
+            val out = Vec3(random.nextGaussian(), random.nextGaussian(), random.nextGaussian()).normalize()
+            sendNanite(level, at.add(out.scale(.2)), color, out.scale(.04 + random.nextDouble() * .06))
+        }
+    }
+
     /** The nanite particle's drag (`FemtoParticleProviders.NaniteParticle`). */
     const val NANITE_FRICTION = 0.96
 

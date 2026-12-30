@@ -12,7 +12,17 @@ a special talent directly (decided 2026-12-30 over D29's talent library).
 talent bonuses from the hive it is linked to, one link per archetype of nanite it consumes; a host is a walking hive
 for the machines they feed directly. See [Nanite shells and hive links](#nanite-shells-and-hive-links).
 
-Built so far: H (H1 to H5), M0 and M1. The plan is split into milestones that each end in a working, tested state (`./gradlew build`
+Built so far: H (H1 to H5), M0, M1 and M2. M2 differs from the text below in a few places:
+
+- The core shell fills over several uses, because a base host stocks only 10 Archive nanites.
+- Clients draw the study from the hive's synced state (`HiveBlockEntity.View`), which also reaches players who arrive
+  mid-study, so there is no `HiveStudyPayload`; ItszuLib's `KnowledgeLearnedEvent` serves as the discovery event.
+- The core comes out through the hive's screen, and the hive is claimed on first use, not when a core is seated.
+- Repeat studies, and those of subjects the team knows, only use the hive's own fuel, never a host's.
+- `HiveCore` has no `temperament`, `parent` or `expiresAt` yet; they come with swarming (M3) as optional fields. The rules
+  are in `Hives` rather than `HiveCores`, and the hive is one block entity rather than the fragments listed.
+
+The plan is split into milestones that each end in a working, tested state (`./gradlew build`
 and `./gradlew runGameTestServer` in both repos), sized for one pull request each.
 
 ## Contents
@@ -206,7 +216,7 @@ Decided: a few rare subjects teach a special talent directly. How it works is a 
 - A rare subject still gives its aspects to the team on its first study, and takes longer (2400 ticks against 600).
 - The first set: spore blossom and wither rose (Growth), sniffer and axolotl (Fauna).
 
-In M2, finishing a study calls `Talents.learn` for a subject with `teaches`, with a burst like a discovery's; the hive
+Finishing a study calls `Talents.learn` for a subject with `teaches`, with a burst like a discovery's; the hive
 screen shows the talent beside the tree.
 
 ### The hive core
@@ -566,7 +576,7 @@ before they start, since several of their defaults are guesses.
 
 ## Decisions to confirm
 
-The plan proceeds on these defaults; each is small to change. Items 1 to 4 and 15 matter before M2 starts.
+The plan proceeds on these defaults; each is small to change. M2 was built on items 2 to 4 and 15.
 
 Decided since the first version (D29, 2026-12-30): talents live on cores and nanites are shells; a machine has one
 hive link per archetype it consumes; the host is a walking hive for machines they feed directly; links have no
@@ -593,6 +603,6 @@ subjects that teach a special talent directly.
 14. **Whose hives**: a machine links only to its own team's hives, and a link reads the registry record so it works
     while the hive's chunk is unloaded.
 15. **Directly taught talents** (proposed in D29): learned at once by the core that studies the rare subject, free of
-    aspects, at most one per core, inherited by swarm copies; and the first set of four. Matters before M2 starts.
+    aspects, at most one per core, inherited by swarm copies; and the first set of four.
 16. **First-guess data** (M1): the 18 aspects, the subjects and what each gives, and the Growth, Fauna, Industry and
     Energy trees with their numbers. All in tables in `tools/gen_assets.py`.

@@ -4,6 +4,7 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonParser
 import com.itszuvalex.femtocraft.Femtocraft
 import com.itszuvalex.femtocraft.cyber.Cybermaterials
+import com.itszuvalex.femtocraft.hive.HiveContent
 import com.itszuvalex.femtocraft.industry.DustRecipes
 import com.itszuvalex.femtocraft.industry.FrameMultiblocks
 import com.itszuvalex.femtocraft.industry.GerminationRecipes
@@ -83,6 +84,7 @@ object ReachabilityGameTests {
         for (mb in FrameMultiblocks.all()) {
             producers += Producer("building ${mb.id}", mb.required().map { setOf(it.item) }, setOf(mb.packedItem?.invoke() ?: mb.block.asItem()))
         }
+        producers += Producer("filling a hive core shell", listOf(setOf(HiveContent.HIVE_CORE_SHELL.get())), setOf(HiveContent.HIVE_CORE.get()))
         // A crystal cluster's drops are rolled in code (CrystalClusterBlock.getDrops), so sample them.
         val clusterDrops = (1L..200L).flatMap { CrystalClusterBlockEntity.rollDrops(RandomSource.create(it), 0xFFFFFF) }.map { it.item }.toSet()
         producers += Producer("mining a crystal cluster", listOf(setOf(WorldgenContent.CRYSTAL_CLUSTER.get().asItem())), clusterDrops)

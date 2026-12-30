@@ -63,6 +63,7 @@ MODELS = {
     # Anchored at the lowest corner of the 2x3x2 chamber; v3 centred it on the 2x2 footprint.
     "germination_chamber": ("growth_chamber/growth chamber.obj", (1, 0, 1), 1.0, lambda g: "glass" if g == "Glass" else "base", {"Base", "Middle", "Top", "Sprinkler1", "Sprinkler2", "Sprinkler3"}),
     "crystal_cluster": ("crystal_cluster/crystals.obj", (0.5, 0, 0.5), 0.01, lambda g: "tinted", set()),
+    "nanite_hive": ("nanite_hive_small/nanite hive small.obj", (0.5, 0, 0.5), 1.0, lambda g: "base", "all"),
 }
 
 # out texture name: source png (relative to art/obj_models)
@@ -79,6 +80,8 @@ TEXTURES = {
     "germination_chamber_color": "growth_chamber/growth chamber_color.png",
     "germination_chamber_glass": "growth_chamber/growth chamber_glass.png",
     "crystal_cluster": "crystal_cluster/crystals texture 64x64.png",
+    "nanite_hive": "nanite_hive_small/nanite hive small.png",
+    "nanite_hive_color": "nanite_hive_small/nanite hive small color.png",
 }
 
 

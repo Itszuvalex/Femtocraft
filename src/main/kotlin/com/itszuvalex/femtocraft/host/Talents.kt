@@ -143,7 +143,7 @@ object TalentStats {
     @JvmField val RESEARCH_PER_NANITE = register(TalentStat(id("research_per_nanite"), TalentStat.Scope.LINK, 10.0, min = 1.0))
 
     // Hives and links to them (DECISIONS D29). The Growth, Fauna, Industry and Energy trees change these; the hives and
-    // machines that read them come with plan milestones M2 and L1.
+    // machines that read them come with plan milestone L1.
 
     /** How fast a linked machine works. */
     @JvmField val WORK_SPEED = register(TalentStat(id("work_speed"), TalentStat.Scope.LINK, 1.0, min = 0.1, percent = true))

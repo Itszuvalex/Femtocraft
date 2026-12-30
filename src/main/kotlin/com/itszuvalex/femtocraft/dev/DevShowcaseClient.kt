@@ -62,6 +62,11 @@ object DevShowcaseClient {
             if (DevShowcase.currentView >= DevShowcase.HIVE_TREE_VIEW) (mc.screen as? com.itszuvalex.femtocraft.client.HostScreen)?.show(
                 if (DevShowcase.currentView == DevShowcase.HIVE_TREE_VIEW) com.itszuvalex.femtocraft.host.NaniteArchetypes.GROWTH else com.itszuvalex.femtocraft.host.NaniteArchetypes.FAUNA,
             )
+            // The Growth hive's screen shows its aspects tab.
+            if (screen != null && screen !== panelOpenedFor && DevShowcase.currentView == DevShowcase.HIVES_VIEW + 2) {
+                panelOpenedFor = screen
+                screen.panels().firstOrNull()?.let(screen::togglePanel)
+            }
             // The lights view opens the colour tab.
             if (screen != null && screen !== panelOpenedFor && DevShowcase.currentView == DevShowcase.LIGHTS_VIEW) {
                 panelOpenedFor = screen
