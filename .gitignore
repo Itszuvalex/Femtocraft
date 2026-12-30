@@ -49,3 +49,6 @@ result
 ### ItszuLib worktrees (tools/itszulib-ref.sh) ###
 .itszulib/
 .kotlin/
+
+### Python ###
+__pycache__/

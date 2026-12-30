@@ -1,0 +1,50 @@
+# AI-generated art
+
+Every texture an AI drew for Femtocraft. **All of it is to be replaced with real art before full release**
+(maintainer, 2026-12-30).
+
+Paths are under `src/main/resources/assets/femtocraft/textures/`. Each file also carries the mark itself, in a PNG text
+comment ("AI-generated art: replace before full release"), and `AiArtTest` fails the build when this table and the marked
+files differ.
+
+| Texture | Used by | What it is now |
+|---|---|---|
+| `block/archive.png` | Archive (every face) | Flat dark blue square with a cyan border |
+| `block/archive_interface_front.png` | Archive Interface front | Glyph: rings around a core |
+| `block/autocrafter_front.png` | Autocrafter front | Glyph: a three by three grid |
+| `block/crystal_crusher_front.png` | Crystal Crusher front | A grey border, nothing else |
+| `block/crystal_focusing_chamber.png` | Crystal Focusing Chamber (every face) | Flat purple square with a darker border |
+| `block/crystal_furnace_front.png` | Crystal Furnace front | An orange border, nothing else |
+| `block/mainframe_front.png` | Mainframe front | Glyph: a server rack |
+| `item/codex.png` | Archive Codex | Flat dark blue square with a cyan border |
+| `item/crafting_template.png` | Crafting Template | Flat dark blue square with a green border |
+| `item/itemwrench.png` | Wrench | A grey border, nothing else |
+
+## Replacing one
+
+1. Save the new texture over the old file. `tools/gen_assets.py` leaves a texture without the mark alone.
+2. Run `python3 tools/ai_art.py`. If the file is still listed, the editor kept the old comment: clear it with
+   `python3 tools/ai_art.py --unmark <file>`.
+3. Delete its row above, and its entry in `PLACEHOLDERS` or `FRONT_GLYPHS` in `tools/gen_assets.py`.
+
+## Adding one
+
+Textures drawn by `tools/gen_assets.py` are marked when written. Mark any other AI-made texture with
+`python3 tools/ai_art.py --mark <file>`. Either way, add a row above. For AI-made art that is not a PNG (a model, a
+sound), add a row too and say so; the mark and the test only cover PNGs.
+
+## Not on the list
+
+Checked on 2026-12-30 by comparing every texture, model and sound with the history from before the port (2015 to 2020)
+and with the 1.7.10 alpha's repository (`Itszuvalex/Femtocraft-alpha-1`):
+
+- **Original art**, unchanged: everything in `art/` but the chamber glass below, all sounds, and every texture not named
+  here. The charging bases, coils, capacitor, Micro Logic Core and Orpheus Processor are pixel for pixel the alpha's
+  (some doubled in size).
+- **Made mechanically from original art**, so new art only needs the script run again: `block/chip_node_*.png` (cut from
+  the chip items), `block/machine_lights_*.png` (the machine colour layer grown by a pixel),
+  `block/obj/germination_chamber_glass.png` (v3's colour texture made transparent), `particle/*.png` (slices of v3's
+  sheet) and `models/block/obj/*.obj` (v3's models, converted by `tools/gen_obj.py`).
+- **Looks written as code or JSON** rather than art files: screen layouts and theme colours, the box models, and effects
+  drawn by renderers.
+- **Borrowed looks**: the item vault, fluid reservoir and nanite vault wear the repositories' original textures.
