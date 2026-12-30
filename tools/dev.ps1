@@ -61,7 +61,7 @@ if ($branch) {
         if ($LASTEXITCODE -ne 0) { Die "could not switch $repo to $target" }
         if (Test-Ref $repo "refs/remotes/origin/$target") {
             git -C $repo merge --quiet --ff-only "origin/$target"
-            if ($LASTEXITCODE -ne 0) { Write-Host "dev: $target has diverged from origin; using your local branch" }
+            if ($LASTEXITCODE -ne 0) { Write-Host "dev: could not update $target to origin's (see above); using it as it is" }
         }
         Write-Host "dev: $(Split-Path -Leaf $repo) on $target at $(git -C $repo log -1 --format='%h %s')"
     }

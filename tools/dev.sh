@@ -51,7 +51,7 @@ switch_both() { # <branch>
     git -C "$repo" switch --quiet "$target" || die "could not switch $repo to $target"
     if git -C "$repo" show-ref --verify --quiet "refs/remotes/origin/$target"; then
       git -C "$repo" merge --quiet --ff-only "origin/$target" ||
-        say "$target has diverged from origin; using your local branch"
+        say "could not update $target to origin's (see above); using it as it is"
     fi
     say "$(basename "$(cd "$repo" && pwd)") on $target at $(git -C "$repo" log -1 --format='%h %s')"
   done
