@@ -1,0 +1,15 @@
+{
+  "archetype": "Energy",
+  "prerequisites": [
+    "femtocraft:energy/first_spark"
+  ],
+  "icon": "minecraft:magma_block",
+  "effects": {
+    "femtocraft:nanite_cost": -0.2
+  },
+  "aspects": {
+    "femtocraft:charge": 1,
+    "femtocraft:heat": 2
+  },
+  "exclusive_group": "energy_field"
+}

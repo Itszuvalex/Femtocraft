@@ -1,0 +1,18 @@
+{
+  "match": {
+    "blocks": [
+      "minecraft:sunflower",
+      "minecraft:lilac",
+      "minecraft:rose_bush",
+      "minecraft:peony"
+    ]
+  },
+  "studied_by": [
+    "Growth",
+    "Archive"
+  ],
+  "founds": "Growth",
+  "aspects": {
+    "femtocraft:bloom": 1
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "archetype": "Fauna",
+  "prerequisites": [
+    "femtocraft:fauna/quick_blood"
+  ],
+  "icon": "minecraft:saddle",
+  "effects": {
+    "femtocraft:link_range": 8
+  },
+  "aspects": {
+    "femtocraft:swift": 2
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "match": {
+    "blocks": [
+      "minecraft:cactus"
+    ]
+  },
+  "studied_by": [
+    "Growth",
+    "Archive"
+  ],
+  "founds": "Growth",
+  "aspects": {
+    "femtocraft:arid": 1,
+    "femtocraft:thorn": 1
+  }
+}

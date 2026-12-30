@@ -1,8 +1,9 @@
 package com.itszuvalex.femtocraft.host
 
 import com.itszuvalex.femtocraft.Femtocraft
+import com.itszuvalex.femtocraft.hive.Aspects
+import com.itszuvalex.itszulib.api.data.DataRegistry
 import com.itszuvalex.itszulib.research.TechTreeLayout
-import com.mojang.logging.LogUtils
 import com.mojang.serialization.Codec
 import com.mojang.serialization.DataResult
 import com.mojang.serialization.codecs.RecordCodecBuilder
@@ -16,19 +17,19 @@ import net.minecraft.resources.ResourceKey
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
-import net.neoforged.bus.api.IEventBus
-import net.neoforged.neoforge.common.NeoForge
-import net.neoforged.neoforge.event.server.ServerStartedEvent
-import net.neoforged.neoforge.registries.DataPackRegistryEvent
 import java.util.Optional
 
 /**
- * A talent in one archetype's tree: what a host can unlock in their strain of that archetype ([HostStrains]). A
- * synced datapack entry, `data/<ns>/femtocraft/talent/<path>.json`.
+ * A talent in one archetype's tree. Hosts unlock those of the Archive tree with talent points ([HostStrains]); those of
+ * the other trees belong to hive cores, which gain them by swarming when their team has the [aspects] (DECISIONS D29).
+ * A synced datapack entry, `data/<ns>/femtocraft/talent/<path>.json`.
  *
  * @param archetype The tree it is in ([NaniteArchetypes]).
  * @param prerequisites Talents of the same tree to unlock first.
- * @param cost Talent points it takes (points come from the team's research, [HostStrains.earned]).
+ * @param cost Talent points it takes a host (points come from the team's research, [HostStrains.earned]). Hive cores do not use it.
+ * @param aspects The aspects a hive core needs to hold it ([Talents.affordable]). Hosts do not use them.
+ * @param exclusiveGroup A strain can have only one talent of a group: a fork, or a row to pick from.
+ * @param taught Learned only by studying a rare subject that teaches it ([Talents.learn]), never by swarming or from points.
  * @param name Defaults to the translation `talent.<ns>.<path>` (slashes as dots), the description to `...desc`.
  * @param position Where to draw it in its tree, in layout cells; unset to place it automatically.
  * @param effects What it adds to [TalentStat]s, by stat id (e.g. `"femtocraft:regen_cap": 10`).
@@ -42,6 +43,9 @@ data class Talent @JvmOverloads constructor(
     val description: Optional<Component> = Optional.empty(),
     val position: Optional<TechTreeLayout.Point> = Optional.empty(),
     val effects: Map<Identifier, Double> = emptyMap(),
+    val aspects: Map<Identifier, Int> = emptyMap(),
+    val exclusiveGroup: Optional<String> = Optional.empty(),
+    val taught: Boolean = false,
 ) {
     init {
         require(cost >= 0) { "Talent cost must not be negative: $cost" }
@@ -76,6 +80,9 @@ data class Talent @JvmOverloads constructor(
                 ComponentSerialization.CODEC.optionalFieldOf("description").forGetter(Talent::description),
                 POINT_CODEC.optionalFieldOf("position").forGetter(Talent::position),
                 Codec.unboundedMap(Identifier.CODEC, Codec.DOUBLE).optionalFieldOf("effects", emptyMap()).forGetter(Talent::effects),
+                Aspects.AMOUNTS_CODEC.optionalFieldOf("aspects", emptyMap()).forGetter(Talent::aspects),
+                Codec.STRING.optionalFieldOf("exclusive_group").forGetter(Talent::exclusiveGroup),
+                Codec.BOOL.optionalFieldOf("taught", false).forGetter(Talent::taught),
             ).apply(i, ::Talent)
         }
     }
@@ -85,7 +92,8 @@ data class Talent @JvmOverloads constructor(
  * A number talents change: [base] plus what each counted talent adds ([Talents.stat]). A [TalentStat.Scope.HOST] stat
  * describes the host's body and counts every talent the host has unlocked, in any tree ([HostStats]); a
  * [TalentStat.Scope.LINK] stat describes what a machine makes of its nanites and counts the talents of whoever programs
- * them for it: the strain of the host feeding it ([HostStrains.linkStat]), later the hive it is linked to. Values never go below [min].
+ * them for it: the strain of the host feeding it ([HostStrains.linkStat]), later the hive it is linked to; a
+ * [TalentStat.Scope.HIVE] stat describes a hive and counts its core's talents. Values never go below [min].
  *
  * @param percent Shown as a percentage of 1 (a multiplier) rather than a plain number.
  */
@@ -96,7 +104,7 @@ data class TalentStat @JvmOverloads constructor(
     val min: Double = 0.0,
     val percent: Boolean = false,
 ) {
-    enum class Scope { HOST, LINK }
+    enum class Scope { HOST, LINK, HIVE }
 
     val displayName: Component get() = Component.translatable("stat.${id.namespace}.${id.path}")
 
@@ -133,6 +141,30 @@ object TalentStats {
 
     /** Research points an Archive gets for one Archive nanite. */
     @JvmField val RESEARCH_PER_NANITE = register(TalentStat(id("research_per_nanite"), TalentStat.Scope.LINK, 10.0, min = 1.0))
+
+    // Hives and links to them (DECISIONS D29). The Growth, Fauna, Industry and Energy trees change these; the hives and
+    // machines that read them come with plan milestones M2 and L1.
+
+    /** How fast a linked machine works. */
+    @JvmField val WORK_SPEED = register(TalentStat(id("work_speed"), TalentStat.Scope.LINK, 1.0, min = 0.1, percent = true))
+
+    /** Nanites a linked machine uses, as a share of what it uses without a link. */
+    @JvmField val NANITE_COST = register(TalentStat(id("nanite_cost"), TalentStat.Scope.LINK, 1.0, min = 0.1, percent = true))
+
+    /** Machines a hive supports. */
+    @JvmField val LINK_CAPACITY = register(TalentStat(id("link_capacity"), TalentStat.Scope.HIVE, 4.0, min = 1.0))
+
+    /** Blocks away a machine can link to a hive. */
+    @JvmField val LINK_RANGE = register(TalentStat(id("link_range"), TalentStat.Scope.HIVE, 16.0, min = 1.0))
+
+    /** Blocks around itself in which a hive looks for subjects. */
+    @JvmField val STUDY_RADIUS = register(TalentStat(id("study_radius"), TalentStat.Scope.HIVE, 8.0, min = 1.0))
+
+    /** How fast a hive studies. */
+    @JvmField val STUDY_SPEED = register(TalentStat(id("study_speed"), TalentStat.Scope.HIVE, 1.0, min = 0.1, percent = true))
+
+    /** How fast a hive breeds nanites. */
+    @JvmField val BREED_RATE = register(TalentStat(id("breed_rate"), TalentStat.Scope.HIVE, 1.0, min = 0.1, percent = true))
 
     @JvmStatic
     fun register(stat: TalentStat): TalentStat {
@@ -194,11 +226,58 @@ class Talents(val all: Map<Identifier, Talent>) {
         return when (state(id, strain)) {
             TalentState.UNLOCKED -> Refusal.ALREADY_UNLOCKED
             TalentState.LOCKED, null -> Refusal.LOCKED
-            TalentState.AVAILABLE -> if (earned - spent(strain) < talent.cost) Refusal.NO_POINTS else null
+            TalentState.AVAILABLE -> when {
+                talent.taught -> Refusal.TAUGHT
+                excludedBy(id, strain.talents(talent.archetype)) != null -> Refusal.EXCLUDED
+                earned - spent(strain) < talent.cost -> Refusal.NO_POINTS
+                else -> null
+            }
         }
     }
 
-    enum class Refusal { UNKNOWN, ALREADY_UNLOCKED, LOCKED, NO_POINTS }
+    enum class Refusal { UNKNOWN, ALREADY_UNLOCKED, LOCKED, NO_POINTS, EXCLUDED, TAUGHT }
+
+    /** The talent among [held] that rules [id] out by sharing its exclusive group, if any. */
+    fun excludedBy(id: Identifier, held: Collection<Identifier>): Identifier? {
+        val group = all[id]?.exclusiveGroup?.orElse(null) ?: return null
+        return held.firstOrNull { it != id && all[it]?.exclusiveGroup?.orElse(null) == group }
+    }
+
+    /** The aspects [talents] need together. */
+    fun aspectsUsed(talents: Collection<Identifier>): Map<Identifier, Int> = Aspects.sum(talents.mapNotNull { all[it]?.aspects })
+
+    /**
+     * The talents a hive core of [archetype] that has [held] could gain by swarming, in id order: every prerequisite is
+     * held, no talent it has excludes it, and with it the core's talents together use no more of any aspect than the
+     * team has ([teamAspects]). Aspects are a level, not a currency, so every core gets the whole amount. A core already
+     * past its team's aspects (caught or traded from another team) can gain nothing until they catch up.
+     */
+    fun affordable(archetype: String, held: Collection<Identifier>, teamAspects: Map<Identifier, Int>): List<Identifier> =
+        inArchetype(archetype).filter { (id, talent) ->
+            !talent.taught && id !in held && held.containsAll(talent.prerequisites) && excludedBy(id, held) == null &&
+                Aspects.missing(aspectsUsed(held + id), teamAspects).isEmpty()
+        }.keys.sorted()
+
+    /**
+     * [held] with [id] added, for a hive core of [archetype] that studied a subject teaching it; null if the core does
+     * not learn it: it is not a taught talent of that archetype, the core has it, or one it has excludes it. Taught talents
+     * use no aspects, so this does not depend on the team.
+     */
+    fun learn(id: Identifier, archetype: String, held: Collection<Identifier>): List<Identifier>? {
+        val talent = all[id] ?: return null
+        if (!talent.taught || !talent.archetype.equals(archetype, ignoreCase = true) || id in held || excludedBy(id, held) != null) return null
+        return (held + id).sorted()
+    }
+
+    /** [id] and everything that has to be had before it. */
+    fun path(id: Identifier): Set<Identifier> {
+        val out = LinkedHashSet<Identifier>()
+        fun visit(t: Identifier) {
+            if (t in all && out.add(t)) all.getValue(t).prerequisites.forEach(::visit)
+        }
+        visit(id)
+        return out
+    }
 
     /** [strain] with [id] unlocked, or null if it cannot be ([refusal]). */
     fun unlock(id: Identifier, strain: HostStrain, earned: Int): HostStrain? =
@@ -211,17 +290,31 @@ class Talents(val all: Map<Identifier, Talent>) {
     fun stat(stat: TalentStat, talents: Collection<Identifier>): Double =
         maxOf(stat.min, stat.base + talents.sumOf { all[it]?.effects?.get(stat.id) ?: 0.0 })
 
-    /** Data errors: unknown archetypes, stats or prerequisites, prerequisites in another tree, and cycles. */
-    fun problems(): List<String> {
+    /**
+     * Data errors: unknown archetypes, stats, aspects or prerequisites, prerequisites or exclusive groups across trees,
+     * taught talents that need aspects or prerequisites, talents that need two of one group, and cycles.
+     *
+     * @param aspects The aspects there are; null leaves them unchecked.
+     */
+    fun problems(aspects: Set<Identifier>? = null): List<String> {
         val out = ArrayList<String>()
         for ((id, t) in all) {
             if (NaniteArchetypes.byId(t.archetype) == null) out += "$id: unknown archetype ${t.archetype}"
+            if (aspects != null) for (a in t.aspects.keys) if (a !in aspects) out += "$id: unknown aspect $a"
+            if (t.taught && (t.aspects.isNotEmpty() || t.prerequisites.isNotEmpty())) out += "$id: a taught talent cannot need aspects or prerequisites"
+            for ((group, members) in path(id).groupBy { all.getValue(it).exclusiveGroup.orElse(null) }) {
+                if (group != null && members.size > 1) out += "$id: can never be had, it needs ${members.sorted().joinToString(" and ")} of exclusive group $group"
+            }
             for (s in t.effects.keys) if (TalentStats[s] == null) out += "$id: unknown stat $s"
             for (p in t.prerequisites) {
                 val pre = all[p]
                 if (pre == null) out += "$id: unknown prerequisite $p"
                 else if (!pre.archetype.equals(t.archetype, ignoreCase = true)) out += "$id: prerequisite $p is in another tree (${pre.archetype})"
             }
+        }
+        for ((group, members) in all.entries.groupBy { it.value.exclusiveGroup.orElse(null) }) {
+            val trees = members.map { it.value.archetype.lowercase() }.distinct().sorted()
+            if (group != null && trees.size > 1) out += "exclusive group $group is split across trees: ${trees.joinToString()}"
         }
         val visiting = HashSet<Identifier>()
         val done = HashSet<Identifier>()
@@ -244,26 +337,13 @@ class Talents(val all: Map<Identifier, Talent>) {
         @JvmField
         val KEY: ResourceKey<Registry<Talent>> = ResourceKey.createRegistryKey(Identifier.fromNamespaceAndPath(Femtocraft.ID, "talent"))
 
-        private val LOGGER = LogUtils.getLogger()
+        @JvmField
+        val REGISTRY = DataRegistry(KEY, Talent.CODEC, rules = ::Talents, problems = { talents, access ->
+            talents.problems(Aspects.REGISTRY.of(access).all.keys)
+        })
 
+        /** The talents in [access] (the server's, or a client level's). */
         @JvmStatic
-        fun register(modBus: IEventBus) {
-            modBus.addListener { event: DataPackRegistryEvent.NewRegistry -> event.dataPackRegistry(KEY, Talent.CODEC, Talent.CODEC) }
-            NeoForge.EVENT_BUS.addListener { event: ServerStartedEvent -> of(event.server.registryAccess()).problems().forEach { LOGGER.error("Talents: {}", it) } }
-        }
-
-        private var cachedRegistry: Registry<Talent>? = null
-        private var cached: Talents = EMPTY
-
-        /** The talents in [access] (the server's, or a client level's). Rebuilt only when the registry changes. */
-        @JvmStatic
-        fun of(access: RegistryAccess): Talents = synchronized(this) {
-            val registry = access.lookup(KEY).orElse(null) ?: return EMPTY
-            if (registry !== cachedRegistry) {
-                cachedRegistry = registry
-                cached = Talents(registry.entrySet().associate { it.key.identifier() to it.value })
-            }
-            cached
-        }
+        fun of(access: RegistryAccess): Talents = REGISTRY.of(access)
     }
 }

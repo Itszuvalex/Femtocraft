@@ -1,0 +1,19 @@
+{
+  "match": {
+    "entities": [
+      "minecraft:horse",
+      "minecraft:donkey",
+      "minecraft:mule"
+    ]
+  },
+  "studied_by": [
+    "Fauna",
+    "Archive"
+  ],
+  "founds": "Fauna",
+  "aspects": {
+    "femtocraft:herd": 1,
+    "femtocraft:swift": 1,
+    "femtocraft:vigor": 1
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "archetype": "Fauna",
+  "prerequisites": [],
+  "icon": "minecraft:lead",
+  "effects": {
+    "femtocraft:link_capacity": 1
+  },
+  "aspects": {
+    "femtocraft:herd": 1
+  }
+}

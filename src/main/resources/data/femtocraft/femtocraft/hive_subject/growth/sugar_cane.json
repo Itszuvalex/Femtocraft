@@ -1,0 +1,16 @@
+{
+  "match": {
+    "blocks": [
+      "minecraft:sugar_cane"
+    ]
+  },
+  "studied_by": [
+    "Growth",
+    "Archive"
+  ],
+  "founds": "Growth",
+  "aspects": {
+    "femtocraft:growth": 1,
+    "femtocraft:tide": 1
+  }
+}

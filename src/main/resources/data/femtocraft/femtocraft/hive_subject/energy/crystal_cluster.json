@@ -1,0 +1,15 @@
+{
+  "match": {
+    "blocks": [
+      "femtocraft:crystal_cluster"
+    ]
+  },
+  "studied_by": [
+    "Energy",
+    "Archive"
+  ],
+  "founds": "Energy",
+  "aspects": {
+    "femtocraft:charge": 1
+  }
+}

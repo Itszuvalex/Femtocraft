@@ -1,0 +1,16 @@
+{
+  "match": {
+    "entities": [
+      "minecraft:bee"
+    ]
+  },
+  "studied_by": [
+    "Fauna",
+    "Archive"
+  ],
+  "founds": "Fauna",
+  "aspects": {
+    "femtocraft:bloom": 1,
+    "femtocraft:flight": 1
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "match": {
+    "block_tags": [
+      "minecraft:saplings"
+    ]
+  },
+  "studied_by": [
+    "Growth",
+    "Archive"
+  ],
+  "founds": "Growth",
+  "aspects": {
+    "femtocraft:growth": 1,
+    "femtocraft:timber": 1
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "match": {
+    "blocks": [
+      "minecraft:dead_bush"
+    ]
+  },
+  "studied_by": [
+    "Growth",
+    "Archive"
+  ],
+  "founds": "Growth",
+  "aspects": {
+    "femtocraft:arid": 1
+  }
+}

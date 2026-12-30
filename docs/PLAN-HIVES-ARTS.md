@@ -5,15 +5,14 @@ An implementation plan for [DECISIONS](DECISIONS.md) D29 and D30 on Minecraft 26
 updated 2026-12-30 for D29's "Talents live on cores" change (after D31 and D32 landed on `main`). Both
 decisions are still OPEN proposals, so this plan builds the agreed model first and puts every proposed or open point
 behind a default that is cheap to change. Defaults the plan picks are marked **(default)** and gathered in
-[Decisions to confirm](#decisions-to-confirm). D29's talent library alternative is still open against aspects and
-a tree; this plan builds aspects and a tree, and the parts that do not depend on that choice (cores, bodies, studies,
-swarming, links) would carry over to the library.
+[Decisions to confirm](#decisions-to-confirm). Talents come from aspects and a tree, plus a few rare subjects that teach
+a special talent directly (decided 2026-12-30 over D29's talent library).
 
 **Talents live on cores** (D29, 2026-12-30): nanites in tanks are shells, an archetype and an amount. A machine gets
 talent bonuses from the hive it is linked to, one link per archetype of nanite it consumes; a host is a walking hive
 for the machines they feed directly. See [Nanite shells and hive links](#nanite-shells-and-hive-links).
 
-Nothing here is built. The plan is split into milestones that each end in a working, tested state (`./gradlew build`
+Built so far: H (H1 to H5), M0 and M1. The plan is split into milestones that each end in a working, tested state (`./gradlew build`
 and `./gradlew runGameTestServer` in both repos), sized for one pull request each.
 
 ## Contents
@@ -79,10 +78,10 @@ Hive subjects (D29) and dissolution (D30) both need "which entry matches this bl
 first". A matcher is a codec-backed value:
 
 ```kotlin
-data class Matcher(
-    val blocks: List<Holder<Block>>, val blockTags: List<TagKey<Block>>,
-    val entities: List<Holder<EntityType<*>>>, val entityTags: List<TagKey<EntityType<*>>>,
-    val items: List<Holder<Item>>, val itemTags: List<TagKey<Item>>,
+data class Matcher(                              // ids, so an entry may name content of a mod that is not installed
+    val blocks: List<Identifier>, val blockTags: List<Identifier>,
+    val entities: List<Identifier>, val entityTags: List<Identifier>,
+    val items: List<Identifier>, val itemTags: List<Identifier>,
 )
 class MatcherIndex<E>(entries: Map<Identifier, E>, matcher: (E) -> Matcher) {
     fun forBlock(state: BlockState): Match<E>?   // direct entries beat tag entries; ties are reported, lowest id wins
@@ -92,8 +91,8 @@ class MatcherIndex<E>(entries: Map<Identifier, E>, matcher: (E) -> Matcher) {
 }
 ```
 
-Lookups are memoized per `Block`/`EntityType`/`Item` and the index is rebuilt on `TagsUpdatedEvent` (tags bind after
-registries). Codec field names follow vanilla (`blocks`, `block_tags`, ...), each optional.
+Lookups are memoized per `Block`/`EntityType`/`Item` and forgotten on `TagsUpdatedEvent` (tags bind after
+registries, and `/reload` changes them). Codec field names follow vanilla (`blocks`, `block_tags`, ...), each optional.
 
 ### H3. Incremental area sweep (`api/utility/AreaSweep`)
 
@@ -122,9 +121,9 @@ forget) mirrors the research commands for testing.
 ### H5. Requirement badges in `NodeTreeView`
 
 `NodeLook.badge` is one string; an aspect-gated talent needs several icon-and-number requirements, each coloured by
-whether the team has it. Add `NodeLook.requirements: List<NodeRequirement(icon: ItemStack, text: String, met: Boolean)>`
+whether the team has it. Add `NodeLook.requirements: List<NodeRequirement(icon: ItemStack, text: String, met: Boolean, name: Component)>`
 (drawn under the node, the tooltip lists them) and optional `exclusiveGroup` links drawn dashed between nodes of one
-group. Backwards compatible defaults.
+group (built as a dashed bracket beside them). Backwards compatible defaults.
 
 ### H6. Phased processes (`util/PhasedTask`)
 
@@ -159,14 +158,15 @@ read through H1 and indexed through H2:
   "founds": "Growth",
   "study_time": 600,
   "aspects": { "femtocraft:growth": 1, "femtocraft:harvest": 1 },
-  "microstructures": { "femtocraft:capillaries": 2 },
   "requires": []
 }
 ```
 
-`microstructures` is D30's (used by dissolution); `requires` lists talents a hive's strain must hold to study it.
+`requires` lists talents a hive's strain must hold to study it. `microstructures` (D30, used by dissolution) joins the
+entry with milestone A1. A rare subject has `"teaches": "<talent>"` instead of `founds`, see
+[Directly taught talents](#directly-taught-talents).
 `HiveSubjects` (pure rules): `match`, `studiedBy(archetype)`, `problems()` (unknown aspects, archetypes, talents,
-microstructures; matcher ties; empty matchers).
+microstructures; matcher ties; empty matchers; talents whose aspects no set of subjects adds up to).
 
 **Talents** gain two optional fields: `aspects: Map<Identifier, Int>` (what a strain needs available to hold it) and
 `exclusive_group: String?` (at most one talent of a group per strain: D29's branches and rows in one mechanism).
@@ -175,13 +175,15 @@ microstructures; matcher ties; empty matchers).
 - `aspectsUsed(talents)`: summed requirements of a strain's talents.
 - `affordable(talents, teamAspects)`: the next talents (prerequisites held, group free) whose addition keeps every
   aspect within the team's total.
-- `problems()`: unknown aspects, groups split across trees.
+- `problems()`: unknown aspects, groups split across trees, talents that need two of one group.
 
 A new `TalentStat.Scope.HIVE` for stats a hive's core gives its hive: `femtocraft:study_speed`,
 `femtocraft:study_radius`, `femtocraft:swarm_window`, `femtocraft:takeover_bias`, `femtocraft:breed_rate`,
 `femtocraft:stability` (D30 stabilizers), `femtocraft:link_capacity` (machines it supports; decided) and
 `femtocraft:link_range`. D28's `NANITE` scope becomes `LINK`: stats a hive (or host) gives the machines linked to it,
-such as the Archive's `research_per_nanite` (M0).
+such as the Archive's `research_per_nanite` (M0). M1 adds the stats its trees change (`study_speed`, `study_radius`,
+`breed_rate`, `link_capacity`, `link_range`, and the `LINK` stats `work_speed` and `nanite_cost`); `swarm_window`,
+`takeover_bias` and `stability` come with what reads them (M3, A4).
 
 **Discoveries** are ItszuLib knowledge (H4), category `femtocraft:subject`. A team's aspects are derived, never stored:
 the sum of `aspects` over its discovered subjects (`Discoveries.aspects(knowledge, subjects)`), so changed data re-derives
@@ -190,6 +192,22 @@ cleanly and nothing can drift. Repeat studies go in `counts`.
 `gen_assets.py` gains `ASPECTS`, `HIVE_SUBJECTS` and talent `aspects`/`group` columns, with first-guess trees for
 Growth and Fauna (subjects are obvious) and stub trees for Industry and Energy. Utility and Military get no subjects
 until D29's open point is decided.
+
+### Directly taught talents
+
+Decided: a few rare subjects teach a special talent directly. How it works is a default **(default, proposed in D29)**:
+
+- A subject's `teaches` names a talent with `"taught": true`. The core that finishes a study of it (the first or a
+  repeat) gains the talent at once, without swarming: `Talents.learn(id, archetype, held)` gives the core's new talents,
+  or null if it does not learn it. Swarm copies inherit it like any other.
+- Taught talents have no `aspects` and no prerequisites, so they take nothing from the team's budget. Each archetype's
+  share one `exclusive_group` (`growth_gift`, `fauna_gift`), so a core has at most one.
+- `Talents.affordable` never offers them, hosts cannot unlock them, and Archive cores do not study rare subjects.
+- A rare subject still gives its aspects to the team on its first study, and takes longer (2400 ticks against 600).
+- The first set: spore blossom and wither rose (Growth), sniffer and axolotl (Fauna).
+
+In M2, finishing a study calls `Talents.learn` for a subject with `teaches`, with a burst like a discovery's; the hive
+screen shows the talent beside the tree.
 
 ### The hive core
 
@@ -247,7 +265,7 @@ Ticking (server, every 5 ticks to keep cost down):
    `FemtoParticles.swarm(level, aabb, color)` (motes orbiting the subject's box) every tick on the client side through
    a small `HiveStudyPayload` (subject box, colour; sent to players tracking the chunk) rather than server particles,
    so the swarm can follow a moving entity.
-4. **Finish.** `HiveCores.withStudy`, `TeamKnowledge.count`, and if the team did not know the subject
+4. **Finish.** `HiveCores.withStudy`, `Talents.learn` if the subject `teaches`, `TeamKnowledge.count`, and if the team did not know the subject
    `TeamKnowledge.learn`: an aspect burst (particles in the aspects' colours at the subject, a sound, a chat line to the
    team) and a `HiveDiscoveryEvent(server, team, subject, hivePos)` on the game bus.
 5. **Found.** An Archive core finishing its first study of a subject with `founds` becomes a core of that archetype
@@ -505,9 +523,9 @@ Each is one pull request (ItszuLib first where it has a part), with game tests a
 
 | # | Repo | Scope | Depends on |
 |---|---|---|---|
-| H | ItszuLib | H1 data registries (technologies move onto it), H2 matchers, H3 area sweep, H4 team knowledge, H5 requirement badges. H6 and H7 can wait for A3/A1. | |
+| H (done, without H6 and H7) | ItszuLib | H1 data registries (technologies move onto it), H2 matchers, H3 area sweep, H4 team knowledge, H5 requirement badges. H6 and H7 can wait for A3/A1. | |
 | M0 (done) | Femtocraft | Nanite shells: `NaniteStack(archetype, amount)` with old-save decoding, `LINK` stat scope, Archive reads the host's talents, chip, vault, JEI and host screen updates, tests | |
-| M1 | Femtocraft | Aspects and hive subject registries; talents onto H1; talent `aspects` and `exclusive_group`; `Talents.affordable`; `Discoveries.aspects`; `HIVE` stat scope; `gen_assets.py` tables (Growth, Fauna first-guess trees); problems logged; unit tests | H1, H2, H4 |
+| M1 (done) | Femtocraft | Aspects and hive subject registries; talents onto H1; talent `aspects`, `exclusive_group` and `taught`; `Talents.affordable` and `learn`; `Discoveries.aspects`; `HIVE` stat scope; `gen_assets.py` tables (Growth, Fauna first-guess trees); problems logged; unit tests | H1, H2, H4 |
 | M2 | Femtocraft | Hive core item and component, shell crafting and filling, hive body block with core, study, fuel, discovery, founding, breeding; study particles and payload; hive screen (study, tree, aspects); `HiveRegistry` | M1, H3, H5 |
 | L1 | Femtocraft | Hive links: `HiveSource`, `HiveLinks` manager, `FragHiveLinks` on nanite-consuming machines, nearest-in-range default, Hive tab to choose, capacity, base stats without a link, registry-backed links in unloaded chunks | M0, M2 |
 | M3 | Femtocraft | Swarming: readiness, window, weighted pick, copy, takeover, swarm cluster with expiry, catching, expiry in inventory; agitation effects | M2 |
@@ -548,12 +566,12 @@ before they start, since several of their defaults are guesses.
 
 ## Decisions to confirm
 
-The plan proceeds on these defaults; each is small to change. Items 1 to 4 matter before M2 starts.
+The plan proceeds on these defaults; each is small to change. Items 1 to 4 and 15 matter before M2 starts.
 
 Decided since the first version (D29, 2026-12-30): talents live on cores and nanites are shells; a machine has one
 hive link per archetype it consumes; the host is a walking hive for machines they feed directly; links have no
-falloff; each hive has a machine limit that talents raise.
-
+falloff; each hive has a machine limit that talents raise; talents come from aspects and a tree, plus a few rare
+subjects that teach a special talent directly.
 
 1. **Host's Archive tree** keeps D28's points and integrating; only hive trees use aspects and swarming. (D29 open.)
 2. **Study cost**: Archive nanites per study time, from the body's tank or a nearby host.
@@ -574,3 +592,7 @@ falloff; each hive has a machine limit that talents raise.
     screen; base stats without a link; crystals extend range later; a base capacity of 4. Items 13 and 14 matter before L1 starts.
 14. **Whose hives**: a machine links only to its own team's hives, and a link reads the registry record so it works
     while the hive's chunk is unloaded.
+15. **Directly taught talents** (proposed in D29): learned at once by the core that studies the rare subject, free of
+    aspects, at most one per core, inherited by swarm copies; and the first set of four. Matters before M2 starts.
+16. **First-guess data** (M1): the 18 aspects, the subjects and what each gives, and the Growth, Fauna, Industry and
+    Energy trees with their numbers. All in tables in `tools/gen_assets.py`.

@@ -1,0 +1,13 @@
+{
+  "archetype": "Growth",
+  "prerequisites": [
+    "femtocraft:growth/quick_harvest"
+  ],
+  "icon": "minecraft:sweet_berries",
+  "effects": {
+    "femtocraft:nanite_cost": -0.1
+  },
+  "aspects": {
+    "femtocraft:thorn": 1
+  }
+}

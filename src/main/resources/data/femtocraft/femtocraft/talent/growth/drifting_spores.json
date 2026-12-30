@@ -1,0 +1,10 @@
+{
+  "archetype": "Growth",
+  "prerequisites": [],
+  "icon": "minecraft:spore_blossom",
+  "effects": {
+    "femtocraft:link_range": 16
+  },
+  "taught": true,
+  "exclusive_group": "growth_gift"
+}

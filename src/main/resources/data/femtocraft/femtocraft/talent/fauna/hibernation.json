@@ -1,0 +1,14 @@
+{
+  "archetype": "Fauna",
+  "prerequisites": [
+    "femtocraft:fauna/thick_hide"
+  ],
+  "icon": "minecraft:sweet_berries",
+  "effects": {
+    "femtocraft:nanite_cost": -0.15
+  },
+  "aspects": {
+    "femtocraft:hide": 1,
+    "femtocraft:vigor": 1
+  }
+}

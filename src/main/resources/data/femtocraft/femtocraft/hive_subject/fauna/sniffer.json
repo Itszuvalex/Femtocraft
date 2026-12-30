@@ -1,0 +1,15 @@
+{
+  "match": {
+    "entities": [
+      "minecraft:sniffer"
+    ]
+  },
+  "studied_by": [
+    "Fauna"
+  ],
+  "teaches": "femtocraft:fauna/ancient_scent",
+  "study_time": 2400,
+  "aspects": {
+    "femtocraft:hunt": 1
+  }
+}

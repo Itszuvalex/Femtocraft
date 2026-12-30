@@ -1,0 +1,14 @@
+{
+  "archetype": "Fauna",
+  "prerequisites": [
+    "femtocraft:fauna/litter"
+  ],
+  "icon": "minecraft:hay_block",
+  "effects": {
+    "femtocraft:link_capacity": 2
+  },
+  "aspects": {
+    "femtocraft:herd": 3,
+    "femtocraft:vigor": 1
+  }
+}

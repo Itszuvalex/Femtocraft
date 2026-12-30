@@ -1,0 +1,15 @@
+{
+  "match": {
+    "block_tags": [
+      "minecraft:coal_ores"
+    ]
+  },
+  "studied_by": [
+    "Industry",
+    "Archive"
+  ],
+  "founds": "Industry",
+  "aspects": {
+    "femtocraft:heat": 1
+  }
+}

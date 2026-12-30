@@ -1,0 +1,18 @@
+{
+  "match": {
+    "blocks": [
+      "minecraft:furnace",
+      "minecraft:blast_furnace",
+      "minecraft:smoker"
+    ]
+  },
+  "studied_by": [
+    "Industry",
+    "Archive"
+  ],
+  "founds": "Industry",
+  "aspects": {
+    "femtocraft:heat": 1,
+    "femtocraft:metal": 1
+  }
+}

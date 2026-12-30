@@ -128,6 +128,8 @@ src/main/kotlin/com/itszuvalex/femtocraft/
 ├── host/                  The host framework (DECISIONS D28): NaniteArchetypes, talents (datapack registry
 │                          femtocraft:talent, TalentStats, pure Talents rules), HostStrains (each host's strains,
 │                          talent points), HostStats, HostMenu/HostContent
+├── hive/                  Data for nanite hives (DECISIONS D29; the hives themselves are not built): Aspects, HiveSubjects,
+│                          Discoveries (a team's discovered subjects and the aspects they give)
 ├── computation/           Computation (DECISIONS D19): ComputationConduit network (ItszuLib distribution), leaves
 │                          (FragComputationLeaf), mainframe + processors + heat, Archive Interface (FLOPS to research)
 ├── logistics/             Item/fluid/nanite repositories, logistics conduit network + item/fluid/nanite chips, nano pack;
@@ -205,15 +207,24 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   with `TechTree.isResearched(player, id)`.
 - **Host strains and talents** (DECISIONS D28): every host has the same archetypes (`NaniteArchetypes`: Archive, then
   Industry, Energy, Growth, Utility, Fauna, Military), each with a talent tree (`femtocraft:talent` datapack entries,
-  `data/femtocraft/femtocraft/talent/<archetype>/<id>.json`, generated from `TALENTS` in `tools/gen_assets.py`). What a
-  host unlocks in a tree is their strain of it (`HostStrains`, a synced attachment kept on death); talent points are one
-  per technology the team has researched, minus what is spent, and a reset gives a tree's points back. Talents add to
+  `data/femtocraft/femtocraft/talent/<archetype>/<id>.json`, generated from `TALENTS` and `HIVE_TALENTS` in `tools/gen_assets.py`). Hosts unlock
+  only the Archive tree (`HostStrains.isHostTree`); the other trees are for hive cores (below). What a host unlocks is
+  their strain (`HostStrains`, a synced attachment kept on death); talent points are one per technology the team has researched, minus what is spent, and a reset gives a tree's points back. Talents add to
   `TalentStats`: `HOST` stats shape the host's body (`HostStats`: stocked Archive nanites, breeding speed and hunger,
   reach for machines, tank capacity; `NaniteHost` and `PlayerNanites` read them), `LINK` stats shape what a
   machine makes of its nanites: the host is a walking hive, so a machine they feed (`NaniteHost.drawTo`) reads
   `HostStrains.linkStat(player, stat, archetype)` (the Archive: research per nanite). Nanites carry no talents; links
   from machines to hives are planned (docs/PLAN-HIVES-ARTS.md, L1). Add a stat with `TalentStats.register`; add talents in data.
   The host screen (`HostScreen`, key N, `FemtoKeys.HOST`) shows the trees, the nanites carried and the body's stats.
+- **Hive data** (DECISIONS D29, docs/PLAN-HIVES-ARTS.md; hive blocks, cores and links are not built yet): two synced
+  datapack registries on ItszuLib's `DataRegistry`, `femtocraft:aspect` (`Aspects`) and `femtocraft:hive_subject`
+  (`HiveSubjects`: what blocks, entities or items it matches, which archetypes study it, which it founds, its aspects, a talent
+  it `teaches`), generated from `ASPECTS` and `HIVE_SUBJECTS` in `tools/gen_assets.py`. A team's discoveries are ItszuLib team
+  knowledge in category `femtocraft:subject`; its aspects are always derived from them (`Discoveries.aspects`), never
+  stored. A core can gain a talent when the team's aspects cover all its talents together (`Talents.affordable`; aspects
+  are not spent), one per `exclusive_group`; `taught` talents come only from rare subjects (`Talents.learn`). `HIVE`
+  stats describe the hive. Try it with `/itszulib knowledge learn <player> femtocraft:subject femtocraft:growth/wheat` and the
+  host screen's Growth tab. `HiveSubjects.problems` also reports talents no set of subjects could afford.
 - **Machine lights** (DECISIONS D32): machines with a crystal colour use `crystalColorEffect { ... }`
   (`fragList.addColorEffect`), ItszuLib's colour effect with "From crystal" as its source, so their screens get the
   "Col" colour tab (solid, pulse, fade, cycle length, picker). Test "no colour" with `FragDerivedColor.isNone`. Their
@@ -284,7 +295,7 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
 
 `dev/DevGameTests.kt` registers every test on `femtocraft:test_area` (empty 9x5x9). Tests are grouped by area:
 `PowerGameTests`, `IndustryGameTests`, `NaniteGameTests`, `LogisticsGameTests`, `CyberGameTests`, `ArchiveGameTests`,
-`ComputationGameTests`, `AutocrafterGameTests` (autocrafter and conduit colour), `VaultGameTests`, `IntegrityGameTests` (ItszuLib's checks over everything registered: assets, save/load/sync, break behaviour, ticking, menus, capabilities; technologies and machine recipe tables are sound), `ReachabilityGameTests` (which items can be obtained; baseline in REVIEW O13), `InfrastructureGameTests` (frame requirement slots, chip data codecs). Add one with
+`ComputationGameTests`, `AutocrafterGameTests` (autocrafter and conduit colour), `VaultGameTests`, `HiveGameTests` (hive data, discoveries), `IntegrityGameTests` (ItszuLib's checks over everything registered: assets, save/load/sync, break behaviour, ticking, menus, capabilities; technologies and machine recipe tables are sound), `ReachabilityGameTests` (which items can be obtained; baseline in REVIEW O13), `InfrastructureGameTests` (frame requirement slots, chip data codecs). Add one with
 `DevGameTests.test("name", maxTicks, ::body)` from the group's `register()`; use `succeedWhen` for anything that needs
 ticks. Level-wide APIs need `helper.absolutePos(...)`. `GameTestHelper#assertValueEqual(value, expected, name)` takes
 the actual value first. `makeMockServerPlayerInLevel` gives a creative-mode player at (0, 0, 0): set the game mode

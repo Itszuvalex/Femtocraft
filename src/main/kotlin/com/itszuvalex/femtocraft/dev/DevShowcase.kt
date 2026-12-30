@@ -100,6 +100,9 @@ object DevShowcase {
         // their lights set (mainframes pulsing and fading, the autocrafters solid and fading)
         Vec3(4.5, 3.0, -4.5) to Vec3(4.5, 0.5, -9.5),
         Vec3(4.5, 2.6, -4.2) to Vec3(4.5, 0.5, -8.5),
+        // 40: the host screen on the Growth hives' tree, with some subjects discovered; 41: Fauna's
+        Vec3(9.0, 4.5, -9.0) to Vec3(9.0, 1.0, 2.0),
+        Vec3(9.0, 4.5, -9.0) to Vec3(9.0, 1.0, 2.0),
     )
 
     private const val ITEMS_VIEW = 22
@@ -133,6 +136,7 @@ object DevShowcase {
     /** A close look at the chips shown on a conduit, then one chip's own screen. */
     private const val CHIPS_VIEW = 31
     private const val HOST_VIEW = 33
+    const val HIVE_TREE_VIEW = 40
     const val AUTOCRAFTER_VIEW = 34
 
     /** The colour tab (D32) and machines with their lights set. */
@@ -244,6 +248,14 @@ object DevShowcase {
         // tree, breeds nanites with it beside talentless ones, and opens the host screen.
         if (view == HOST_VIEW && (ticks - BUILD_AT) % VIEW_TICKS == 1) p.closeContainer()
         if (view == HOST_VIEW && (ticks - BUILD_AT) % VIEW_TICKS == MENU_DELAY) host(p, level)
+        if ((view == HIVE_TREE_VIEW || view == HIVE_TREE_VIEW + 1) && (ticks - BUILD_AT) % VIEW_TICKS == MENU_DELAY) {
+            val team = com.itszuvalex.itszulib.ItszuLib.TEAMS.state.teamOf(p.uuid)?.id
+            for (subject in listOf("growth/wheat", "growth/carrots", "growth/potatoes", "growth/cactus", "fauna/cow", "fauna/sheep", "fauna/rabbit")) if (team != null) {
+                com.itszuvalex.itszulib.team.TeamKnowledge.learn(level.server, team, com.itszuvalex.femtocraft.hive.Discoveries.CATEGORY,
+                    net.minecraft.resources.Identifier.fromNamespaceAndPath(Femtocraft.ID, subject))
+            }
+            host(p, level)
+        }
         if (view == CHIPS_VIEW && (ticks - BUILD_AT) % VIEW_TICKS == 1) p.closeContainer()
         if (view == CHIPS_VIEW + 1 && (ticks - BUILD_AT) % VIEW_TICKS == MENU_DELAY) {
             (level.getBlockEntity(BASE.offset(11, 0, 2)) as? com.itszuvalex.femtocraft.logistics.ConduitBlockEntity)

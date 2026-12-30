@@ -1,0 +1,16 @@
+{
+  "match": {
+    "blocks": [
+      "minecraft:vine"
+    ]
+  },
+  "studied_by": [
+    "Growth",
+    "Archive"
+  ],
+  "founds": "Growth",
+  "aspects": {
+    "femtocraft:growth": 1,
+    "femtocraft:timber": 1
+  }
+}

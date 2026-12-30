@@ -58,6 +58,10 @@ object DevShowcaseClient {
                 panelOpenedFor = screen
                 screen.panels().firstOrNull()?.let(screen::togglePanel)
             }
+            // The hive tree views switch the host screen to a hive archetype's tree.
+            if (DevShowcase.currentView >= DevShowcase.HIVE_TREE_VIEW) (mc.screen as? com.itszuvalex.femtocraft.client.HostScreen)?.show(
+                if (DevShowcase.currentView == DevShowcase.HIVE_TREE_VIEW) com.itszuvalex.femtocraft.host.NaniteArchetypes.GROWTH else com.itszuvalex.femtocraft.host.NaniteArchetypes.FAUNA,
+            )
             // The lights view opens the colour tab.
             if (screen != null && screen !== panelOpenedFor && DevShowcase.currentView == DevShowcase.LIGHTS_VIEW) {
                 panelOpenedFor = screen

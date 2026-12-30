@@ -44,8 +44,8 @@ data class HostStrain(val unlocked: Map<String, List<Identifier>> = emptyMap()) 
 }
 
 /**
- * Each host's strains ([HostStrain]): every host has the same archetypes ([NaniteArchetypes]), and each archetype a
- * talent tree ([Talents]); what a host unlocks in a tree is their strain of that archetype. Nanites carry
+ * Each host's strains ([HostStrain]): what they have unlocked in the talent trees ([Talents]), by archetype
+ * ([NaniteArchetypes]). Hosts unlock talents of the Archive tree only ([isHostTree]). Nanites carry
  * none of it (DECISIONS D29): the host is a walking hive, and a machine they feed directly works by the talents their
  * strain has at that moment ([linkStat]).
  *
@@ -75,19 +75,26 @@ object HostStrains {
 
     fun available(player: Player): Int = earned(player) - spent(player)
 
-    /** Why [player] cannot unlock [talent], or null if they can: they must be a host, then [Talents.refusal]. */
+    /** Why [player] cannot unlock [talent], or null if they can: they must be a host and it an Archive talent ([isHostTree]), then [Talents.refusal]. */
     fun refusal(player: Player, talent: Identifier): Refusal? {
         if (!NaniteHost.isHost(player)) return Refusal.NOT_HOST
-        return when (talents(player).refusal(talent, of(player), earned(player))) {
+        val talents = talents(player)
+        if (talents[talent]?.let { isHostTree(it.archetype) } == false) return Refusal.HIVE_ONLY
+        return when (talents.refusal(talent, of(player), earned(player))) {
             null -> null
             Talents.Refusal.UNKNOWN -> Refusal.UNKNOWN
             Talents.Refusal.ALREADY_UNLOCKED -> Refusal.ALREADY_UNLOCKED
             Talents.Refusal.LOCKED -> Refusal.LOCKED
             Talents.Refusal.NO_POINTS -> Refusal.NO_POINTS
+            Talents.Refusal.EXCLUDED -> Refusal.EXCLUDED
+            Talents.Refusal.TAUGHT -> Refusal.TAUGHT
         }
     }
 
-    enum class Refusal { NOT_HOST, UNKNOWN, ALREADY_UNLOCKED, LOCKED, NO_POINTS }
+    enum class Refusal { NOT_HOST, HIVE_ONLY, UNKNOWN, ALREADY_UNLOCKED, LOCKED, NO_POINTS, EXCLUDED, TAUGHT }
+
+    /** Whether hosts unlock talents in [archetype]'s tree: only the Archive's. The others are for hive cores (DECISIONS D29). */
+    fun isHostTree(archetype: String): Boolean = archetype.equals(NaniteArchetypes.ARCHIVE.id, ignoreCase = true)
 
     /** Unlocks [talent] for [player] (server side). @return Why not, or null if it was unlocked. */
     fun unlock(player: Player, talent: Identifier): Refusal? {

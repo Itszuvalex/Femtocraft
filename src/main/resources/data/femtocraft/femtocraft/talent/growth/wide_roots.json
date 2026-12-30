@@ -1,0 +1,15 @@
+{
+  "archetype": "Growth",
+  "prerequisites": [
+    "femtocraft:growth/quick_harvest"
+  ],
+  "icon": "minecraft:hanging_roots",
+  "effects": {
+    "femtocraft:link_capacity": 2
+  },
+  "aspects": {
+    "femtocraft:growth": 2,
+    "femtocraft:harvest": 2
+  },
+  "exclusive_group": "growth_habit"
+}

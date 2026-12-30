@@ -1,0 +1,11 @@
+{
+  "archetype": "Growth",
+  "prerequisites": [],
+  "icon": "minecraft:dandelion",
+  "effects": {
+    "femtocraft:study_radius": 4
+  },
+  "aspects": {
+    "femtocraft:bloom": 1
+  }
+}

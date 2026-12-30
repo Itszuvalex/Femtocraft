@@ -1,0 +1,16 @@
+{
+  "match": {
+    "entities": [
+      "minecraft:mooshroom"
+    ]
+  },
+  "studied_by": [
+    "Fauna",
+    "Archive"
+  ],
+  "founds": "Fauna",
+  "aspects": {
+    "femtocraft:fungus": 1,
+    "femtocraft:herd": 1
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "archetype": "Growth",
+  "prerequisites": [
+    "femtocraft:growth/full_bloom"
+  ],
+  "icon": "minecraft:moss_block",
+  "effects": {
+    "femtocraft:link_capacity": 2
+  },
+  "aspects": {
+    "femtocraft:growth": 3,
+    "femtocraft:tide": 1,
+    "femtocraft:timber": 2
+  }
+}

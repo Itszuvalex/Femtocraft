@@ -1,0 +1,13 @@
+{
+  "archetype": "Growth",
+  "prerequisites": [
+    "femtocraft:growth/rich_sap"
+  ],
+  "icon": "minecraft:stripped_oak_log",
+  "effects": {
+    "femtocraft:nanite_cost": -0.2
+  },
+  "aspects": {
+    "femtocraft:timber": 2
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "archetype": "Fauna",
+  "prerequisites": [
+    "femtocraft:fauna/herd_instinct"
+  ],
+  "icon": "minecraft:egg",
+  "effects": {
+    "femtocraft:breed_rate": 0.5
+  },
+  "aspects": {
+    "femtocraft:herd": 2
+  }
+}

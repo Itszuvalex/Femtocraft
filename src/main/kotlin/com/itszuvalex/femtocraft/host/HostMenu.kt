@@ -60,7 +60,7 @@ object HostContent {
 
     fun init(modBus: IEventBus) {
         NaniteArchetypes.init()
-        Talents.register(modBus)
+        Talents.REGISTRY.register(modBus, "Talents")
         HostStrains.ATTACHMENT
         FemtoNetwork.screen(HostMenu.SCREEN) { player ->
             player.openMenu(SimpleMenuProvider({ id, inventory, _ -> HostMenu(id, inventory) }, Component.translatable("gui.femtocraft.host.title")))

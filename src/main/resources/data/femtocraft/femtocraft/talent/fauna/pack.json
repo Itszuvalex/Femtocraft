@@ -1,0 +1,15 @@
+{
+  "archetype": "Fauna",
+  "prerequisites": [
+    "femtocraft:fauna/herd_instinct"
+  ],
+  "icon": "minecraft:bone",
+  "effects": {
+    "femtocraft:link_capacity": 2
+  },
+  "aspects": {
+    "femtocraft:herd": 2,
+    "femtocraft:hunt": 1
+  },
+  "exclusive_group": "fauna_temper"
+}

@@ -610,8 +610,21 @@ agreed. Nothing is built yet.
   little each swarm, revealed by later tech; and a small chance of a wild pick (any affordable talent), which locking
   suppresses. Not proposed: randomizing aspects per world (opaque; at most a server option).
 
-- **Alternative under consideration: a talent library and slots** (maintainer, 2026-10-09; recorded beside the
-  model above, not chosen). Researching a subject either teaches the team a talent or gives points. A strain has
+- **Talents come from aspects and a tree, plus a few rare direct talents** (decided by the maintainer, 2026-12-30:
+  "Tree plus rare direct talents"). The aspects-and-tree model above is the one to build, not the talent library below.
+  From the library it takes one thing: a few rare subjects teach a hive a special talent directly, so some finds pay
+  off at once. Proposed, not yet commented on by the maintainer, for how a directly taught talent works:
+  - The core that finishes studying the rare subject learns the talent there and then, without swarming, and swarm
+    copies inherit it. It is not a team unlock: another hive learns it by studying the subject itself, so carrying a
+    core to a rare subject stays worthwhile.
+  - It does not count against aspects and needs no other talent. What limits it is that each archetype's taught talents
+    share an exclusive group, so a core has at most one, the first it learns, for good.
+  - Swarms never offer it, hosts cannot unlock it, and a fresh Archive core cannot study a rare subject (it would found
+    a specialization and miss the talent).
+  - First set, all guesses: spore blossom (Drifting Spores: link range), wither rose (Withering Bloom: faster machines,
+    slower breeding), sniffer (Ancient Scent: study range and speed), axolotl (Regrowth: breeding).
+
+- **Alternative, not chosen: a talent library and slots** (maintainer, 2026-10-09; decided against 2026-12-30, above). Researching a subject either teaches the team a talent or gives points. A strain has
   slots, a few major and more minor, and a slot can only hold a talent the team has discovered, so talents are
   learned from research and picked into a strain. Simpler to read and build than aspects and a tree (no tree layout,
   forks or aspect cap; slots bound power). Risks: strains become interchangeable if loadouts can be changed freely,
@@ -644,8 +657,14 @@ agreed. Nothing is built yet.
 
 Replaces from D28: talent points from researched technologies (aspects from discoveries instead), integrating
 talents in the host screen (swarming instead), and talents carried by nanites (talents on cores, read through links).
-D28's archetypes, talent registry and stats stay. The aspects-and-tree model and the talent library below are still
-both open.
+D28's archetypes, talent registry and stats stay.
+
+Built (plan milestone M1, the data hives will use; no hive block yet): aspects (`femtocraft:aspect`) and hive subjects
+(`femtocraft:hive_subject`) as synced datapack registries, a team's discoveries as ItszuLib team knowledge (its
+DECISIONS D24) with the aspects derived from them, talents with `aspects`, `exclusive_group` and `taught`, the rules for
+what a core can gain (`Talents.affordable`, `Talents.learn`), `HIVE` stats, and first-guess trees for Growth and Fauna
+with stubs for Industry and Energy. Hosts can no longer spend talent points outside the Archive tree (those trees were
+empty before), and the host screen shows the other trees with the aspects they need.
 
 Implementation plan (with the defaults it assumes for the open points below): [PLAN-HIVES-ARTS](PLAN-HIVES-ARTS.md).
 
