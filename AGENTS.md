@@ -149,6 +149,7 @@ src/main/resources/        assets (v3 textures under 26.1 paths, generated model
 tools/gen_assets.py        Generates models, blockstates, item model definitions, loot tables, tags, lang, recipes,
                            worldgen JSON, technologies and placeholder textures from tables; validates texture references
 tools/technologies.json    The tech tree's placeholder technologies (from the 1.7.10 alpha), read by gen_assets.py
+tools/ai_art.py            Lists, marks and unmarks AI-generated textures (docs/AI-ART.md)
 tools/itszulib-ref.sh/.ps1 Builds or runs Femtocraft against an ItszuLib branch, tag or commit (worktrees in .itszulib/)
 tools/gen_obj.py           Converts art/obj_models into models/block/obj/*.obj (blocks, origin at the block's lowest
                            corner; shared femtocraft.mtl) and textures/block/obj/*.png
@@ -280,6 +281,10 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   rendering work).
 - **Content data** (models, loot, tags, recipes, worldgen, lang) is generated: edit the tables in `tools/gen_assets.py`,
   run it, commit the outputs. Hand-written JSON under those paths is overwritten.
+- **AI-generated art** is all to be replaced before full release, so it must be marked: list every texture, model or
+  sound an AI makes in [docs/AI-ART.md](docs/AI-ART.md), and mark PNGs with `tools/ai_art.py --mark` (`gen_assets.py`
+  marks what it draws; `derived=True` is only for textures made mechanically from original art). `AiArtTest` compares the
+  list with the marks.
 
 ## Kotlin conventions
 

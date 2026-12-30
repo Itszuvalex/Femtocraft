@@ -223,4 +223,5 @@ idea {
 
 test {
     useJUnitPlatform()
+    inputs.file('docs/AI-ART.md') // AiArtTest reads it
 }
