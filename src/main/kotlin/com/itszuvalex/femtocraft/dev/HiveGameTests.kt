@@ -9,6 +9,7 @@ import com.itszuvalex.femtocraft.dev.DevGameTests.place
 import com.itszuvalex.femtocraft.hive.HiveBlockEntity
 import com.itszuvalex.femtocraft.hive.HiveContent
 import com.itszuvalex.femtocraft.hive.HiveCore
+import com.itszuvalex.femtocraft.hive.HiveCoreItem
 import com.itszuvalex.femtocraft.hive.HiveCoreShellItem
 import com.itszuvalex.femtocraft.hive.HiveFoods
 import com.itszuvalex.femtocraft.hive.HiveMenu
@@ -91,6 +92,8 @@ object HiveGameTests {
         DevGameTests.test("pushed_out_core_dies_unless_a_hive_takes_it", body = ::expires)
         DevGameTests.test("swarm_is_caught_by_hosts_and_drops_when_broken", body = ::catches)
         DevGameTests.test("swarm_settles_nearby_or_drops", body = ::settles)
+        DevGameTests.test("host_eats_a_core_by_holding_use", maxTicks = 100, body = ::eats)
+        DevGameTests.test("eaten_core_gives_back_what_went_into_it", body = ::eaten)
         DevGameTests.test("hive_archetypes_are_unlocked_by_real_technologies", body = ::unlocks)
     }
 
@@ -747,6 +750,54 @@ object HiveGameTests {
         helper.setBlock(free, Blocks.SHORT_GRASS)
         helper.setBlock(HIVE.west(), Blocks.WATER)
         helper.assertValueEqual(SwarmClusterBlock.release(helper.level, hive, loose, 1)!!, helper.absolutePos(free), "in the grass, not in the water")
+        helper.succeed()
+    }
+
+    /** Through the game's own item use, ticked by the player. */
+    private fun eats(helper: GameTestHelper) {
+        val (player, _) = host(helper)
+        val old = core("Growth").withStudy(id("growth/wheat")).withStudy(id("growth/carrots"))
+        fun hold(stack: ItemStack) = player.setItemInHand(InteractionHand.MAIN_HAND, stack)
+        fun use() = player.gameMode.useItem(player, helper.level, player.mainHandItem, InteractionHand.MAIN_HAND).consumesAction()
+        hold(ItemStack(HiveContent.HIVE_CORE.get()))
+        helper.assertTrue(!use() && !player.isUsingItem, "one that was never started is not food")
+        hold(HiveCore.stack(old))
+        val had = NaniteHost.archiveNanites(player)
+        helper.assertTrue(use() && player.isUsingItem, "a host starts to eat it")
+        repeat(HiveCoreItem.EAT_TICKS - 1) { player.doTick() }
+        helper.assertValueEqual(HiveCore.of(player.mainHandItem)!!, old, "nothing happens before the end")
+        player.releaseUsingItem()
+        helper.assertValueEqual(HiveCore.of(player.mainHandItem)!!, old, "letting go keeps it")
+        helper.assertTrue(use(), "again")
+        repeat(HiveCoreItem.EAT_TICKS) { player.doTick() }
+        helper.assertTrue(player.mainHandItem.`is`(HiveContent.HIVE_CORE_SHELL.get()), "its shell is left")
+        helper.assertValueEqual(HiveCoreShellItem.fill(player.mainHandItem), 0, "empty")
+        helper.assertTrue(NaniteHost.archiveNanites(player) >= had + old.eatenNanites, "with half its nanites back")
+        player.discard()
+        helper.succeed()
+    }
+
+    private fun eaten(helper: GameTestHelper) {
+        val (player, _) = player(helper, "hive_eaten")
+        player.snapTo(helper.absolutePos(HIVE).center)
+        val level = helper.level
+        val item = HiveContent.HIVE_CORE.get()
+        fun eat(core: HiveCore): Pair<Int, Int> {
+            val had = NaniteHost.archiveNanites(player)
+            helper.assertTrue(item.finishUsingItem(HiveCore.stack(core), level, player).`is`(HiveContent.HIVE_CORE_SHELL.get()), "a shell")
+            return NaniteHost.archiveNanites(player) - had to experience(helper)
+        }
+        player.setItemInHand(InteractionHand.MAIN_HAND, HiveCore.stack(core("Growth")))
+        helper.assertTrue(!item.use(level, player, InteractionHand.MAIN_HAND).consumesAction() && !player.isUsingItem, "only a host eats one")
+        NaniteHost.contact(player)
+        val old = core("Growth").withStudy(id("growth/wheat"))
+        helper.assertValueEqual(eat(old), old.eatenNanites to 3, "nanites and experience")
+        val copy = Swarms.copy(old, QUICK, level.random)
+        helper.assertValueEqual(eat(copy), 0 to 0, "nothing for a copy that never did anything")
+        helper.assertValueEqual(eat(copy.withStudy(id("growth/carrots"))), 0 to 3, "experience for its own study")
+        helper.assertValueEqual(eat(old.copy(expiresAt = level.gameTime)), 0 to 0, "nor for a dead one")
+        val saved = HiveCore.CODEC.encodeStart(NbtOps.INSTANCE, copy).orThrow
+        helper.assertValueEqual(HiveCore.CODEC.parse(NbtOps.INSTANCE, saved).orThrow, copy, "saved")
         helper.succeed()
     }
 

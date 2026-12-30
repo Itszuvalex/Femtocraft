@@ -123,6 +123,8 @@ object DevShowcase {
         Vec3(2.6, 1.9, -16.8) to Vec3(1.6, 0.5, -19.5),
         Vec3(2.6, 1.9, -16.8) to Vec3(1.6, 0.5, -19.5),
         Vec3(2.6, 1.9, -16.8) to Vec3(1.6, 0.5, -19.5),
+        // 55: eating a hive core, with the warning (out of reach of the hives, which would take the click)
+        Vec3(2.6, 1.9, -14.5) to Vec3(1.6, 1.4, -19.5),
     )
 
     private const val ITEMS_VIEW = 22
@@ -161,6 +163,9 @@ object DevShowcase {
 
     /** Hives at work and their screens (D29). */
     const val HIVES_VIEW = 42
+
+    /** The client holds use for the end of it ([DevShowcaseClient]). */
+    const val EATING_VIEW = 55
 
     /** The colour tab (D32) and machines with their lights set. */
     const val LIGHTS_VIEW = 38
@@ -551,6 +556,12 @@ object DevShowcase {
             swarming?.hastenSwarm(level)
         }
         if (view == HIVES_VIEW + 12 && t == MENU_DELAY) open(hive(1))
+        if (view == EATING_VIEW && t == 1) {
+            p.closeContainer()
+            p.setGameMode(GameType.SURVIVAL)
+            com.itszuvalex.femtocraft.archive.NaniteHost.contact(p)
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, com.itszuvalex.femtocraft.hive.HiveCore.stack(com.itszuvalex.femtocraft.hive.HiveCore(java.util.UUID(1, 4), "Growth", listOf(id("growth/quick_harvest")), 1)))
+        }
     }
 
     private fun host(p: ServerPlayer, level: ServerLevel) {

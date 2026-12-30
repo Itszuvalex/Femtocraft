@@ -2,6 +2,7 @@ package com.itszuvalex.femtocraft.hive
 
 import com.itszuvalex.femtocraft.FemtoRegistries
 import com.itszuvalex.femtocraft.archive.NaniteHost
+import com.itszuvalex.femtocraft.core.FemtoParticles
 import com.itszuvalex.femtocraft.host.NaniteArchetype
 import com.itszuvalex.femtocraft.host.NaniteArchetypes
 import com.itszuvalex.femtocraft.host.TalentStat
@@ -18,14 +19,22 @@ import net.minecraft.network.codec.StreamCodec
 import net.minecraft.resources.Identifier
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.util.ExtraCodecs
+import net.minecraft.sounds.SoundEvents
+import net.minecraft.sounds.SoundSource
+import net.minecraft.world.InteractionHand
+import net.minecraft.world.InteractionResult
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EquipmentSlot
+import net.minecraft.world.entity.ExperienceOrb
+import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.item.ItemEntity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.ItemUseAnimation
 import net.minecraft.world.item.TooltipFlag
 import net.minecraft.world.item.component.TooltipDisplay
+import net.minecraft.world.level.Level
 import net.neoforged.neoforge.registries.DeferredHolder
 import java.util.Optional
 import java.util.UUID
@@ -43,6 +52,7 @@ import java.util.function.Consumer
  * @param parent The core this one swarmed from.
  * @param temperament How much its swarms lean to or away from each aspect, a little. Players are not told.
  * @param expiresAt The game time at which it dies, for a core pushed out by a swarm; a hive it is put in saves it ([HiveBlockEntity]).
+ * @param inherited How many of the subjects in [studied] it had from its [parent] when it swarmed.
  */
 data class HiveCore @JvmOverloads constructor(
     val id: UUID,
@@ -53,7 +63,17 @@ data class HiveCore @JvmOverloads constructor(
     val parent: UUID? = null,
     val temperament: Map<Identifier, Float> = emptyMap(),
     val expiresAt: Long? = null,
+    val inherited: Int = 0,
 ) {
+    /**
+     * Archive nanites a host who eats this core gets back ([HiveCoreItem]): half of what its shell was filled with. A core
+     * made by a swarm was never filled, so it gives none; otherwise breeding cores would breed Archive nanites.
+     */
+    val eatenNanites: Int get() = if (parent == null) HiveCoreShellItem.COST / 2 else 0
+
+    /** Experience a host who eats this core gets: for each subject it studied itself, not for those it was born with. */
+    val eatenExperience: Int get() = EXPERIENCE_PER_SUBJECT * (studied.size - inherited).coerceAtLeast(0)
+
     val kind: NaniteArchetype? get() = NaniteArchetypes.byId(archetype)
 
     /** An Archive core: it has not taken an archetype of its own yet. */
@@ -78,6 +98,9 @@ data class HiveCore @JvmOverloads constructor(
     fun stat(stat: TalentStat, all: Talents): Double = all.stat(stat, talents)
 
     companion object {
+        /** What each subject a core studied is worth to who eats it. A first guess. */
+        const val EXPERIENCE_PER_SUBJECT = 3
+
         @JvmField
         val CODEC: Codec<HiveCore> = RecordCodecBuilder.create { i ->
             i.group(
@@ -89,8 +112,9 @@ data class HiveCore @JvmOverloads constructor(
                 UUIDUtil.CODEC.optionalFieldOf("parent").forGetter { Optional.ofNullable(it.parent) },
                 Codec.unboundedMap(Identifier.CODEC, Codec.FLOAT).optionalFieldOf("temperament", emptyMap()).forGetter(HiveCore::temperament),
                 Codec.LONG.optionalFieldOf("expires_at").forGetter { Optional.ofNullable(it.expiresAt) },
-            ).apply(i) { id, archetype, talents, generation, studied, parent, temperament, expires ->
-                HiveCore(id, archetype, talents, generation, studied, parent.orElse(null), temperament, expires.orElse(null))
+                ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("inherited", 0).forGetter(HiveCore::inherited),
+            ).apply(i) { id, archetype, talents, generation, studied, parent, temperament, expires, inherited ->
+                HiveCore(id, archetype, talents, generation, studied, parent.orElse(null), temperament, expires.orElse(null), inherited)
             }
         }
 
@@ -111,12 +135,55 @@ data class HiveCore @JvmOverloads constructor(
     }
 }
 
-/** A hive core as an item, for a hive ([HiveBlockEntity]). Its icon's heart has the archetype's colour. */
+/**
+ * A hive core as an item, for a hive ([HiveBlockEntity]). Its icon's heart has the archetype's colour. A nanite host can eat
+ * one by holding use for [EAT_TICKS]: that destroys the core, leaves its empty shell and gives back [HiveCore.eatenNanites]
+ * and [HiveCore.eatenExperience]. Meanwhile the screen warns of it (`client/CoreEatingOverlay`).
+ */
 class HiveCoreItem(properties: Properties) : Item(properties) {
+    override fun use(level: Level, player: Player, hand: InteractionHand): InteractionResult {
+        if (HiveCore.of(player.getItemInHand(hand)) == null) return InteractionResult.PASS
+        if (!NaniteHost.isHost(player)) {
+            if (!level.isClientSide) player.sendOverlayMessage(Component.translatable("message.femtocraft.hive_core.not_host"))
+            return InteractionResult.FAIL
+        }
+        player.startUsingItem(hand)
+        return InteractionResult.CONSUME
+    }
+
+    override fun getUseDuration(stack: ItemStack, user: LivingEntity): Int = if (HiveCore.of(stack) != null) EAT_TICKS else 0
+
+    override fun getUseAnimation(stack: ItemStack): ItemUseAnimation = ItemUseAnimation.EAT
+
+    override fun onUseTick(level: Level, user: LivingEntity, stack: ItemStack, ticksRemaining: Int) {
+        if (level !is ServerLevel || ticksRemaining % 5 != 0) return
+        val hand = user.eyePosition.add(user.lookAngle.scale(.6)).add(0.0, -.3, 0.0)
+        FemtoParticles.naniteFlow(level, hand, user.position().add(0.0, user.bbHeight * .6, 0.0), HiveCore.of(stack)?.kind?.color ?: 0xFFFFFF, 3)
+        level.playSound(null, user.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, .8f, 1.4f - .8f * ticksRemaining / EAT_TICKS)
+    }
+
+    override fun finishUsingItem(stack: ItemStack, level: Level, user: LivingEntity): ItemStack {
+        val core = HiveCore.of(stack) ?: return stack
+        if (level is ServerLevel && user is Player && !core.isDead(level.gameTime)) {
+            val nanites = if (core.eatenNanites > 0) NaniteHost.give(user, core.eatenNanites) else 0
+            if (core.eatenExperience > 0) ExperienceOrb.award(level, user.position(), core.eatenExperience)
+            val color = core.kind?.color ?: 0xFFFFFF
+            FemtoParticles.naniteSwarm(level, user.boundingBox, color, 24)
+            level.playSound(null, user.blockPosition(), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.PLAYERS, 1f, .6f)
+            val name = core.archetypeName.copy().withColor(color)
+            user.sendOverlayMessage(
+                if (nanites > 0) Component.translatable("message.femtocraft.hive_core.eaten.nanites", name, core.version, nanites)
+                else Component.translatable("message.femtocraft.hive_core.eaten", name, core.version),
+            )
+        }
+        return ItemStack(HiveContent.HIVE_CORE_SHELL.get())
+    }
+
     override fun appendHoverText(stack: ItemStack, context: TooltipContext, display: TooltipDisplay, builder: Consumer<Component>, flag: TooltipFlag) {
         val core = HiveCore.of(stack)
         if (core == null || core.isUnfounded) {
             builder.accept(Component.translatable("tooltip.femtocraft.hive_core.archive").withStyle(ChatFormatting.GRAY))
+            if (core != null) builder.accept(eating())
             return
         }
         builder.accept(Component.translatable("tooltip.femtocraft.hive_core.kind", core.archetypeName, core.version).withColor(core.kind?.color ?: 0xAAAAAA))
@@ -130,7 +197,10 @@ class HiveCoreItem(properties: Properties) : Item(properties) {
             builder.accept(Component.translatable("tooltip.femtocraft.hive_core.talent", name ?: Component.literal(id.toString())).withStyle(ChatFormatting.AQUA))
         }
         builder.accept(Component.translatable("tooltip.femtocraft.hive_core.studied", core.studied.size).withStyle(ChatFormatting.GRAY))
+        builder.accept(eating())
     }
+
+    private fun eating(): Component = Component.translatable("tooltip.femtocraft.hive_core.eat").withStyle(ChatFormatting.DARK_GRAY)
 
     /** A core caught from a swarm dies on whoever carries it, leaving its shell. In a chest, it does once it is taken out. */
     override fun inventoryTick(stack: ItemStack, level: ServerLevel, owner: Entity, slot: EquipmentSlot?) {
@@ -147,6 +217,9 @@ class HiveCoreItem(properties: Properties) : Item(properties) {
     }
 
     companion object {
+        /** How long use must be held to eat a core: long enough to read the warning and let go. */
+        const val EAT_TICKS = 60
+
         /** [seconds] as minutes and seconds. */
         fun time(seconds: Int): String = "%d:%02d".format(java.util.Locale.ROOT, seconds / 60, seconds % 60)
     }

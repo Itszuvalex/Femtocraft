@@ -378,6 +378,7 @@ Each is gated by a technology in the archive tree (`gen_assets.py` technologies)
 |---|---|
 | Trigger a swarm in the window | Hive screen button while `readyAt <= now < swarmAt`; sets `swarmAt = now` |
 | Prevent swarming | A hive screen toggle that holds `swarmAt` unset |
+| Feed a core to a hive | A hive of the same archetype consumes a spare core: a burst of its nanites and what it had studied, no talents (proposed) |
 | Swarm collector | Block beside a hive that catches pushed-out cores into its inventory (`IItemStorage`, auto IO) |
 | Show the likely talent | Hive screen lists the weighted odds from `Hives.swarmWeights` |
 | Choose who stays | Screen choice before `swarmAt`: copy or original |
