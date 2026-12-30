@@ -14,11 +14,12 @@ for the machines they feed directly. See [Nanite shells and hive links](#nanite-
 
 Built so far: H (H1 to H5), M0, M1 and M2. M2 differs from the text below in a few places:
 
-- The core shell fills over several uses, because a base host stocks only 10 Archive nanites.
+- The core shell fills in the hive, from a host nearby. Archive nanites only build and found a core; after that a hive
+  breeds from food of its kind (`HiveFoods`) or power, and studies with its own nanites (DECISIONS D29).
 - Clients draw the study from the hive's synced state (`HiveBlockEntity.View`), which also reaches players who arrive
   mid-study, so there is no `HiveStudyPayload`; ItszuLib's `KnowledgeLearnedEvent` serves as the discovery event.
 - The core comes out through the hive's screen, and the hive is claimed on first use, not when a core is seated.
-- Repeat studies, and those of subjects the team knows, only use the hive's own fuel, never a host's.
+- Repeat studies, and those of subjects the team knows, only happen while the hive holds a reserve of 50.
 - `HiveCore` has no `temperament`, `parent` or `expiresAt` yet; they come with swarming (M3) as optional fields. The rules
   are in `Hives` rather than `HiveCores`, and the hive is one block entity rather than the fragments listed.
 
@@ -584,7 +585,7 @@ falloff; each hive has a machine limit that talents raise; talents come from asp
 subjects that teach a special talent directly.
 
 1. **Host's Archive tree** keeps D28's points and integrating; only hive trees use aspects and swarming. (D29 open.)
-2. **Study cost**: Archive nanites per study time, from the body's tank or a nearby host.
+2. **Study cost**: nanites per study time: a nearby host's Archive nanites to found a core, the hive's own after that.
 3. **Specialization gating**: an Archive core only studies subjects that found archetypes its team has unlocked, one
    technology per archetype.
 4. **Hive body**: a single block first, a frame multiblock tier later.

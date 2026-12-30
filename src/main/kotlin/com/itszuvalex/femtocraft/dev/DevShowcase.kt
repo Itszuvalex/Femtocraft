@@ -109,6 +109,11 @@ object DevShowcase {
         Vec3(2.0, 1.7, -17.2) to Vec3(2.0, 0.5, -19.5),
         Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
         Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
+        // 46: a core shell drawing Archive nanites from the player, beside the hive; 47: its screen
+        Vec3(12.0, 1.62, -18.0) to Vec3(9.0, 0.6, -22.0),
+        Vec3(12.0, 1.62, -18.0) to Vec3(9.0, 0.6, -22.0),
+        // 48: the same in first person: motes near the camera shrink away
+        Vec3(12.0, 1.62, -18.0) to Vec3(9.0, 0.6, -22.0),
     )
 
     private const val ITEMS_VIEW = 22
@@ -318,7 +323,7 @@ object DevShowcase {
             return com.itszuvalex.femtocraft.industry.PackedMultiblocks.pack(multi, state, level.registryAccess())
         }
         val multis = listOf(FrameMultiblocks.ITEM_VAULT, FrameMultiblocks.FLUID_RESERVOIR, FrameMultiblocks.NANITE_VAULT)
-        if (view != HAND_VIEW && t == 1) p.setGameMode(GameType.SPECTATOR)
+        if (view != HAND_VIEW && view < HIVES_VIEW + 4 && t == 1) p.setGameMode(GameType.SPECTATOR)
         if (view == ITEMS_VIEW && t == 1) {
             for (x in 26..34) for (y in 0..2) level.setBlockAndUpdate(at(x, y, 8), Blocks.SMOOTH_STONE.defaultBlockState())
             val frame = net.minecraft.world.entity.EntityType.ITEM_FRAME
@@ -490,7 +495,7 @@ object DevShowcase {
                 (level.getBlockEntity(hive(x)) as? com.itszuvalex.femtocraft.hive.HiveBlockEntity)?.let { be ->
                     be.claim(p.uuid)
                     be.seat(com.itszuvalex.femtocraft.hive.HiveCore.stack(core))
-                    be.tank.fill(com.itszuvalex.femtocraft.nanite.NaniteRegistry.archive(40), true)
+                    if (core.archetype == "Growth") be.food.setSlot(0, IItemStack.of(net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WHEAT, 24)))
                     if (!core.isUnfounded) be.tank.bred.fill(com.itszuvalex.femtocraft.nanite.NaniteStack(core.archetype, 35), true)
                 }
             }
@@ -501,6 +506,16 @@ object DevShowcase {
         if (view == HIVES_VIEW + 2 && t == MENU_DELAY) open(hive(1))
         if (view == HIVES_VIEW + 3 && t == 1) p.closeContainer()
         if (view == HIVES_VIEW + 3 && t == MENU_DELAY) open(hive(9))
+        if (view == HIVES_VIEW + 4 && t == 1) {
+            p.closeContainer()
+            p.setGameMode(GameType.CREATIVE)
+            com.itszuvalex.femtocraft.archive.NaniteHost.contact(p)
+            com.itszuvalex.femtocraft.archive.NaniteHost.give(p, 50)
+            (level.getBlockEntity(hive(9)) as? com.itszuvalex.femtocraft.hive.HiveBlockEntity)?.slot
+                ?.setSlot(0, IItemStack.of(net.minecraft.world.item.ItemStack(hives.HIVE_CORE_SHELL.get())))
+        }
+        if (view == HIVES_VIEW + 5 && t == MENU_DELAY) open(hive(9))
+        if (view == HIVES_VIEW + 6 && t == 1) p.closeContainer()
     }
 
     private fun host(p: ServerPlayer, level: ServerLevel) {

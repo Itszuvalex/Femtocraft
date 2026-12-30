@@ -8,6 +8,8 @@ import net.minecraft.core.particles.ParticleType
 import net.minecraft.network.codec.StreamCodec
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.util.RandomSource
+import net.minecraft.world.level.Level
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import net.neoforged.neoforge.registries.DeferredHolder
 
@@ -83,6 +85,49 @@ object FemtoParticles {
             sendNanite(level, at.add(out.scale(.2)), color, out.scale(.04 + random.nextDouble() * .06))
         }
     }
+
+    /** A particle's start and velocity. */
+    data class Mote(val at: Vec3, val velocity: Vec3)
+
+    /** A mote somewhere around [box], setting off around it: many make a swarm. */
+    fun orbiting(random: RandomSource, box: AABB): Mote {
+        val angle = random.nextDouble() * Math.PI * 2
+        val radius = maxOf(box.xsize, box.zsize) / 2 + .15 + random.nextDouble() * .25
+        val x = Math.cos(angle)
+        val z = Math.sin(angle)
+        return Mote(
+            Vec3(box.center.x + x * radius, box.minY + random.nextDouble() * (box.ysize + .3), box.center.z + z * radius),
+            Vec3(-z * ORBIT_SPEED * radius, (random.nextDouble() - .4) * .01, x * ORBIT_SPEED * radius),
+        )
+    }
+
+    /** A mote from around [from] that comes to rest at [to]. */
+    fun flowing(random: RandomSource, from: Vec3, to: Vec3): Mote {
+        fun jitter() = (random.nextDouble() - .5) * .6
+        return Mote(from.add(jitter(), jitter(), jitter()), to.subtract(from).scale(1.0 - NANITE_FRICTION))
+    }
+
+    /** Shows [mote] on this client. */
+    fun show(level: Level, mote: Mote, color: Int) =
+        level.addParticle(nanite(color), mote.at.x, mote.at.y, mote.at.z, mote.velocity.x, mote.velocity.y, mote.velocity.z)
+
+    /**
+     * One client tick of nanites at work between two things: a swarm around [around] and a stream from [from] to [to]. A hive
+     * studying shows it around its subject; a hive drawing on a host, around the host.
+     */
+    fun swarmTick(level: Level, around: AABB, from: Vec3, to: Vec3, color: Int) {
+        val random = level.random
+        if (random.nextInt(2) == 0) show(level, orbiting(random, around), color)
+        if (random.nextInt(4) == 0) show(level, flowing(random, from, to), color)
+    }
+
+    /** Sends nearby clients [count] motes swarming around [box]. */
+    fun naniteSwarm(level: ServerLevel, box: AABB, color: Int, count: Int) = repeat(count) {
+        val mote = orbiting(level.random, box)
+        sendNanite(level, mote.at, color, mote.velocity)
+    }
+
+    private const val ORBIT_SPEED = .05
 
     /** The nanite particle's drag (`FemtoParticleProviders.NaniteParticle`). */
     const val NANITE_FRICTION = 0.96

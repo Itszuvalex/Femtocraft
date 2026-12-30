@@ -1,0 +1,13 @@
+{
+  "archetype": "Fauna",
+  "match": {
+    "items": [
+      "minecraft:leather",
+      "minecraft:rabbit_hide"
+    ],
+    "item_tags": [
+      "minecraft:wool"
+    ]
+  },
+  "nanites": 2
+}

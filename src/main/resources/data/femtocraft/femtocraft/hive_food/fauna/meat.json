@@ -1,0 +1,10 @@
+{
+  "archetype": "Fauna",
+  "match": {
+    "item_tags": [
+      "minecraft:meat",
+      "minecraft:fishes"
+    ]
+  },
+  "nanites": 3
+}

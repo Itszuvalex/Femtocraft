@@ -20,6 +20,7 @@ object HiveContent {
     fun init(modBus: IEventBus) {
         Aspects.REGISTRY.register(modBus, "Aspects")
         HiveSubjects.REGISTRY.register(modBus, "Hive subjects")
+        HiveFoods.REGISTRY.register(modBus, "Hive foods")
         HiveCore.COMPONENT
         HiveCoreShellItem.FILL
         HiveRegistry.init()

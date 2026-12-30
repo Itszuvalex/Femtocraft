@@ -1,0 +1,9 @@
+{
+  "archetype": "Industry",
+  "match": {
+    "item_tags": [
+      "c:raw_materials"
+    ]
+  },
+  "nanites": 4
+}

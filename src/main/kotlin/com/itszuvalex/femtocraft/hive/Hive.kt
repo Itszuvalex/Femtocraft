@@ -15,25 +15,37 @@ import com.itszuvalex.femtocraft.nanite.FragNaniteTank
 import com.itszuvalex.femtocraft.nanite.INaniteTank
 import com.itszuvalex.femtocraft.nanite.NaniteMachineMenu
 import com.itszuvalex.femtocraft.nanite.NaniteModules
-import com.itszuvalex.femtocraft.nanite.NaniteRegistry
 import com.itszuvalex.femtocraft.nanite.NaniteStack
 import com.itszuvalex.femtocraft.nanite.NaniteTank
 import com.itszuvalex.femtocraft.nanite.PlayerNanites
 import com.itszuvalex.femtocraft.nanite.SidedNaniteStorageConfiguration
+import com.itszuvalex.femtocraft.power.FragPowerStorage
+import com.itszuvalex.femtocraft.power.FragWirelessPowerLeafNode
+import com.itszuvalex.femtocraft.power.PowerStorageNodeType
+import com.itszuvalex.femtocraft.power.addWirelessLeaf
 import com.itszuvalex.itszulib.ItszuLib
+import com.itszuvalex.itszulib.api.Modules
+import com.itszuvalex.itszulib.api.adapters.IBattery
 import com.itszuvalex.itszulib.api.adapters.IItemStack
 import com.itszuvalex.itszulib.api.adapters.ILevel
 import com.itszuvalex.itszulib.api.storage.IItemStorage
 import com.itszuvalex.itszulib.api.storage.ItemStorageArray
+import com.itszuvalex.itszulib.api.storage.PowerBattery
 import com.itszuvalex.itszulib.api.utility.AreaSweep
 import com.itszuvalex.itszulib.api.utility.NBTSerializationScope
+import com.itszuvalex.itszulib.api.wrappers.WrapperContainerIItemStorage
+import com.itszuvalex.itszulib.core.SidedItemStorageConfiguration
 import com.itszuvalex.itszulib.core.frag.FragDropInventory
+import com.itszuvalex.itszulib.core.frag.FragItemAutoIO
+import com.itszuvalex.itszulib.core.frag.FragItemStorage
+import com.itszuvalex.itszulib.core.frag.addItemStorage
 import com.itszuvalex.itszulib.core.frag.FragMenu
 import com.itszuvalex.itszulib.core.frag.FragSidedConfiguration
 import com.itszuvalex.itszulib.core.frag.InternalBlockEntityFragment
 import com.itszuvalex.itszulib.core.frag.addTickableFragment
 import com.itszuvalex.itszulib.menu.MenuSync
 import com.itszuvalex.itszulib.menu.MenuSyncs
+import com.itszuvalex.itszulib.menu.StorageSlot
 import com.itszuvalex.itszulib.research.TechTree
 import com.itszuvalex.itszulib.team.Knowledge
 import com.itszuvalex.itszulib.team.Research
@@ -75,11 +87,17 @@ enum class HiveStatus {
 
     /** It has a core, but nobody has used the hive yet. */
     UNCLAIMED,
+
+    /** It is filling a core shell with a host's Archive nanites. */
+    FILLING,
+
+    /** A core shell or an Archive core needs Archive nanites, and no host of the team who has any is near. */
+    NO_HOST,
     SEARCHING,
     STUDYING,
 
-    /** A study waits for an Archive nanite. */
-    NO_FUEL,
+    /** A study waits for a nanite of the hive's own. */
+    NO_NANITES,
 
     /** The last look around found nothing worth a study now; it keeps looking. */
     NOTHING_NEW,
@@ -123,40 +141,37 @@ data class HiveStudy(val subject: Identifier, val target: HiveTarget, val core: 
     }
 }
 
-/** A hive's nanites as others see them: Archive nanites go in as [fuel] and stay, [bred] nanites only come out. */
-class HiveTank(val fuel: NaniteTank, val bred: NaniteTank) : INaniteTank {
-    override val capacity: Int get() = fuel.capacity + bred.capacity
-    override val amount: Int get() = fuel.amount + bred.amount
-    override fun contents(): List<NaniteStack> = fuel.contents() + bred.contents()
-    override fun canFill(stack: NaniteStack): Boolean = fuel.canFill(stack)
+/** A hive's nanites as others see them: the [bred] nanites come out, and nothing goes in. */
+class HiveTank(val bred: NaniteTank) : INaniteTank {
+    override val capacity: Int get() = bred.capacity
+    override val amount: Int get() = bred.amount
+    override fun contents(): List<NaniteStack> = bred.contents()
+    override fun canFill(stack: NaniteStack): Boolean = false
     override fun canDrain(stack: NaniteStack): Boolean = bred.canDrain(stack)
-    override fun fill(stack: NaniteStack, doFill: Boolean): NaniteStack = fuel.fill(stack, doFill)
+    override fun fill(stack: NaniteStack, doFill: Boolean): NaniteStack = stack
     override fun drain(stack: NaniteStack, doDrain: Boolean): NaniteStack = bred.drain(stack, doDrain)
-    override fun serialize(output: ValueOutput) {
-        fuel.serialize(output.child("Fuel"))
-        bred.serialize(output.child("Bred"))
-    }
-
-    override fun deserialize(input: ValueInput) {
-        fuel.deserialize(input.childOrEmpty("Fuel"))
-        bred.deserialize(input.childOrEmpty("Bred"))
-    }
+    override fun serialize(output: ValueOutput) = bred.serialize(output.child("Bred"))
+    override fun deserialize(input: ValueInput) = bred.deserialize(input.childOrEmpty("Bred"))
 }
 
 /**
  * The body of a nanite hive (DECISIONS D29): it holds a [HiveCore] and lets it work. Claimed by the first player to use it,
  * like an Archive; it works for that player's team, whichever that is now.
  *
+ * A core starts on the Archive nanites of a host of the team within [HOST_RADIUS] blocks, drawn as it needs them: a core
+ * shell takes one every [SHELL_TICKS] ticks until it is a core, and the study that founds an Archive core one every
+ * [TICKS_PER_NANITE]. Nobody puts them in by hand, and a founded hive never takes them again.
+ *
  * Every [STEP_TICKS] ticks, with a core:
  * - It looks at the blocks around it a few at a time ([AreaSweep], as far as [TalentStats.STUDY_RADIUS]) and, at the end of
  *   each pass, at the animals, for the subject that would give it most ([Hives.interest]), the nearest first.
- * - It studies that for the subject's time ([TalentStats.STUDY_SPEED]), using an Archive nanite every
- *   [TICKS_PER_NANITE] ticks of study: its own [HiveTank.fuel], or, for something new, a host's of the team within
- *   [HOST_RADIUS] blocks. What the team already knows is only studied on the hive's own fuel, so a hive with nothing left
- *   to find does not eat its host. A subject that goes away ends the study.
+ * - It studies that for the subject's time ([TalentStats.STUDY_SPEED]), using one of the nanites it has bred every
+ *   [TICKS_PER_NANITE] ticks of study. What the team already knows it only studies while it holds [KNOWN_RESERVE], so a hive
+ *   with nothing left to find leaves nanites to take. A subject that goes away ends the study.
  * - A finished study is the core's ([Hives.studied]): it may found an Archive core or teach a talent. The first of a
  *   subject in the team is a discovery ([Discoveries]).
- * - A core that has its archetype breeds nanites of it, one every [BREED_TICKS] ticks ([TalentStats.BREED_RATE]).
+ * - A core that has its archetype breeds nanites of it, one every [BREED_TICKS] ticks ([TalentStats.BREED_RATE]), out of
+ *   what its kind eats ([HiveFoods]; an Energy hive, power).
  *
  * Its core is reported to [HiveRegistry]. Gaining talents from aspects (swarming) is plan milestone M3.
  */
@@ -166,9 +181,37 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
 
     @JvmField
     val tank = HiveTank(
-        NaniteTank(FUEL_CAPACITY, { markDirty() }) { _, stack -> stack.isSameNanite(NaniteRegistry.archive(1)) },
         NaniteTank(BRED_CAPACITY, { markDirty() }),
     )
+
+    /** What the hive breeds its nanites from ([HiveFoods]). */
+    @JvmField
+    val food: ItemStorageArray = object : ItemStorageArray(1, { markDirty() }) {
+        override fun canInsert(index: Int, stack: IItemStack): Boolean = eats(stack.toMinecraft()) > 0
+    }
+
+    /** An Energy hive's food. */
+    @JvmField
+    val battery: IBattery = PowerBattery(BATTERY_SIZE) { markDirty() }
+
+    /** Takes part only for an Energy core. Asks [view], which both sides have. */
+    @JvmField
+    val leaf = FragWirelessPowerLeafNode({ battery }, PowerStorageNodeType.CONSUMER, rate = { POWER_RATE }, active = { drinksPower(view.archetype) })
+
+    /** Nanites that what was eaten last still makes, for a core of [mealKind]. */
+    private var meal = 0
+    private var mealKind = ""
+
+    /** It would breed, but has nothing to breed from. */
+    var hungry = false
+        private set
+
+    /** The host whose Archive nanites the core is using now. */
+    private var feeder: UUID? = null
+    private var shellTicks = 0
+
+    /** Who gave a shell its last nanite, between draws. */
+    private var lastFeeder: UUID? = null
 
     var owner: UUID? = null
         private set
@@ -193,8 +236,8 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
     private var missing = 0
     private var reported: HiveRecord? = null
 
-    /** What clients see: the core's archetype and the thing being studied (an entity by its network id). */
-    data class View(val archetype: String = "", val target: Optional<BlockPos> = Optional.empty(), val entity: Int = -1) {
+    /** What clients see: the core's archetype, the thing being studied (an entity by its network id) and the [host] feeding it. */
+    data class View(val archetype: String = "", val target: Optional<BlockPos> = Optional.empty(), val entity: Int = -1, val host: Int = -1) {
         companion object {
             @JvmField
             val CODEC: Codec<View> = RecordCodecBuilder.create { i ->
@@ -202,6 +245,7 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
                     Codec.STRING.optionalFieldOf("archetype", "").forGetter(View::archetype),
                     BlockPos.CODEC.optionalFieldOf("target").forGetter(View::target),
                     Codec.INT.optionalFieldOf("entity", -1).forGetter(View::entity),
+                    Codec.INT.optionalFieldOf("host", -1).forGetter(View::host),
                 ).apply(i, ::View)
             }
         }
@@ -212,7 +256,7 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
 
     init {
         fragList.addInternalFragment(FragData("Hive", FragData.LEVEL_AND_DESCRIPTION, ::save, ::load))
-        // Not an item capability: cores are put in and taken out by hand.
+        // The core is not in the item capability: it is put in and taken out by hand.
         fragList.addInternalFragment(FragDropInventory(slot))
         fragList.addInternalFragment(object : InternalBlockEntityFragment() {
             override fun name(): String = "HiveRecord"
@@ -229,6 +273,15 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
             NaniteModules.NANITE_STORAGE_CONFIGURABLE,
         ))
         fragList.addFragment(FragNaniteTank(tank))
+        fragList.addFragment(FragSidedConfiguration(
+            "ItemConfig",
+            SidedItemStorageConfiguration({ FOOD }, mapOf(NONE to IItemStorage.Empty, FOOD to food)) { Direction.NORTH },
+            Modules.ITEM_STORAGE_CONFIGURABLE,
+        ))
+        fragList.addItemStorage(FragItemStorage(food))
+        fragList.addTickableFragment(FragItemAutoIO())
+        fragList.addFragment(FragPowerStorage({ battery }))
+        fragList.addWirelessLeaf(leaf)
         fragList.addTickableFragment(FragNaniteAutoIO())
         fragList.addFragment(FragDerivedColor { NaniteArchetypes.byId(view.archetype)?.let { Color(0xFF.toByte(), (it.color shr 16).toByte(), (it.color shr 8).toByte(), it.color.toByte()) } ?: FragDerivedColor.NONE })
         fragList.addFragment(FragMenu(Component.translatable("block.femtocraft.hive"), { id, inv, _ -> HiveMenu(id, inv, this) }))
@@ -243,6 +296,8 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
         slot.serialize(output.child("Core"))
         study?.let { output.store("Study", HiveStudy.CODEC, it) }
         output.putDouble("Breeding", breeding)
+        output.putInt("Meal", meal)
+        output.putString("MealKind", mealKind)
     }
 
     private fun load(scope: NBTSerializationScope, input: ValueInput) {
@@ -254,6 +309,8 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
         slot.deserialize(input.childOrEmpty("Core"))
         study = input.read("Study", HiveStudy.CODEC).orElse(null)
         breeding = input.getDoubleOr("Breeding", 0.0)
+        meal = input.getIntOr("Meal", 0)
+        mealKind = input.getStringOr("MealKind", "")
     }
 
     fun core(): HiveCore? = HiveCore.of(slot.get(0).toMinecraft())
@@ -276,15 +333,28 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
         markDirty()
     }
 
-    /** Puts one core of [stack] in, if there is room for it. @return Whether it went in. */
+    /** The core shell in the slot, or an empty stack. */
+    fun shell(): ItemStack = slot.get(0).toMinecraft().takeIf { it.`is`(HiveContent.HIVE_CORE_SHELL.get()) } ?: ItemStack.EMPTY
+
+    /** How many nanites this hive makes of one of [stack]; 0 if it does not eat it. */
+    private fun eats(stack: ItemStack): Int {
+        val core = core()?.takeIf { !it.isUnfounded } ?: return 0
+        return level?.registryAccess()?.let(HiveFoods.REGISTRY::of)?.nanites(core.archetype, stack) ?: 0
+    }
+
+    /** The name of the host whose nanites the core is using, or nothing. Server side. */
+    fun feederName(): Component = feeder?.let { level?.getPlayerByUUID(it) }?.displayName ?: Component.empty()
+
+    /** Puts one core or core shell of [stack] in, if there is room for it. @return Whether it went in. */
     fun seat(stack: ItemStack): Boolean {
-        if (!slot.get(0).isEmpty() || !stack.`is`(HiveContent.HIVE_CORE.get())) return false
+        if (!slot.get(0).isEmpty() || !seats(stack)) return false
         slot.setSlot(0, IItemStack.of(stack.split(1)))
         return true
     }
 
-    /** How far the study is, from 0 to 1. */
+    /** How far the study, or the filling of a shell, is, from 0 to 1. */
     fun progress(): Double {
+        if (!shell().isEmpty) return HiveCoreShellItem.fill(shell()).toDouble() / HiveCoreShellItem.COST
         val study = study ?: return 0.0
         val time = subjects()?.get(study.subject)?.studyTime ?: return 0.0
         return study.progress / time
@@ -304,9 +374,12 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
         val core = core()
         if (core == null || study?.core != core.id) endStudy()
         val team = team()?.let(ItszuLib.TEAMS.state::team)
+        hungry = false
+        if (core == null || !core.isUnfounded || study == null) feeder = null
         when {
-            core == null -> status = HiveStatus.EMPTY
+            core == null && shell().isEmpty -> status = HiveStatus.EMPTY
             team == null -> status = HiveStatus.UNCLAIMED
+            core == null -> fillShell(level, team.id)
             else -> {
                 val talents = Talents.of(level.registryAccess())
                 val technologies = TechTree.of(level.registryAccess())
@@ -329,6 +402,37 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
         missing = 0
     }
 
+    /** Draws one Archive nanite from the nearest host of [team] who has any. @return Whether there was one. */
+    private fun drawFromHost(level: ServerLevel, team: UUID): Boolean {
+        val host = NaniteHost.nearbyHosts(level, blockPos, HOST_RADIUS).firstOrNull { ItszuLib.TEAMS.state.teamOf(it.uuid)?.id == team }
+        feeder = host?.uuid
+        // Clients see them come from the host for as long as the core uses them ([clientTick]).
+        return host != null && NaniteHost.draw(host, 1) > 0
+    }
+
+    private fun fillShell(level: ServerLevel, team: UUID) {
+        status = HiveStatus.FILLING
+        shellTicks += STEP_TICKS
+        if (shellTicks < SHELL_TICKS) {
+            feeder = lastFeeder
+            return
+        }
+        shellTicks = 0
+        if (!drawFromHost(level, team)) {
+            lastFeeder = null
+            status = HiveStatus.NO_HOST
+            // Look again on the next step.
+            shellTicks = SHELL_TICKS
+            return
+        }
+        lastFeeder = feeder
+        slot.setSlot(0, IItemStack.of(HiveCoreShellItem.filled(shell())))
+        if (core() == null) return
+        lastFeeder = null
+        FemtoParticles.naniteBurst(level, blockPos.center, NaniteArchetypes.ARCHIVE.color, 2 * BURST)
+        level.playSound(null, blockPos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, .7f, 1.4f)
+    }
+
     private fun report(level: ServerLevel) {
         val pos = GlobalPos.of(level.dimension(), blockPos)
         val owner = owner
@@ -346,9 +450,14 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
 
     private fun showView(level: ServerLevel) {
         val target = study?.takeIf { status == HiveStatus.STUDYING }?.target
-        val now = View(core()?.archetype ?: "", Optional.ofNullable(target?.pos), target?.entity?.map { level.getEntity(it)?.id ?: -1 }?.orElse(-1) ?: -1)
+        val archetype = core()?.archetype ?: if (shell().isEmpty) "" else NaniteArchetypes.ARCHIVE.id
+        val now = View(
+            archetype, Optional.ofNullable(target?.pos), target?.entity?.map { level.getEntity(it)?.id ?: -1 }?.orElse(-1) ?: -1,
+            feeder?.let { level.getPlayerByUUID(it)?.id } ?: -1,
+        )
         if (now == view) return
         view = now
+        leaf.refreshRegistration()
         sync()
     }
 
@@ -368,11 +477,37 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
         private fun breed() {
             val kind = core.kind ?: return
             if (core.isUnfounded || tank.bred.room <= 0) return
+            if (mealKind != kind.id) {
+                mealKind = kind.id
+                meal = 0
+            }
+            if (!canFeed(kind.id)) {
+                hungry = true
+                return
+            }
             breeding += STEP_TICKS * core.stat(TalentStats.BREED_RATE, talents) / BREED_TICKS
-            val whole = breeding.toInt()
-            if (whole <= 0) return
-            breeding -= whole
-            tank.bred.fill(NaniteStack(kind.id, whole), true)
+            markDirty()
+            while (breeding >= 1.0 && tank.bred.room > 0 && feed(kind.id)) {
+                breeding -= 1.0
+                tank.bred.fill(NaniteStack(kind.id, 1), true)
+            }
+            // What it could not feed does not pile up.
+            breeding = breeding.coerceAtMost(1.0)
+        }
+
+        private fun canFeed(archetype: String): Boolean =
+            if (drinksPower(archetype)) battery.storage() >= POWER_PER_NANITE else meal > 0 || eats(food.get(0).toMinecraft()) > 0
+
+        /** Uses up what one nanite is made of. */
+        private fun feed(archetype: String): Boolean {
+            if (!canFeed(archetype)) return false
+            if (drinksPower(archetype)) {
+                battery.setStorage(battery.storage() - POWER_PER_NANITE)
+                return true
+            }
+            if (meal <= 0) meal = eats(food.split(0, 1).toMinecraft())
+            meal--
+            return true
         }
 
         private fun search() {
@@ -390,8 +525,8 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
             status = if (sawLocked) HiveStatus.LOCKED else HiveStatus.NOTHING_NEW
             best = null
             sawLocked = false
-            // What is not new waits for fuel of the hive's own.
-            if (found == null || (found.interest != Interest.NEW && tank.fuel.amount == 0)) return
+            // What is not new waits until there are nanites to spare.
+            if (found == null || (found.interest != Interest.NEW && own() < KNOWN_RESERVE)) return
             study = HiveStudy(found.subject, found.target, core.id)
             status = HiveStatus.STUDYING
             missing = 0
@@ -422,9 +557,9 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
             }
             var paid = study.paid
             if (paid <= 0.0) {
-                if (!takeNanite(interest)) {
+                if (!takeNanite()) {
                     if (interest != Interest.NEW) return drop()
-                    status = HiveStatus.NO_FUEL
+                    status = if (core.isUnfounded) HiveStatus.NO_HOST else HiveStatus.NO_NANITES
                     return
                 }
                 paid += TICKS_PER_NANITE
@@ -472,12 +607,12 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
             return box.contains(at)
         }
 
-        private fun takeNanite(interest: Interest): Boolean {
-            if (tank.fuel.drain(NaniteRegistry.archive(1), true).amount > 0) return true
-            if (interest != Interest.NEW) return false
-            val host = NaniteHost.nearbyHosts(level, blockPos, HOST_RADIUS).firstOrNull { ItszuLib.TEAMS.state.teamOf(it.uuid)?.id == team } ?: return false
-            return NaniteHost.drawTo(host, 1, level, blockPos.center) > 0
-        }
+        /** Bred nanites of the core's own kind. */
+        private fun own(): Int = tank.bred.contents().filter { it.archetype == core.kind?.id }.sumOf { it.amount }
+
+        /** A nanite to study with: a host's while the core is an Archive core, then the hive's own. */
+        private fun takeNanite(): Boolean =
+            if (core.isUnfounded) drawFromHost(level, team) else tank.bred.drain(NaniteStack(core.archetype, 1), true).amount > 0
 
         private fun finish(study: HiveStudy, subject: HiveSubject) {
             val name = subjectName
@@ -520,39 +655,20 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
 
     /**
      * Motes in the core's colour: a few about the hive, and while it studies a stream to the subject and a swarm circling
-     * it, wherever it goes.
+     * it, wherever it goes. While it uses a host's nanites, the same around the host and from them to the hive.
      */
     override fun clientTick() {
         val level = level ?: return
         val color = NaniteArchetypes.byId(view.archetype)?.color ?: return
-        val random = level.random
         val hive = blockPos.center
-        if (random.nextInt(12) == 0) orbit(level, AABB(blockPos), color)
+        if (level.random.nextInt(12) == 0) FemtoParticles.show(level, FemtoParticles.orbiting(level.random, AABB(blockPos)), color)
+        if (view.host >= 0) level.getEntity(view.host)?.boundingBox?.let { FemtoParticles.swarmTick(level, it, it.center, hive, NaniteHost.ARCHIVE_COLOR) }
         val subject = when {
             view.entity >= 0 -> level.getEntity(view.entity)?.boundingBox
             view.target.isPresent -> view.target.get().let { at -> level.getBlockState(at).getShape(level, at).let { if (it.isEmpty) AABB(at) else it.bounds().move(at) } }
             else -> null
         } ?: return
-        if (random.nextInt(2) == 0) orbit(level, subject, color)
-        if (random.nextInt(4) == 0) {
-            val to = subject.center.subtract(hive).scale(1.0 - FemtoParticles.NANITE_FRICTION)
-            fun jitter() = (random.nextDouble() - .5) * .6
-            level.addParticle(FemtoParticles.nanite(color), hive.x + jitter(), hive.y + jitter(), hive.z + jitter(), to.x, to.y, to.z)
-        }
-    }
-
-    /** One mote somewhere around [box], setting off around it. */
-    private fun orbit(level: Level, box: AABB, color: Int) {
-        val random = level.random
-        val angle = random.nextDouble() * Math.PI * 2
-        val radius = maxOf(box.xsize, box.zsize) / 2 + .15 + random.nextDouble() * .25
-        val x = Math.cos(angle)
-        val z = Math.sin(angle)
-        level.addParticle(
-            FemtoParticles.nanite(color),
-            box.center.x + x * radius, box.minY + random.nextDouble() * (box.ysize + .3), box.center.z + z * radius,
-            -z * ORBIT_SPEED * radius, (random.nextDouble() - .4) * .01, x * ORBIT_SPEED * radius,
-        )
+        FemtoParticles.swarmTick(level, subject, hive, subject.center, color)
     }
 
     companion object {
@@ -563,10 +679,26 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
 
         /** Ticks to breed a nanite at the base rate. */
         const val BREED_TICKS = 200
-        const val FUEL_CAPACITY = 50
         const val BRED_CAPACITY = 100
 
-        /** How near a host has to be to feed a study, before their reach bonus. */
+        /** Ticks to draw one of a shell's nanites from a host. */
+        const val SHELL_TICKS = 20
+
+        /** Bred nanites a hive keeps when all it could study is known already. */
+        const val KNOWN_RESERVE = 50
+
+        /** Power an Energy hive makes a nanite of. */
+        const val POWER_PER_NANITE = 200.0
+        const val BATTERY_SIZE = 2000.0
+        private const val POWER_RATE = 10.0
+
+        /** Whether hives of [archetype] live on power rather than items. */
+        fun drinksPower(archetype: String): Boolean = archetype.equals(NaniteArchetypes.ENERGY.id, ignoreCase = true)
+
+        /** Whether [stack] goes in a hive's core slot. */
+        fun seats(stack: ItemStack): Boolean = stack.`is`(HiveContent.HIVE_CORE.get()) || stack.`is`(HiveContent.HIVE_CORE_SHELL.get())
+
+        /** How near a host has to be to feed a shell or an Archive core, before their reach bonus. */
         const val HOST_RADIUS = 8.0
 
         /** Steps a pass over the surroundings takes, at most about: ten seconds. */
@@ -576,20 +708,20 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
         private const val MISSING_TICKS = 200
         private const val ENTITY_LEEWAY = 4.0
         private const val BURST = 16
-        private const val ORBIT_SPEED = .05
         private const val TANK = "Tank"
+        private const val FOOD = "Food"
         private const val NONE = "None"
     }
 }
 
 /** The slot a hive's core sits in. */
 private class CoreSlot(onChanged: Runnable) : ItemStorageArray(1, onChanged) {
-    override fun canInsert(index: Int, stack: IItemStack): Boolean = stack.toMinecraft().`is`(HiveContent.HIVE_CORE.get())
+    override fun canInsert(index: Int, stack: IItemStack): Boolean = HiveBlockEntity.seats(stack.toMinecraft())
     override fun maxStackSize(index: Int): Int = 1
 }
 
 /**
- * The hive's block. Using it with a core puts the core in; otherwise it opens the hive's screen. Either claims an
+ * The hive's block. Using it with a core or a core shell puts it in; otherwise it opens the hive's screen. Either claims an
  * unclaimed hive ([HiveBlockEntity.claim]); another team's hive does neither.
  */
 class HiveBlock(p: BlockBehaviour.Properties) : FemtoEntityBlock<HiveBlockEntity>(p, { HiveContent.HIVE_BE.get() }) {
@@ -607,7 +739,7 @@ class HiveBlock(p: BlockBehaviour.Properties) : FemtoEntityBlock<HiveBlockEntity
     override fun useItemOn(
         stack: ItemStack, state: BlockState, level: Level, pos: BlockPos, player: Player, hand: InteractionHand, hit: BlockHitResult,
     ): InteractionResult {
-        if (!stack.`is`(HiveContent.HIVE_CORE.get())) return super.useItemOn(stack, state, level, pos, player, hand, hit)
+        if (!HiveBlockEntity.seats(stack)) return super.useItemOn(stack, state, level, pos, player, hand, hit)
         if (level.isClientSide) return InteractionResult.SUCCESS
         if (!access(level, pos, player)) return InteractionResult.FAIL
         val be = level.getBlockEntity(pos) as? HiveBlockEntity ?: return InteractionResult.FAIL
@@ -623,8 +755,8 @@ class HiveBlock(p: BlockBehaviour.Properties) : FemtoEntityBlock<HiveBlockEntity
 }
 
 /**
- * The hive's menu: the core's slot, what the hive is doing, and its nanites. [ACTION_FEED] gives it up to [MOVED] of the
- * player's Archive nanites, [ACTION_TAKE] takes up to as many of the nanites it has bred. The core's talents come with its
+ * The hive's menu: the core's slot, what the hive is doing, what it eats, and its nanites. [ACTION_TAKE] takes up to [MOVED]
+ * of the nanites it has bred. The core's talents come with its
  * stack, and the team's aspects are synced to its members already.
  */
 class HiveMenu(containerId: Int, inventory: Inventory, be: HiveBlockEntity?) :
@@ -638,23 +770,41 @@ class HiveMenu(containerId: Int, inventory: Inventory, be: HiveBlockEntity?) :
         private set
     var progress = 0.0
         private set
-    var fuel = 0
+    var hungry = false
+        private set
+
+    /** The host whose Archive nanites the core is using; empty for none. */
+    var feeder: Component = Component.empty()
         private set
     var bred: List<NaniteStack> = emptyList()
         private set
 
     init {
         addStorageSlots(slot, SLOT_X, SLOT_Y)
+        if (be != null) addBlockSlot(FoodSlot(be.food))
         addPlayerInventorySlots(inventory, INVENTORY_X, INVENTORY_Y)
         addSync(MenuSyncs.int({ (be?.status ?: HiveStatus.EMPTY).ordinal }, { status = HiveStatus.entries.getOrElse(it) { HiveStatus.EMPTY } }))
         addSync(MenuSync({ be?.subjectName ?: Component.empty() }, { subjectName = it }, ComponentSerialization.STREAM_CODEC))
         addSync(MenuSyncs.double({ be?.progress() ?: 0.0 }, { progress = it }))
-        addSync(MenuSyncs.int({ be?.tank?.fuel?.amount ?: 0 }, { fuel = it }))
+        addSync(MenuSyncs.int({ if (be?.hungry == true) 1 else 0 }, { hungry = it != 0 }))
+        addSync(MenuSync({ be?.feederName() ?: Component.empty() }, { feeder = it }, ComponentSerialization.STREAM_CODEC))
         addSync(MenuSync({ be?.tank?.bred?.contents() ?: emptyList() }, { bred = it }, NaniteMachineMenu.LIST))
     }
 
     /** The core in the slot. */
     fun core(): HiveCore? = if (slot.size() == 0) null else HiveCore.of(slot.get(0).toMinecraft())
+
+    /** The core shell in the slot, or an empty stack. */
+    fun shell(): ItemStack = blockEntity?.shell() ?: ItemStack.EMPTY
+
+    /** An Energy core's power. */
+    @JvmField
+    val battery = syncEnergy { be?.battery }
+
+    /** What the hive eats: hidden until it has a core that eats. */
+    private inner class FoodSlot(food: IItemStorage) : StorageSlot(food, WrapperContainerIItemStorage(food), 0, SLOT_X, FOOD_Y) {
+        override fun isActive(): Boolean = hasItem() || core()?.let { !it.isUnfounded && !HiveBlockEntity.drinksPower(it.archetype) } == true
+    }
 
     override fun stillValid(player: Player): Boolean =
         super.stillValid(player) && (player.level().isClientSide || blockEntity?.canAccess(player) != false)
@@ -664,13 +814,9 @@ class HiveMenu(containerId: Int, inventory: Inventory, be: HiveBlockEntity?) :
         val tank = be.tank
         val own = PlayerNanites.tank(player)
         val before = tank.bred.contents()
-        val moved = when (action) {
-            ACTION_FEED -> FragNaniteAutoIO.move(own, tank, MOVED)
-            ACTION_TAKE -> FragNaniteAutoIO.move(tank, own, MOVED)
-            else -> return false
-        }
-        if (moved > 0) PlayerNanites.save(player, own)
-        if (action == ACTION_TAKE) showTaken(be, player, before)
+        if (action != ACTION_TAKE) return false
+        if (FragNaniteAutoIO.move(tank, own, MOVED) > 0) PlayerNanites.save(player, own)
+        showTaken(be, player, before)
         return true
     }
 
@@ -692,11 +838,11 @@ class HiveMenu(containerId: Int, inventory: Inventory, be: HiveBlockEntity?) :
     }
 
     companion object {
-        const val ACTION_FEED = 0
-        const val ACTION_TAKE = 1
+        const val ACTION_TAKE = 0
         const val MOVED = 10
         const val SLOT_X = 9
         const val SLOT_Y = 19
+        const val FOOD_Y = 134
         const val INVENTORY_X = 47
         const val INVENTORY_Y = 153
     }

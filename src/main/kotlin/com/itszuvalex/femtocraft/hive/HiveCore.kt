@@ -16,18 +16,11 @@ import net.minecraft.network.chat.Component
 import net.minecraft.network.codec.ByteBufCodecs
 import net.minecraft.network.codec.StreamCodec
 import net.minecraft.resources.Identifier
-import net.minecraft.server.level.ServerLevel
-import net.minecraft.sounds.SoundEvents
-import net.minecraft.sounds.SoundSource
 import net.minecraft.util.ExtraCodecs
-import net.minecraft.world.InteractionHand
-import net.minecraft.world.InteractionResult
-import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.TooltipFlag
 import net.minecraft.world.item.component.TooltipDisplay
-import net.minecraft.world.level.Level
 import net.neoforged.neoforge.registries.DeferredHolder
 import java.util.UUID
 import java.util.function.Consumer
@@ -117,41 +110,10 @@ class HiveCoreItem(properties: Properties) : Item(properties) {
 }
 
 /**
- * The husk of a hive core. A host using it pours in their Archive nanites, as many as they carry, until it has [COST]:
- * then it becomes an Archive [HiveCore]. It keeps what it was given ([FILL]), since a host's body stocks far fewer than
- * that at once.
+ * The husk of a hive core. In a hive it draws Archive nanites from a host nearby, one at a time, until it has [COST]: then
+ * it becomes an Archive [HiveCore] ([HiveBlockEntity]). It keeps what it was given ([FILL]).
  */
 class HiveCoreShellItem(properties: Properties) : Item(properties) {
-    override fun use(level: Level, player: Player, hand: InteractionHand): InteractionResult {
-        if (level !is ServerLevel) return InteractionResult.SUCCESS
-        val stack = player.getItemInHand(hand)
-        if (!NaniteHost.isHost(player)) {
-            tell(player, Component.translatable("message.femtocraft.hive_core_shell.not_host"))
-            return InteractionResult.FAIL
-        }
-        val before = fill(stack)
-        val taken = NaniteHost.drawTo(player, COST - before, level, player.eyePosition.add(player.lookAngle.scale(.8)))
-        if (taken == 0) {
-            tell(player, Component.translatable("message.femtocraft.hive_core_shell.no_nanites", before, COST))
-            return InteractionResult.FAIL
-        }
-        val now = before + taken
-        if (now < COST) {
-            stack.set(FILL.get(), now)
-            level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, .7f, .6f + .6f * now / COST)
-            tell(player, Component.translatable("message.femtocraft.hive_core_shell.filled", now, COST))
-        } else {
-            player.setItemInHand(hand, HiveCore.stack(HiveCore.fresh()))
-            level.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, .7f, 1.4f)
-            tell(player, Component.translatable("message.femtocraft.hive_core_shell.done"))
-        }
-        return InteractionResult.SUCCESS
-    }
-
-    private fun tell(player: Player, message: Component) {
-        player.sendOverlayMessage(message)
-    }
-
     override fun isBarVisible(stack: ItemStack): Boolean = fill(stack) > 0
 
     override fun getBarWidth(stack: ItemStack): Int = Math.round(13f * fill(stack) / COST).coerceIn(0, 13)
@@ -173,5 +135,11 @@ class HiveCoreShellItem(properties: Properties) : Item(properties) {
             FemtoRegistries.DATA_COMPONENTS.registerComponentType("hive_core_fill") { b -> b.persistent(ExtraCodecs.NON_NEGATIVE_INT).networkSynchronized(ByteBufCodecs.VAR_INT) }
 
         fun fill(stack: ItemStack): Int = stack.getOrDefault(FILL.get(), 0)
+
+        /** A copy of the shell [stack] with one nanite more, or a new core if that was the last it needed. */
+        fun filled(stack: ItemStack): ItemStack {
+            val now = fill(stack) + 1
+            return if (now >= COST) HiveCore.stack(HiveCore.fresh()) else stack.copy().also { it.set(FILL.get(), now) }
+        }
     }
 }

@@ -4,6 +4,7 @@ import com.itszuvalex.femtocraft.hive.Aspects
 import com.itszuvalex.femtocraft.hive.Discoveries
 import com.itszuvalex.femtocraft.hive.HiveBlockEntity
 import com.itszuvalex.femtocraft.hive.HiveCore
+import com.itszuvalex.femtocraft.hive.HiveCoreShellItem
 import com.itszuvalex.femtocraft.hive.HiveMenu
 import com.itszuvalex.femtocraft.hive.HiveStatus
 import com.itszuvalex.femtocraft.hive.HiveSubjects
@@ -30,6 +31,7 @@ import com.itszuvalex.itszulib.client.screen.TitledPanel
 import com.itszuvalex.itszulib.menu.MenuActionPayload
 import com.itszuvalex.itszulib.research.TechTree
 import net.minecraft.ChatFormatting
+import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
@@ -57,14 +59,45 @@ object TalentTrees {
         return lines
     }
 
-    /** A hive core's talent with the aspects it needs under it, each lit once there is that much [free]. */
-    fun hiveLook(talent: Talent, state: NodeState, free: Map<Identifier, Int>, aspects: Aspects): NodeLook = NodeLook(
-        talent.iconStack(), state,
+    /**
+     * A hive core's talent with the aspects it needs under it, each lit once there is that much [free]. Never framed as
+     * something to click.
+     */
+    fun hiveLook(talent: Talent, held: Boolean, free: Map<Identifier, Int>, aspects: Aspects): NodeLook = NodeLook(
+        talent.iconStack(), if (held) NodeState.DONE else NodeState.LOCKED,
         requirements = talent.aspects.toSortedMap().map { (aspect, n) ->
             NodeRequirement(aspects[aspect]?.iconStack() ?: ItemStack.EMPTY, n.toString(), (free[aspect] ?: 0) >= n, aspects.displayName(aspect))
         },
+        badge = if (talent.taught) TAUGHT else null,
         exclusiveGroup = talent.exclusiveGroup.orElse(null),
     )
+
+    /** Marks a talent that a hive learns from a rare subject. */
+    const val TAUGHT = "\u2605"
+
+    /**
+     * One line under a tree saying what its frames mean. Yellow is always for what a click would choose, so only the host's
+     * own tree has it: a hive gains its talents by itself.
+     */
+    fun key(graphics: GuiGraphicsExtractor, font: Font, x: Int, y: Int, hostTree: Boolean) {
+        var at = x
+        fun entry(color: Int, name: String) {
+            graphics.fill(at, y, at + 7, y + 7, color)
+            graphics.fill(at + 1, y + 1, at + 6, y + 6, NodeTreeView.NODE_FILL)
+            at += 10
+            val text = Component.translatable("gui.femtocraft.talents.key.$name")
+            graphics.text(font, text, at, y, ScreenStyle.TEXT, false)
+            at += font.width(text) + 8
+        }
+        entry(NodeTreeView.DONE, "have")
+        if (hostTree) {
+            entry(NodeTreeView.AVAILABLE, "choose")
+            entry(NodeTreeView.LOCKED, "locked")
+        } else {
+            entry(NodeTreeView.LOCKED, "grows")
+            graphics.text(font, Component.literal("$TAUGHT ").append(Component.translatable("gui.femtocraft.talents.key.taught")), at, y, ScreenStyle.TEXT, false)
+        }
+    }
 }
 
 /**
@@ -86,7 +119,6 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
         addComponent(object : NodeTreeView(WIDTH - 16, TREE_H, ::model) {
             override val visible: Boolean get() = founded() != null
         }, 8, TREE_Y)
-        addComponent(button("feed", HiveMenu.ACTION_FEED) { menu.fuel < HiveBlockEntity.FUEL_CAPACITY }, 84, NANITES_Y)
         addComponent(button("take", HiveMenu.ACTION_TAKE) { menu.bred.isNotEmpty() }, WIDTH - 8 - BUTTON_W, NANITES_Y)
         addPanel(SidePanel(Component.translatable("gui.femtocraft.hive.aspects.tab"), Component.translatable("gui.femtocraft.hive.aspects.title"),
             TitledPanel(Component.translatable("gui.femtocraft.hive.aspects.title"), AspectsPanel(::teamAspects, { founded()?.let { talents().aspectsUsed(it.talents) }.orEmpty() }, ::aspects)),
@@ -120,7 +152,7 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
                 val talent = talents[id] ?: return null
                 // What it has needs nothing more.
                 if (id in core.talents) return NodeLook(talent.iconStack(), NodeState.DONE, exclusiveGroup = talent.exclusiveGroup.orElse(null))
-                return TalentTrees.hiveLook(talent, if (id in affordable) NodeState.AVAILABLE else NodeState.LOCKED, free, aspects)
+                return TalentTrees.hiveLook(talent, false, free, aspects)
             }
 
             override fun tooltip(id: Identifier): List<Component> {
@@ -140,14 +172,39 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
 
     override fun extractContents(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
         val core = menu.core()
-        val heading = if (core == null) Component.translatable("gui.femtocraft.hive.no_core")
+        val shell = menu.shell()
+        val heading = if (!shell.isEmpty) Component.translatable("gui.femtocraft.hive.shell", HiveCoreShellItem.fill(shell), HiveCoreShellItem.COST)
+        else if (core == null) Component.translatable("gui.femtocraft.hive.no_core")
         else Component.translatable("gui.femtocraft.hive.core", core.archetypeName.copy().withColor(core.kind?.color ?: TEXT), core.version)
         line(graphics, heading, 32, 18)
         line(graphics, statusLine(), 32, 28)
-        progress(graphics, 8, 40, WIDTH - 16, 3, menu.progress, core?.kind?.let { it.color or (0xFF shl 24) } ?: PROGRESS)
-        if (core?.isUnfounded == true) founding(graphics)
-        text(graphics, nanites(NaniteArchetypes.ARCHIVE.id, menu.fuel, HiveBlockEntity.FUEL_CAPACITY), 8, NANITES_Y + 3)
-        bred(graphics, core, mouseX, mouseY)
+        progress(graphics, 8, 40, WIDTH - 16, 3, menu.progress, (core?.kind ?: NaniteArchetypes.ARCHIVE).color or (0xFF shl 24))
+        if (core?.isUnfounded == true || !shell.isEmpty) founding(graphics)
+        if (founded() != null) {
+            TalentTrees.key(graphics, font, leftPos + 8, topPos + TREE_Y + TREE_H + 3, hostTree = false)
+            eats(graphics, core!!, mouseX, mouseY)
+        } else if (core != null || !menu.shell().isEmpty) feeder(graphics)
+        if (founded() != null || menu.bred.isNotEmpty()) bred(graphics, core, mouseX, mouseY)
+    }
+
+    /** Whose Archive nanites the core is using, in their colour. */
+    private fun feeder(graphics: GuiGraphicsExtractor) {
+        val feeder = menu.feeder
+        val line = if (feeder.string.isEmpty()) Component.translatable("gui.femtocraft.hive.fed.none").withStyle(ChatFormatting.GRAY)
+        else Component.translatable("gui.femtocraft.hive.fed", feeder).withColor(NaniteArchetypes.ARCHIVE.color)
+        if (menu.bred.isEmpty()) line(graphics, line, 8, NANITES_Y + 3)
+    }
+
+    /** What the hive breeds its nanites from, red while it has none. */
+    private fun eats(graphics: GuiGraphicsExtractor, core: HiveCore, mouseX: Int, mouseY: Int) {
+        val kind = core.archetype.lowercase()
+        val text = if (HiveBlockEntity.drinksPower(core.archetype))
+            Component.translatable("gui.femtocraft.hive.power", menu.battery.stored.toInt(), menu.battery.capacity.toInt())
+        else Component.translatable(if (menu.hungry) "gui.femtocraft.hive.needs" else "gui.femtocraft.hive.eats", Component.translatable("gui.femtocraft.hive.food.$kind"))
+        if (menu.hungry) text.withStyle(ChatFormatting.RED)
+        text(graphics, text, EATS_X, NANITES_Y + 3)
+        if (mouseX - leftPos !in EATS_X until EATS_X + font.width(text) || mouseY - topPos !in NANITES_Y until NANITES_Y + 13) return
+        graphics.setTooltipForNextFrame(font, font.split(Component.translatable("gui.femtocraft.hive.food.$kind.tip"), 180), mouseX, mouseY)
     }
 
     private fun nanites(archetype: String, amount: Int, capacity: Int): Component = Component.translatable("gui.femtocraft.hive.nanites", kindName(archetype), amount, capacity)
@@ -164,7 +221,7 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
         val capacity = HiveBlockEntity.BRED_CAPACITY
         val label = if (archetype == null) Component.translatable("gui.femtocraft.hive.bred", 0, capacity) else nanites(archetype, first?.amount ?: 0, capacity)
         text(graphics, label, BRED_X, NANITES_Y + 3)
-        if (mouseX - leftPos !in BRED_X until WIDTH - 8 - BUTTON_W || mouseY - topPos !in NANITES_Y until NANITES_Y + 13) return
+        if (mouseX - leftPos !in BRED_X until EATS_X || mouseY - topPos !in NANITES_Y until NANITES_Y + 13) return
         val lines = menu.bred.map { Component.translatable("gui.femtocraft.hive.bred.kind", kindName(it.archetype), it.amount) } +
             Component.translatable("gui.femtocraft.hive.bred.tip").withStyle(ChatFormatting.GRAY)
         graphics.setTooltipForNextFrame(font, lines.map { it.visualOrderText }, mouseX, mouseY)
@@ -175,7 +232,9 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
         HiveStatus.UNCLAIMED -> Component.translatable("gui.femtocraft.hive.status.unclaimed")
         HiveStatus.SEARCHING -> Component.translatable("gui.femtocraft.hive.status.searching")
         HiveStatus.STUDYING -> Component.translatable("gui.femtocraft.hive.status.studying", menu.subjectName)
-        HiveStatus.NO_FUEL -> Component.translatable("gui.femtocraft.hive.status.no_fuel", menu.subjectName)
+        HiveStatus.FILLING -> Component.translatable("gui.femtocraft.hive.status.filling")
+        HiveStatus.NO_HOST -> Component.translatable("gui.femtocraft.hive.status.no_host")
+        HiveStatus.NO_NANITES -> Component.translatable("gui.femtocraft.hive.status.no_nanites", menu.core()?.archetypeName ?: "", menu.subjectName)
         HiveStatus.NOTHING_NEW -> Component.translatable("gui.femtocraft.hive.status.nothing")
         HiveStatus.LOCKED -> Component.translatable("gui.femtocraft.hive.status.locked")
     }
@@ -218,10 +277,11 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
     companion object {
         const val WIDTH = 256
         const val TREE_Y = 47
-        const val TREE_H = 82
-        const val NANITES_Y = TREE_Y + TREE_H + 5
+        const val TREE_H = 74
+        const val NANITES_Y = 135
+        const val EATS_X = 120
         const val BUTTON_W = 30
-        const val BRED_X = 119
+        const val BRED_X = 30
         const val HEIGHT = HiveMenu.INVENTORY_Y + 76 + 7
         const val PANEL_W = 130
     }

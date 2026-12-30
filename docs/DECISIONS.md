@@ -669,16 +669,26 @@ empty before), and the host screen shows the other trees with the aspects they n
 Built (plan milestone M2, the hive itself; one block, no swarming yet):
 
 - **The core** (`HiveCore`, a data component on `femtocraft:hive_core`): id, archetype, talents, generation, what it has
-  studied. Made by using a crafted hive core shell as a host: it takes the host's Archive nanites, over as many uses as
-  it needs, until it holds 50 (a base host stocks 10, so all at once was not possible).
+  studied. Made from a crafted hive core shell: put in a hive, it draws 50 Archive nanites, one a second, from a host of the
+  team within 8 blocks.
 - **The hive** (`HiveBlockEntity`): claimed on first use, like an Archive, and works for that player's team. It looks around
   itself, studies the subject worth most (`Hives.interest`: discoveries, then subjects new to the core, then repeats;
-  nearest first), and breeds nanites of its archetype. A study uses an Archive nanite per 100 ticks, from the hive or,
-  only for something new, from a team host within 8 blocks: a hive with nothing left to find does not eat its host.
+  nearest first), and breeds nanites of its archetype. A study uses a nanite per 100 ticks.
+- **Archive nanites are only the seed** (maintainer, 2026-12-30: turning Archive nanites into Growth ones did not feel
+  right). They fill the shell and pay for the study that founds the core, drawn straight from a host as they are needed:
+  no button to feed the hive and none stored in it. The host is wrapped in the same swarm as a subject being studied,
+  streaming to the hive, and the screen names them. A founded hive never takes them again.
+- **A founded hive lives on its own kind.** It breeds nanites out of matching material (`femtocraft:hive_food`: plants for
+  Growth, meat and hide for Fauna, metal for Industry; Energy hives draw power wirelessly) and studies with the nanites it
+  has bred, so taking them and letting it learn compete. What the team already knows is only studied while the hive holds
+  50, so there is something to take.
+- **Trees say what is clicked** (maintainer, 2026-12-30): a yellow frame always means a click would choose it, so only the
+  host's Archive tree has them. Hive trees show what the core has and what it gains by itself, a star marks talents from
+  rare subjects, and a key under each tree says so.
 - **Founding is gated by research**: `NaniteArchetype.unlockedBy` names a technology (`femtocraft:growth_hives` and so on,
   in `tools/technologies.json`). An archetype whose technology a datapack removed is not locked.
 - `HiveRegistry` keeps every claimed hive with its core, for machine links (L1) to read while the hive is unloaded.
-- All numbers are first guesses: 50 nanites a core, 1 per 100 ticks of study, 1 bred per 200 ticks, the technologies' levels.
+- All numbers are first guesses: 50 nanites a core, 1 per 100 ticks of study, 1 bred per 200 ticks, what each food gives, 200 power a nanite, the technologies' levels.
 
 Implementation plan (with the defaults it assumes for the open points below): [PLAN-HIVES-ARTS](PLAN-HIVES-ARTS.md).
 

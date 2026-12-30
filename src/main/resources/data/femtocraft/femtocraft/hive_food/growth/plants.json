@@ -1,0 +1,19 @@
+{
+  "archetype": "Growth",
+  "match": {
+    "item_tags": [
+      "c:crops",
+      "minecraft:small_flowers"
+    ],
+    "items": [
+      "minecraft:torchflower",
+      "minecraft:kelp",
+      "minecraft:bamboo",
+      "minecraft:vine",
+      "minecraft:sweet_berries",
+      "minecraft:brown_mushroom",
+      "minecraft:red_mushroom"
+    ]
+  },
+  "nanites": 2
+}

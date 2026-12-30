@@ -129,7 +129,7 @@ class HostScreen(menu: HostMenu, inventory: Inventory, title: Component) : Femto
 
             override fun look(id: Identifier): NodeLook? {
                 val talent = talents[id] ?: return null
-                if (!HostStrains.isHostTree(talent.archetype)) return hiveLook(talents, id, talent, teamAspects, aspects)
+                if (!HostStrains.isHostTree(talent.archetype)) return TalentTrees.hiveLook(talent, false, teamAspects, aspects)
                 return when (talents.state(id, strain)) {
                     TalentState.UNLOCKED -> NodeLook(talent.iconStack(), NodeState.DONE)
                     TalentState.AVAILABLE -> NodeLook(talent.iconStack(), if (talent.cost <= available) NodeState.AVAILABLE else NodeState.LOCKED, badge = talent.cost.toString())
@@ -139,15 +139,6 @@ class HostScreen(menu: HostMenu, inventory: Inventory, title: Component) : Femto
 
             override fun tooltip(id: Identifier): List<Component> = talentLines(talents, strain, id, available)
         }
-    }
-
-    /**
-     * A talent only hive cores have: the aspects it needs, each lit once the team has that much, in a yellow frame once
-     * the team's aspects could carry a core all the way to it. A taught one is never within reach that way.
-     */
-    private fun hiveLook(talents: Talents, id: Identifier, talent: Talent, teamAspects: Map<Identifier, Int>, aspects: Aspects): NodeLook {
-        val reachable = !talent.taught && Aspects.missing(talents.aspectsUsed(talents.path(id)), teamAspects).isEmpty()
-        return TalentTrees.hiveLook(talent, if (reachable) NodeState.AVAILABLE else NodeState.LOCKED, teamAspects, aspects)
     }
 
     /** A talent's name, description, effects, cost or state, and missing prerequisites. */
@@ -180,6 +171,7 @@ class HostScreen(menu: HostMenu, inventory: Inventory, title: Component) : Femto
 
     override fun extractContents(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
         val player = player() ?: return
+        TalentTrees.key(graphics, font, leftPos + 8, topPos + TREE_Y + TREE_H + 3, HostStrains.isHostTree(archetype.id))
         val points = Component.translatable("gui.femtocraft.host.points", HostStrains.available(player), HostStrains.earned(player))
         graphics.text(font, points, leftPos + WIDTH - 8 - font.width(points), topPos + 6, TEXT, false)
         val talents = talents()
@@ -214,8 +206,8 @@ class HostScreen(menu: HostMenu, inventory: Inventory, title: Component) : Femto
         const val WIDTH = 256
         const val TABS_Y = 18
         const val TREE_Y = TABS_Y + ArchetypeTabs.H + 4
-        const val TREE_H = 112
-        const val DETAILS_Y = TREE_Y + TREE_H + 5
+        const val TREE_H = 102
+        const val DETAILS_Y = TREE_Y + TREE_H + 15
         const val BUTTONS_Y = DETAILS_Y + 22
         const val HEIGHT = BUTTONS_Y + 14 + 6
         const val PANEL_W = 150

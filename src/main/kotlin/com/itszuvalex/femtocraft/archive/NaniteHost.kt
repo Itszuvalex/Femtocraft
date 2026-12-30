@@ -122,15 +122,18 @@ object NaniteHost {
     }
 
     /**
-     * Takes up to [amount] Archive nanites from [player] for a consumer at [target] and shows them flowing there
-     * ([FemtoParticles.naniteFlow]), as any machine fed by a host should. The nanites carry no talents: the machine works
+     * Takes up to [amount] Archive nanites from [player] for a consumer at [target] and shows them swarming
+     * around the player and flowing there ([FemtoParticles.naniteSwarm], [FemtoParticles.naniteFlow]), as any machine fed by a host should. The nanites carry no talents: the machine works
      * by [player]'s, read with [HostStrains.linkStat].
      *
      * @return Nanites taken.
      */
     fun drawTo(player: Player, amount: Int, level: ServerLevel, target: Vec3): Int {
         val taken = draw(player, amount)
-        if (taken > 0) FemtoParticles.naniteFlow(level, player.position().add(0.0, player.bbHeight * .6, 0.0), target, ARCHIVE_COLOR, 4 + 2 * taken)
+        if (taken > 0) {
+            FemtoParticles.naniteSwarm(level, player.boundingBox, ARCHIVE_COLOR, 4 + 2 * taken)
+            FemtoParticles.naniteFlow(level, player.position().add(0.0, player.bbHeight * .6, 0.0), target, ARCHIVE_COLOR, 4 + 2 * taken)
+        }
         return taken
     }
 

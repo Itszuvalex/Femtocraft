@@ -481,9 +481,9 @@ LANG = {
     "gui.femtocraft.host.not_host": "You are not a nanite host. Touch a crystal cluster with a bare hand to let the Archive in.",
     "gui.femtocraft.host.not_host.short": "not a host",
     "gui.femtocraft.host.excludes": "Only one of this and:",
-    "gui.femtocraft.host.hive_only": "For hive cores: needs these of your team's aspects",
-    "gui.femtocraft.host.hive_only.short": "For hive cores",
-    "gui.femtocraft.host.taught": "For hive cores: learned by studying something rare",
+    "gui.femtocraft.host.hive_only": "A hive grows this by itself, once your team has these aspects. Nothing to click",
+    "gui.femtocraft.host.hive_only.short": "Grown by hives",
+    "gui.femtocraft.host.taught": "A hive learns this by itself, from studying something rare. Nothing to click",
     "gui.femtocraft.host.tab.count": "%s of %s talents unlocked",
     "gui.femtocraft.host.effect": "%s %s",
     "gui.femtocraft.host.unlocked": "Unlocked",
@@ -569,15 +569,11 @@ LANG = {
     "gui.femtocraft.atmospheric.strikes": "Lightning strikes: %s",
     "gui.femtocraft.cryo.generation": "Generating %s DE/t",
     "tooltip.femtocraft.hive_core_shell": "Archive nanites: %s / %s",
-    "tooltip.femtocraft.hive_core_shell.use": "Use it as a nanite host to pour yours in",
+    "tooltip.femtocraft.hive_core_shell.use": "Put it in a hive: it draws on a nanite host nearby",
     "tooltip.femtocraft.hive_core.kind": "%s core %s",
     "tooltip.femtocraft.hive_core.archive": "Place it in a hive to found a strain",
     "tooltip.femtocraft.hive_core.talent": "  %s",
     "tooltip.femtocraft.hive_core.studied": "Subjects studied: %s",
-    "message.femtocraft.hive_core_shell.not_host": "The shell stays empty: you are not a nanite host",
-    "message.femtocraft.hive_core_shell.no_nanites": "You have no Archive nanites to give (%s / %s)",
-    "message.femtocraft.hive_core_shell.filled": "Archive nanites: %s / %s",
-    "message.femtocraft.hive_core_shell.done": "The shell closes. Something in it begins to think.",
     "message.femtocraft.hive.not_yours": "This hive belongs to another team",
     "message.femtocraft.hive.discovered": "Your hive has studied something new: %s (%s)",
     "message.femtocraft.hive.founded": "Your hive has taken its shape: a %s core",
@@ -588,16 +584,34 @@ LANG = {
     "gui.femtocraft.hive.status.unclaimed": "Unclaimed: use the hive",
     "gui.femtocraft.hive.status.searching": "Looking around...",
     "gui.femtocraft.hive.status.studying": "Studying: %s",
-    "gui.femtocraft.hive.status.no_fuel": "Needs Archive nanites: %s",
     "gui.femtocraft.hive.status.nothing": "Nothing new nearby",
     "gui.femtocraft.hive.status.locked": "What is nearby needs research",
+    "gui.femtocraft.hive.shell": "Core shell %s / %s",
+    "gui.femtocraft.hive.status.filling": "Drawing Archive nanites",
+    "gui.femtocraft.hive.status.no_host": "Needs a host with Archive nanites",
+    "gui.femtocraft.hive.status.no_nanites": "Needs %s nanites: %s",
+    "gui.femtocraft.hive.fed": "Archive nanites from %s",
+    "gui.femtocraft.hive.fed.none": "Runs on a nearby host's Archive nanites",
+    "gui.femtocraft.hive.eats": "Eats %s",
+    "gui.femtocraft.hive.needs": "Needs %s",
+    "gui.femtocraft.hive.power": "Power %s/%s",
+    "gui.femtocraft.hive.food.growth": "plants",
+    "gui.femtocraft.hive.food.growth.tip": "Growth nanites are made of growing things: seeds, saplings, leaves, flowers and crops, and best of all whole bales and blocks",
+    "gui.femtocraft.hive.food.fauna": "meat, hide",
+    "gui.femtocraft.hive.food.fauna.tip": "Fauna nanites are made of animals: feathers, eggs, bones, hide, wool, fish and meat",
+    "gui.femtocraft.hive.food.industry": "metal",
+    "gui.femtocraft.hive.food.industry.tip": "Industry nanites are made of metal: nuggets, raw ore and ingots",
+    "gui.femtocraft.hive.food.energy.tip": "Energy nanites are made of power. The hive draws it from a crystal mount in range",
+    "gui.femtocraft.talents.key.have": "Has",
+    "gui.femtocraft.talents.key.choose": "Click to choose",
+    "gui.femtocraft.talents.key.locked": "Locked",
+    "gui.femtocraft.talents.key.grows": "Gained by itself",
+    "gui.femtocraft.talents.key.taught": "Rare finds",
     "gui.femtocraft.hive.nanites": "%s %s/%s",
     "gui.femtocraft.hive.bred": "Bred %s/%s",
     "gui.femtocraft.hive.bred.kind": "%s nanites: %s",
     "gui.femtocraft.hive.bred.tip": "A hive breeds nanites of its core's kind",
     "message.femtocraft.hive.taken": "+%s %s nanites",
-    "gui.femtocraft.hive.feed": "Feed",
-    "gui.femtocraft.hive.feed.tip": "Give up to 10 of your Archive nanites to the hive: studies run on them",
     "gui.femtocraft.hive.take": "Take",
     "gui.femtocraft.hive.take.tip": "Take up to 10 of the bred nanites, shown at the left, into your body",
     "gui.femtocraft.hive.founding": "An Archive core takes the shape of the first thing it studies. Place the hive among what you want it to be:",
@@ -1238,6 +1252,20 @@ HIVE_SUBJECTS = {
     "energy/magma": ({"blocks": mc("magma_block")}, {"heat": 1}, founding("Energy")),
 }
 
+# What hives breed their nanites from, by archetype (data/femtocraft/femtocraft/hive_food): items, and nanites from one of
+# them. Energy hives draw power instead. First guesses.
+HIVE_FOODS = {
+    "growth/scraps": ("Growth", {"item_tags": ["c:seeds", "minecraft:saplings", "minecraft:leaves"]}, 1),
+    "growth/plants": ("Growth", {"item_tags": ["c:crops", "minecraft:small_flowers"], "items": mc("torchflower", "kelp", "bamboo", "vine", "sweet_berries", "brown_mushroom", "red_mushroom")}, 2),
+    "growth/bulk": ("Growth", {"items": mc("hay_block", "melon", "pumpkin", "dried_kelp_block", "nether_wart_block", "moss_block")}, 12),
+    "fauna/scraps": ("Fauna", {"items": mc("feather", "bone", "rotten_flesh", "string"), "item_tags": ["minecraft:eggs"]}, 1),
+    "fauna/hide": ("Fauna", {"items": mc("leather", "rabbit_hide"), "item_tags": ["minecraft:wool"]}, 2),
+    "fauna/meat": ("Fauna", {"item_tags": ["minecraft:meat", "minecraft:fishes"]}, 3),
+    "industry/nuggets": ("Industry", {"item_tags": ["c:nuggets"]}, 1),
+    "industry/raw_metal": ("Industry", {"item_tags": ["c:raw_materials"]}, 4),
+    "industry/ingots": ("Industry", {"item_tags": ["c:ingots"]}, 6),
+}
+
 # Talents of hive cores (the same files as TALENTS): archetype, prerequisites, icon, effects, aspects (None for a taught
 # talent, which a rare subject above teaches), exclusive group (None for none), name, description. First guesses:
 # Growth and Fauna have trees, Industry and Energy stubs.
@@ -1332,6 +1360,10 @@ def hives(lang):
     clear_json(folder)
     for key, (match, aspects, extra) in HIVE_SUBJECTS.items():
         write(os.path.join(folder, f"{key}.json"), {"match": match, **extra, "aspects": ids(aspects)})
+    folder = os.path.join(DATA, NS, "hive_food")
+    clear_json(folder)
+    for key, (archetype, match, nanites) in HIVE_FOODS.items():
+        write(os.path.join(folder, f"{key}.json"), {"archetype": archetype, "match": match, "nanites": nanites})
 
 
 def talents(lang):

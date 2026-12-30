@@ -10,6 +10,7 @@ import com.itszuvalex.femtocraft.hive.HiveBlockEntity
 import com.itszuvalex.femtocraft.hive.HiveContent
 import com.itszuvalex.femtocraft.hive.HiveCore
 import com.itszuvalex.femtocraft.hive.HiveCoreShellItem
+import com.itszuvalex.femtocraft.hive.HiveFoods
 import com.itszuvalex.femtocraft.hive.HiveMenu
 import com.itszuvalex.femtocraft.hive.HiveRecord
 import com.itszuvalex.femtocraft.hive.HiveRegistry
@@ -40,10 +41,13 @@ import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.Items
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.phys.BlockHitResult
+import net.minecraft.world.phys.Vec3
+import net.minecraft.server.level.ServerPlayer
 import java.util.UUID
 
 /**
@@ -58,14 +62,16 @@ object HiveGameTests {
         DevGameTests.test("hive_subjects_match_blocks_and_entities", body = ::matches)
         DevGameTests.test("discoveries_give_the_team_aspects_and_talents", body = ::discoveries)
         DevGameTests.test("hosts_cannot_unlock_hive_talents", body = ::hostsRefused)
-        DevGameTests.test("host_fills_a_core_shell_over_several_uses", body = ::shell)
+        DevGameTests.test("hive_fills_a_core_shell_from_a_host", body = ::shell)
         DevGameTests.test("archive_core_founds_growth_and_discovers_wheat", body = ::founds)
         DevGameTests.test("locked_archetype_is_not_founded", body = ::locked)
         DevGameTests.test("rare_subject_teaches_its_talent", body = ::teaches)
         DevGameTests.test("hive_studies_an_animal", body = ::animal)
         DevGameTests.test("hive_study_stops_when_the_subject_goes", body = ::vanishes)
-        DevGameTests.test("known_subjects_are_studied_on_the_hives_own_fuel", body = ::ownFuel)
-        DevGameTests.test("founded_hive_breeds_and_trades_nanites", body = ::breeds)
+        DevGameTests.test("hive_studies_with_its_own_nanites", body = ::ownNanites)
+        DevGameTests.test("founded_hive_breeds_and_gives_nanites", body = ::breeds)
+        DevGameTests.test("each_hive_eats_its_own_kind_of_food", body = ::foods)
+        DevGameTests.test("energy_hive_breeds_from_power", body = ::power)
         DevGameTests.test("hive_registry_follows_the_core", body = ::registry)
         DevGameTests.test("hive_store_round_trips", body = ::store)
         DevGameTests.test("hive_keeps_a_study_through_a_reload", body = ::reload)
@@ -153,13 +159,28 @@ object HiveGameTests {
         return player to ItszuLib.TEAMS.state.teamOf(player.uuid)!!.id
     }
 
-    /** A hive claimed by [player] with [core] in it and [fuel] Archive nanites. */
-    private fun hive(helper: GameTestHelper, player: Player, core: HiveCore?, fuel: Int = 50): HiveBlockEntity {
+    /** A hive claimed by [player] with [core] in it and, if the core has an archetype, [nanites] bred ones. */
+    private fun hive(helper: GameTestHelper, player: Player, core: HiveCore?, nanites: Int = 50): HiveBlockEntity {
         val be = helper.place<HiveBlockEntity>(HIVE, HiveContent.HIVE.get())
         be.claim(player.uuid)
         if (core != null) helper.assertTrue(be.seat(HiveCore.stack(core)), "the core goes in")
-        if (fuel > 0) be.tank.fill(NaniteRegistry.archive(fuel), true)
+        if (core?.isUnfounded == false && nanites > 0) be.tank.bred.fill(NaniteStack(core.archetype, nanites), true)
         return be
+    }
+
+    /** A host standing beside the hive, in the level (hives look for hosts among its players). */
+    private fun host(helper: GameTestHelper): Pair<ServerPlayer, UUID> {
+        @Suppress("DEPRECATION", "removal")
+        val player = helper.makeMockServerPlayerInLevel()
+        player.setGameMode(GameType.SURVIVAL)
+        player.snapTo(helper.absoluteVec(Vec3(3.0, 1.0, 4.5)))
+        ItszuLib.TEAMS.change { it.ensurePlayer(player.uuid, "hive_host") }
+        NaniteHost.contact(player)
+        return player to ItszuLib.TEAMS.state.teamOf(player.uuid)!!.id
+    }
+
+    private fun leave(helper: GameTestHelper, player: ServerPlayer) {
+        helper.level.server.playerList.remove(player)
     }
 
     private fun plant(helper: GameTestHelper, block: Block, ground: Block = Blocks.FARMLAND, at: BlockPos = SUBJECT) {
@@ -184,39 +205,52 @@ object HiveGameTests {
     private fun core(archetype: String, vararg talents: Identifier) = HiveCore(UUID.randomUUID(), archetype, talents.toList())
 
     private fun shell(helper: GameTestHelper) {
-        val (player, _) = player(helper, "hive_shell")
-        val item = HiveContent.HIVE_CORE_SHELL.get()
-        val hand = InteractionHand.MAIN_HAND
-        player.setItemInHand(hand, ItemStack(item))
-        item.use(helper.level, player, hand)
-        helper.assertValueEqual(HiveCoreShellItem.fill(player.getItemInHand(hand)), 0, "not a host: nothing goes in")
-        NaniteHost.contact(player)
-        item.use(helper.level, player, hand)
-        helper.assertValueEqual(HiveCoreShellItem.fill(player.getItemInHand(hand)), 10, "all the host had")
-        helper.assertValueEqual(NaniteHost.archiveNanites(player), 0, "the host's nanites are in the shell")
-        item.use(helper.level, player, hand)
-        helper.assertValueEqual(HiveCoreShellItem.fill(player.getItemInHand(hand)), 10, "nothing left to give")
+        val (player, _) = host(helper)
+        val be = hive(helper, player, null)
+        helper.assertTrue(be.seat(ItemStack(HiveContent.HIVE_CORE_SHELL.get())), "a shell goes in a hive")
+        repeat(3) { be.step(helper.level) }
+        helper.assertValueEqual(HiveCoreShellItem.fill(be.shell()), 0, "not at once")
+        be.step(helper.level)
+        helper.assertValueEqual(HiveCoreShellItem.fill(be.shell()), 1, "one nanite every 20 ticks")
+        helper.assertValueEqual(NaniteHost.archiveNanites(player), 9, "from the host")
+        helper.assertValueEqual(be.view.host, player.id, "clients know who feeds it")
+        run(helper, be, 60) { be.status == HiveStatus.NO_HOST }
+        helper.assertValueEqual(HiveCoreShellItem.fill(be.shell()), 10, "all the host had")
+        helper.assertValueEqual(be.view.host, -1, "nobody feeds it now")
+        val drops = be.shell().copy()
         NaniteHost.give(player, 45)
-        item.use(helper.level, player, hand)
-        val made = HiveCore.of(player.getItemInHand(hand))
-        helper.assertTrue(made != null && made.isUnfounded, "an Archive core")
+        run(helper, be, 200) { be.core() != null }
+        helper.assertTrue(be.core()!!.isUnfounded, "an Archive core")
         helper.assertValueEqual(NaniteHost.archiveNanites(player), 5, "it takes no more than it needs")
+        helper.assertValueEqual(HiveCoreShellItem.fill(drops), 10, "a shell taken out keeps what it has")
+        leave(helper, player)
         helper.succeed()
     }
 
     private fun founds(helper: GameTestHelper) {
-        val (player, team) = player(helper, "hive_founds")
+        val (player, team) = host(helper)
         unlock(helper, team, NaniteArchetypes.GROWTH)
         plant(helper, Blocks.WHEAT)
-        val be = hive(helper, player, HiveCore.fresh(), fuel = 10)
+        val be = hive(helper, player, HiveCore.fresh())
         run(helper, be, 60) { be.study != null }
         helper.assertValueEqual(be.study!!.subject, id("growth/wheat"), "the subject")
+        be.step(helper.level)
+        helper.assertValueEqual(be.view.host, player.id, "the host pays for it")
         val steps = run(helper, be, 200) { be.study == null }
-        helper.assertValueEqual(steps, 120, "600 ticks in steps of 5")
+        helper.assertValueEqual(steps, 119, "600 ticks in steps of 5, one done")
         helper.assertValueEqual(be.core()!!.archetype, "Growth", "archetype")
         helper.assertValueEqual(be.core()!!.studied, mapOf(id("growth/wheat") to 1), "studied")
-        helper.assertValueEqual(be.tank.fuel.amount, 4, "six nanites for 600 ticks")
+        helper.assertValueEqual(NaniteHost.archiveNanites(player), 4, "six nanites for 600 ticks")
         helper.assertValueEqual(Discoveries.aspects(player), mapOf(id("growth") to 1, id("harvest") to 1), "the team's aspects")
+
+        // From here it lives on its own kind.
+        plant(helper, Blocks.CARROTS)
+        be.step(helper.level)
+        helper.assertValueEqual(be.view.host, -1, "the host is let go")
+        run(helper, be, 60) { be.status == HiveStatus.NO_NANITES }
+        repeat(50) { be.step(helper.level) }
+        helper.assertValueEqual(NaniteHost.archiveNanites(player), 4, "a founded hive never takes the host's nanites")
+        leave(helper, player)
         helper.succeed()
     }
 
@@ -252,7 +286,7 @@ object HiveGameTests {
         helper.assertValueEqual(be.study!!.target.entity.orElse(null), cow.uuid, "the cow")
         be.step(helper.level)
         helper.assertValueEqual(be.view.entity, cow.id, "clients know which entity")
-        cow.snapTo(helper.absoluteVec(net.minecraft.world.phys.Vec3(2.5, 1.0, 2.5)))
+        cow.snapTo(helper.absoluteVec(Vec3(2.5, 1.0, 2.5)))
         run(helper, be, 200) { be.study == null }
         helper.assertTrue(TeamKnowledge.knows(player, Discoveries.CATEGORY, id("fauna/cow")), "the cow is discovered, wherever it went")
         helper.succeed()
@@ -278,46 +312,85 @@ object HiveGameTests {
         helper.succeed()
     }
 
-    private fun ownFuel(helper: GameTestHelper) {
-        val (player, team) = player(helper, "hive_fuel")
-        NaniteHost.contact(player)
-        TeamKnowledge.learn(helper.level.server, team, Discoveries.CATEGORY, id("growth/wheat"))
+    private fun ownNanites(helper: GameTestHelper) {
+        val (player, _) = player(helper, "hive_nanites")
         plant(helper, Blocks.WHEAT)
-        val be = hive(helper, player, core("Growth"), fuel = 0)
-        run(helper, be, 60) { be.status == HiveStatus.NOTHING_NEW }
-        helper.assertTrue(be.study == null, "nothing new, and no fuel of its own")
-        be.tank.fill(NaniteRegistry.archive(2), true)
-        run(helper, be, 60) { be.study != null }
-        run(helper, be, 60) { be.study == null }
-        helper.assertValueEqual(be.tank.fuel.amount, 0, "it used its own")
-        helper.assertTrue(id("growth/wheat") !in be.core()!!.studied, "and gave up when they ran out")
-
-        TeamKnowledge.forget(team, Discoveries.CATEGORY, id("growth/wheat"))
-        run(helper, be, 60) { be.status == HiveStatus.NO_FUEL }
+        val be = hive(helper, player, core("Growth"), nanites = 0)
+        run(helper, be, 60) { be.status == HiveStatus.NO_NANITES }
         helper.assertTrue(be.study != null, "something new waits for a nanite")
-        be.tank.fill(NaniteRegistry.archive(1), true)
-        be.step(helper.level)
-        helper.assertValueEqual(be.status.name, "STUDYING", "and goes on with one")
+        be.tank.bred.fill(NaniteStack("Growth", 6), true)
+        run(helper, be, 130) { be.study == null }
+        helper.assertValueEqual(be.tank.bred.amount, 0, "six of its own for 600 ticks")
+        helper.assertTrue(id("growth/wheat") in be.core()!!.studied, "studied")
+
+        be.tank.bred.fill(NaniteStack("Growth", HiveBlockEntity.KNOWN_RESERVE - 1), true)
+        repeat(100) { be.step(helper.level) }
+        helper.assertTrue(be.study == null && be.status == HiveStatus.NOTHING_NEW, "what the team knows waits for a reserve")
+        be.tank.bred.fill(NaniteStack("Growth", 1), true)
+        run(helper, be, 60) { be.study != null }
+        helper.assertTrue(TeamKnowledge.of(player).count(Discoveries.CATEGORY, id("growth/wheat")) == 1, "studied once so far")
         helper.succeed()
     }
 
     private fun breeds(helper: GameTestHelper) {
         val (player, _) = player(helper, "hive_breeds")
-        NaniteHost.contact(player)
-        val be = hive(helper, player, core("Fauna", id("fauna/regrowth")), fuel = 0)
+        val be = hive(helper, player, core("Fauna", id("fauna/regrowth")), nanites = 0)
+        repeat(50) { be.step(helper.level) }
+        helper.assertValueEqual(be.tank.bred.amount, 0, "nothing comes of nothing")
+        helper.assertTrue(be.hungry, "hungry")
+        helper.assertTrue(!be.food.canInsert(0, IItemStack.of(ItemStack(Items.WHEAT))), "it does not eat plants")
+        be.food.setSlot(0, IItemStack.of(ItemStack(Items.BEEF, 1)))
         repeat(41) { be.step(helper.level) }
         helper.assertValueEqual(be.tank.bred.contents(), listOf(NaniteStack("Fauna", 2)), "Regrowth breeds twice as fast: 2 in 200 ticks")
-        helper.assertTrue(!be.tank.canFill(NaniteStack("Fauna", 1)), "only Archive nanites go in")
-        helper.assertTrue(be.tank.drain(NaniteRegistry.archive(1), false).isEmpty, "fuel does not come out")
+        helper.assertTrue(be.food.get(0).isEmpty() && !be.hungry, "one meal lasts three nanites")
+        repeat(60) { be.step(helper.level) }
+        helper.assertValueEqual(be.tank.bred.amount, 3, "and no more")
+        helper.assertTrue(be.hungry, "hungry again")
+
+        helper.assertTrue(!be.tank.canFill(NaniteStack("Fauna", 1)) && !be.tank.canFill(NaniteRegistry.archive(1)), "no nanites go in")
         val menu = HiveMenu(1, player.inventory, be)
-        menu.dispatchAction(player, HiveMenu.ACTION_FEED, 0)
         menu.dispatchAction(player, HiveMenu.ACTION_TAKE, 0)
-        helper.assertValueEqual(be.tank.fuel.amount, 10, "fed by hand")
-        helper.assertValueEqual(PlayerNanites.tank(player).contents(), listOf(NaniteStack("Fauna", 2)), "the player's nanites")
+        helper.assertValueEqual(PlayerNanites.tank(player).contents(), listOf(NaniteStack("Fauna", 3)), "the player's nanites")
+        helper.assertValueEqual(be.tank.bred.amount, 0, "taken")
 
         be.slot.setSlot(0, IItemStack.of(HiveCore.stack(HiveCore.fresh())))
         repeat(50) { be.step(helper.level) }
         helper.assertValueEqual(be.tank.bred.amount, 0, "an Archive core breeds nothing")
+        helper.succeed()
+    }
+
+    private fun foods(helper: GameTestHelper) {
+        val access = helper.level.registryAccess()
+        val foods = HiveFoods.REGISTRY.of(access)
+        helper.assertValueEqual(HiveFoods.REGISTRY.problems(access), emptyList<String>(), "food problems")
+        fun eats(archetype: String, item: net.minecraft.world.item.Item, nanites: Int) = helper.assertValueEqual(foods.nanites(archetype, ItemStack(item)), nanites, "$archetype eats $item")
+        eats("Growth", Items.WHEAT_SEEDS, 1)
+        eats("Growth", Items.WHEAT, 2)
+        eats("Growth", Items.HAY_BLOCK, 12)
+        eats("Growth", Items.BEEF, 0)
+        eats("Fauna", Items.BEEF, 3)
+        eats("Fauna", Items.ROTTEN_FLESH, 1)
+        eats("Industry", Items.IRON_INGOT, 6)
+        eats("Archive", Items.WHEAT, 0)
+        val fed = HiveSubjects.REGISTRY.of(access).all.values.mapNotNullTo(sortedSetOf()) { it.founds.orElse(null) }
+            .filter { a -> !HiveBlockEntity.drinksPower(a) && foods.all.values.none { it.archetype == a } }
+        helper.assertValueEqual(fed, emptyList<String>(), "founded archetypes with nothing to eat")
+        helper.succeed()
+    }
+
+    private fun power(helper: GameTestHelper) {
+        val (player, _) = player(helper, "hive_power")
+        val be = hive(helper, player, core("Energy"), nanites = 0)
+        be.step(helper.level)
+        helper.assertTrue(be.hungry && be.leaf.isActive(), "it wants power")
+        helper.assertTrue(!be.food.canInsert(0, IItemStack.of(ItemStack(Items.IRON_INGOT))), "and eats nothing")
+        be.battery.setStorage(HiveBlockEntity.POWER_PER_NANITE)
+        repeat(41) { be.step(helper.level) }
+        helper.assertValueEqual(be.tank.bred.contents(), listOf(NaniteStack("Energy", 1)), "one nanite")
+        helper.assertValueEqual(be.battery.storage(), 0.0, "its power is used")
+        be.slot.setSlot(0, IItemStack.of(HiveCore.stack(core("Growth"))))
+        be.step(helper.level)
+        helper.assertTrue(!be.leaf.isActive(), "a Growth hive leaves the power network")
         helper.succeed()
     }
 
@@ -364,7 +437,7 @@ object HiveGameTests {
         helper.assertValueEqual(loaded.study!!, study, "the study")
         helper.assertValueEqual(loaded.core()!!, core, "the core")
         helper.assertValueEqual(loaded.owner!!, player.uuid, "the owner")
-        helper.assertValueEqual(loaded.tank.fuel.amount, be.tank.fuel.amount, "fuel")
+        helper.assertValueEqual(loaded.tank.bred.amount, be.tank.bred.amount, "nanites")
         helper.assertValueEqual(run(helper, loaded, 200) { loaded.study == null }, 90, "it goes on where it was")
         helper.succeed()
     }

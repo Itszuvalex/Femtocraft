@@ -1,0 +1,15 @@
+{
+  "archetype": "Fauna",
+  "match": {
+    "items": [
+      "minecraft:feather",
+      "minecraft:bone",
+      "minecraft:rotten_flesh",
+      "minecraft:string"
+    ],
+    "item_tags": [
+      "minecraft:eggs"
+    ]
+  },
+  "nanites": 1
+}

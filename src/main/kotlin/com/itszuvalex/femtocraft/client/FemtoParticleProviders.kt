@@ -1,6 +1,7 @@
 package com.itszuvalex.femtocraft.client
 
 import com.itszuvalex.femtocraft.core.FemtoParticles
+import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.particle.Particle
 import net.minecraft.client.particle.ParticleProvider
@@ -8,6 +9,7 @@ import net.minecraft.client.particle.SingleQuadParticle
 import net.minecraft.client.particle.SpriteSet
 import net.minecraft.core.particles.ColorParticleOption
 import net.minecraft.util.RandomSource
+import net.minecraft.world.phys.Vec3
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent
 
 /**
@@ -93,10 +95,20 @@ object FemtoParticleProviders {
             setSprite(sprites.get((age * 16 / lifetime) % 8, 7))
         }
 
+        /** Motes swarm around the player too: those close to the camera shrink away instead of covering the view. */
+        override fun getQuadSize(a: Float): Float {
+            val distance = Minecraft.getInstance().gameRenderer.mainCamera.position().distanceTo(Vec3(x, y, z))
+            return super.getQuadSize(a) * ((distance - NEAR) / (FAR - NEAR)).coerceIn(0.0, 1.0).toFloat()
+        }
+
         override fun getLayer(): Layer = Layer.TRANSLUCENT
 
         override fun getLightCoords(a: Float): Int = FULLBRIGHT
     }
+
+    /** Nanites are hidden within [NEAR] blocks of the camera and full size from [FAR]. */
+    private const val NEAR = .8
+    private const val FAR = 2.0
 
     private const val FULLBRIGHT = 0xF000F0
 }
