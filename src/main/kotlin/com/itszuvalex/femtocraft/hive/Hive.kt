@@ -100,7 +100,7 @@ enum class HiveStatus {
     /** A study waits for a nanite of the hive's own. */
     NO_NANITES,
 
-    /** The last look around found nothing worth a study now; it keeps looking. */
+    /** The last look around found nothing its kind studies; it keeps looking. */
     NOTHING_NEW,
 
     /** As [NOTHING_NEW], for an Archive core that found only subjects of archetypes its team has not unlocked. */
@@ -114,6 +114,12 @@ enum class HiveStatus {
 
     /** It needs a host's Archive nanites, but players turned feeding off ([HiveBlockEntity.feeds]). */
     FEED_OFF,
+
+    /** As [NOTHING_NEW], when its core has studied all that it found. */
+    ALL_STUDIED,
+
+    /** It found something its team knows, which waits until the hive holds [HiveBlockEntity.KNOWN_RESERVE] nanites. */
+    SAVING,
 }
 
 /** The thing being studied: the block at [pos], or the entity [entity] last seen there. */
@@ -202,12 +208,13 @@ class HiveTank(val bred: NaniteTank) : INaniteTank {
  *
  * Every [STEP_TICKS] ticks, with a core:
  * - It looks at the blocks around it a few at a time ([AreaSweep], as far as [TalentStats.STUDY_RADIUS]) and, at the end of
- *   each pass, at the animals, for the subject that would give it most ([Hives.interest]), of those the one it has studied least, of those the nearest.
+ *   each pass, at the animals, for the subject that would give it most ([Hives.interest]), of those the nearest. A core never studies a subject
+ *   again that it gets nothing more from.
  *   It leaves alone what players told it to: [skipped] subjects, and archetypes an Archive core must not become ([blockedKinds]).
  *   With studying turned off ([studies]) it does not look at all, and a study under way waits.
  * - It studies that for the subject's time ([TalentStats.STUDY_SPEED]), using one of the nanites it has bred every
- *   [TICKS_PER_NANITE] ticks of study. What the team already knows it only studies while it holds [KNOWN_RESERVE], so a hive
- *   with nothing left to find leaves nanites to take. A subject that goes away ends the study.
+ *   [TICKS_PER_NANITE] ticks of study. What the team already knows it only studies while it holds [KNOWN_RESERVE], so there
+ *   are nanites to take. A subject that goes away ends the study.
  * - A finished study is the core's ([Hives.studied]): it may found an Archive core or teach a talent. The first of a
  *   subject in the team is a discovery ([Discoveries]).
  * - A core that has its archetype breeds nanites of it, one every [BREED_TICKS] ticks ([TalentStats.BREED_RATE]), out of
@@ -289,8 +296,8 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
         private set
     private val sweep = AreaSweep(TalentStats.STUDY_RADIUS.base.toInt(), AreaSweep.Shape.SPHERE)
 
-    private class Candidate(val subject: Identifier, val target: HiveTarget, val interest: Interest, val times: Int, val distance: Double) {
-        fun beats(other: Candidate): Boolean = compareValuesBy(this, other, Candidate::interest, Candidate::times, Candidate::distance) < 0
+    private class Candidate(val subject: Identifier, val target: HiveTarget, val interest: Interest, val distance: Double) {
+        fun beats(other: Candidate): Boolean = compareValuesBy(this, other, Candidate::interest, Candidate::distance) < 0
     }
 
     /** When the core will swarm; null while it cannot gain a talent, or its last swarm is still loose. */
@@ -308,6 +315,7 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
     private var best: Candidate? = null
     private var sawLocked = false
     private var sawBlocked = false
+    private var sawStudied = false
 
     /** Ticks for which the studied entity has not been found: entities load after block entities do. */
     private var missing = 0
@@ -780,12 +788,15 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
             val found = best
             status = when {
                 found == null && sawBlocked -> HiveStatus.BLOCKED
+                found != null -> HiveStatus.SAVING
                 sawLocked -> HiveStatus.LOCKED
+                sawStudied -> HiveStatus.ALL_STUDIED
                 else -> HiveStatus.NOTHING_NEW
             }
             best = null
             sawLocked = false
             sawBlocked = false
+            sawStudied = false
             // What is not new waits until there are nanites to spare.
             if (found == null || (found.interest != Interest.NEW && own() < KNOWN_RESERVE)) return
             study = HiveStudy(found.subject, found.target, core.id)
@@ -804,7 +815,11 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
                 sawBlocked = true
                 return
             }
-            val candidate = Candidate(id, target, interest, core.studied[id] ?: 0, at.distanceToSqr(blockPos.center))
+            if (interest == Interest.STUDIED) {
+                sawStudied = true
+                return
+            }
+            val candidate = Candidate(id, target, interest, at.distanceToSqr(blockPos.center))
             if (best?.let(candidate::beats) != false) best = candidate
         }
 
@@ -813,7 +828,7 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
             val subject = subjects[study.subject]
             val interest = interest(study.subject)
             // The data, the team or what it has unlocked may have changed since the study started.
-            if (subject == null || interest == null || interest == Interest.LOCKED || interest == Interest.BLOCKED) return drop()
+            if (subject == null || interest == null || interest >= Interest.STUDIED) return drop()
             when (find(study)) {
                 Presence.GONE -> return drop()
                 Presence.UNKNOWN -> return
@@ -954,7 +969,7 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
         /** Ticks to draw one of a shell's nanites from a host. */
         const val SHELL_TICKS = 20
 
-        /** Bred nanites a hive keeps when all it could study is known already. */
+        /** Bred nanites a hive keeps rather than study what its team knows already. */
         const val KNOWN_RESERVE = 50
 
         /** Power an Energy hive makes a nanite of. */
@@ -976,7 +991,7 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
         private const val MIN_SWEEP = 64
 
         /** The last look around found nothing to do. */
-        private val WAITING = setOf(HiveStatus.NOTHING_NEW, HiveStatus.LOCKED, HiveStatus.BLOCKED)
+        private val WAITING = setOf(HiveStatus.NOTHING_NEW, HiveStatus.LOCKED, HiveStatus.BLOCKED, HiveStatus.ALL_STUDIED, HiveStatus.SAVING)
 
         @JvmField
         val SKIPPED: Codec<Map<Identifier, Component>> = Codec.unboundedMap(Identifier.CODEC, ComponentSerialization.CODEC)

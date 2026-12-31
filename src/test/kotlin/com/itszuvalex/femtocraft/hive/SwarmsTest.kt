@@ -70,9 +70,9 @@ class SwarmsTest {
     }
 
     @Test
-    fun History_FirstStudiesCountMoreThanRepeats() {
+    fun History_EverySubjectCountsAlike() {
         val shares = Swarms.history(core.copy(studied = mapOf(wheat to 100, cactus to 1)), subjects)
-        assertEquals(2.0 / 3, shares.getValue(harvest), 1e-9, "a hundred studies count twice one")
+        assertEquals(shares.getValue(thorn), shares.getValue(harvest), 1e-9, "repeats from older versions count for nothing")
     }
 
     @Test

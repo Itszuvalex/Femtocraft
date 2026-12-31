@@ -65,13 +65,13 @@ class HivesTest {
     }
 
     @Test
-    fun Interest_FoundedCore_DiscoveriesThenItsOwnFirstsThenRepeats() {
+    fun Interest_FoundedCore_DiscoveriesThenItsOwnFirstsAndNoRepeats() {
         assertEquals(Interest.NEW, interest(wheat, growth))
         assertEquals(Interest.FRESH, interest(wheat, growth, wheat))
-        assertEquals(Interest.REPEAT, interest(wheat, growth.withStudy(wheat), wheat))
+        assertEquals(Interest.STUDIED, interest(wheat, growth.withStudy(wheat), wheat))
         assertNull(interest(cow, growth, unlocked = setOf("Growth", "Fauna")), "another archetype's subject")
         assertNull(interest(id("gone"), growth))
-        assertTrue(Interest.NEW < Interest.FRESH && Interest.FRESH < Interest.REPEAT, "best first")
+        assertTrue(Interest.NEW < Interest.FRESH && Interest.FRESH < Interest.STUDIED, "best first")
     }
 
     @Test
@@ -83,7 +83,7 @@ class HivesTest {
     @Test
     fun Interest_RareSubject_NewUntilTheCoreHasItsTalentOrCannot() {
         assertEquals(Interest.NEW, interest(rose, growth.withStudy(rose), rose), "it can still teach")
-        assertEquals(Interest.REPEAT, interest(rose, growth.withStudy(rose).copy(talents = listOf(gift)), rose))
+        assertEquals(Interest.STUDIED, interest(rose, growth.withStudy(rose).copy(talents = listOf(gift)), rose))
         assertEquals(Interest.FRESH, interest(rose, growth.copy(talents = listOf(otherGift)), rose), "the other gift excludes it")
     }
 
