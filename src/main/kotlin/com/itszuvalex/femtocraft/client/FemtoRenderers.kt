@@ -278,6 +278,7 @@ object FemtoRenderers {
 
     class ChamberState : BlockEntityRenderState() {
         var home = false
+        var facing = net.minecraft.core.Direction.NORTH
         var time = 0f
         var color = FemtoTints.CHAMBER_DEFAULT
     }
@@ -296,6 +297,7 @@ object FemtoRenderers {
             super.extractRenderState(be, state, partialTicks, cameraPosition, breakProgress)
             val blockState = be.blockState
             state.home = blockState.hasProperty(FrameMultiblock.HOME) && blockState.getValue(FrameMultiblock.HOME)
+            state.facing = com.itszuvalex.itszulib.core.HorizontalFacing.front(blockState)
             state.time = time(be, partialTicks)
             val color = be.getModule(Modules.COLORABLE, null)?.getColor()
             state.color = if (color == null || FragDerivedColor.isNone(color)) FemtoTints.CHAMBER_DEFAULT else color.toInt() or OPAQUE
@@ -304,10 +306,14 @@ object FemtoRenderers {
         override fun submit(state: ChamberState, poseStack: PoseStack, collector: SubmitNodeCollector, camera: CameraRenderState) {
             if (!state.home) return
             val t = state.time * .05
+            poseStack.pushPose()
+            // Turned with the model, about the chamber's middle (clockwise from above, as toYRot counts from south).
+            rotateAbout(poseStack, Vector3f(1f, 0f, 1f), Vector3f(0f, 1f, 0f), 180f - state.facing.toYRot())
             // Hinges and axes relative to the chamber's centre (1, _, 1), as in v3.
             sprinkler(poseStack, collector, state, 1, Vector3f(1f, 2.9f, 1.6f), Vector3f(1f, 0f, 0f), (1 + Mth.sin(t)) * 20)
             sprinkler(poseStack, collector, state, 2, Vector3f(1 - .5196f, 2.9f, .7f), Vector3f(-.57735f, 0f, 1f), (1 + Mth.sin(t + 1)) * 20)
             sprinkler(poseStack, collector, state, 3, Vector3f(1 + .5196f, 2.9f, .7f), Vector3f(.57735f, 0f, 1f), -(1 + Mth.sin(t + 2)) * 20)
+            poseStack.popPose()
         }
 
         private fun sprinkler(poseStack: PoseStack, collector: SubmitNodeCollector, state: ChamberState, i: Int, hinge: Vector3f, axis: Vector3f, degrees: Float) {
@@ -337,8 +343,8 @@ object FemtoRenderers {
          */
         val groups = BooleanArray(ObjParts.FRAME_GROUPS.size)
 
-        /** On a building home frame: the machine's blocks (offset from the anchor, model parts) and how solid. */
-        val ghost = ArrayList<Pair<BlockPos, List<net.minecraft.client.renderer.block.dispatch.BlockStateModelPart>>>()
+        /** On a building home frame: the machine it becomes, and how solid. */
+        var ghost: MultiblockGhost? = null
         var ghostAlpha = 0f
 
         /** On a home frame still collecting: the lines of what it needs that show now. */
@@ -376,7 +382,7 @@ object FemtoRenderers {
                 val onBox = group.count { sides.getValue(it) }
                 state.groups[i] = if (group.length == 2) onBox == 2 else onBox >= 2
             }
-            state.ghost.clear()
+            state.ghost = null
             state.needs.clear()
             val multi = be.multiblock()
             if (membership.isHome && !be.clientBuilding && multi != null && cameraPosition.distanceToSqr(Vec3.atCenterOf(be.blockPos)) < NEEDS_RANGE * NEEDS_RANGE) {
@@ -384,14 +390,7 @@ object FemtoRenderers {
             }
             if (membership.isHome && be.clientBuilding && multi != null) {
                 val level = be.level as? net.minecraft.client.multiplayer.ClientLevel ?: return
-                val models = net.minecraft.client.Minecraft.getInstance().modelManager.blockStateModelSet
-                for (offset in multi.shape.slots.keys) {
-                    val machine = multi.machineState(offset == BlockPos.ZERO)
-                    val parts = ArrayList<net.minecraft.client.renderer.block.dispatch.BlockStateModelPart>()
-                    val at = be.blockPos.offset(offset)
-                    models.get(machine).collectParts(level, at, machine, net.minecraft.util.RandomSource.create(at.asLong()), parts)
-                    if (parts.isNotEmpty()) state.ghost += offset to parts
-                }
+                state.ghost = MultiblockGhost.of(level, multi, be.blockPos, be.clientFacing)
                 // Fades in as it builds, with a slow shimmer: nanites at work.
                 val progress = (be.clientProgress + partialTicks) / com.itszuvalex.femtocraft.industry.FrameState.BUILD_TIME
                 val shimmer = 0.08f * kotlin.math.sin(time(be, partialTicks) * 0.25f)
@@ -445,20 +444,8 @@ object FemtoRenderers {
                 if (state.groups[i]) draw(poseStack, collector, ObjParts.frame(group), -1, state.lightCoords)
             }
             if (state.needs.isNotEmpty()) submitNeeds(state, poseStack, collector, camera)
-            if (state.ghost.isEmpty()) return
-            // The machine taking shape inside the frames: its models, translucent, untinted, full bright.
-            val quad = com.mojang.blaze3d.vertex.QuadInstance()
-            quad.setColor(((state.ghostAlpha * 255).toInt() shl 24) or 0xFFFFFF)
-            quad.setLightCoords(FULL_BRIGHT)
-            quad.setOverlayCoords(OverlayTexture.NO_OVERLAY)
-            for ((offset, parts) in state.ghost) {
-                poseStack.pushPose()
-                poseStack.translate(offset.x.toFloat(), offset.y.toFloat(), offset.z.toFloat())
-                collector.submitCustomGeometry(poseStack, net.minecraft.client.renderer.rendertype.RenderTypes.translucentMovingBlock()) { pose, buffer ->
-                    for (part in parts) for (side in GHOST_SIDES) for (baked in part.getQuads(side)) buffer.putBakedQuad(pose, baked, quad)
-                }
-                poseStack.popPose()
-            }
+            // The machine taking shape inside the frames.
+            state.ghost?.submit(poseStack, collector, ((state.ghostAlpha * 255).toInt() shl 24) or 0xFFFFFF)
         }
 
         /**
@@ -517,7 +504,6 @@ object FemtoRenderers {
             private const val TICKS_PER_CHAR = 4f
             private const val LINE_STEP_TICKS = 40f
             private const val MARQUEE_GAP = "   "
-            private val GHOST_SIDES: List<net.minecraft.core.Direction?> = net.minecraft.core.Direction.entries + listOf(null)
         }
     }
 

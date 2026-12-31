@@ -136,6 +136,13 @@ object DevShowcase {
         Vec3(23.0, 4.0, -13.0) to Vec3(23.0, 3.0, -20.0),
         Vec3(23.0, 4.0, -13.0) to Vec3(23.0, 3.0, -20.0),
         Vec3(22.5, 7.0, -17.0) to Vec3(21.0, 4.9, -19.8),
+        // 64: the preview of a germination chamber about to be placed from frames (within a player's reach); 65: turned a quarter; 66: of a packed
+        // fluid reservoir; 67: of an item vault where it does not fit; 68: chambers facing north, east, south and west
+        Vec3(-0.8, 2.3, -34.0) to Vec3(0.5, -1.0, -30.9),
+        Vec3(-0.8, 2.3, -34.0) to Vec3(0.5, -1.0, -30.9),
+        Vec3(-0.8, 2.3, -34.0) to Vec3(0.5, -1.0, -30.9),
+        Vec3(9.2, 2.3, -34.0) to Vec3(10.5, -1.0, -30.9),
+        Vec3(25.0, 6.0, -32.0) to Vec3(25.0, 1.0, -39.0),
     )
 
     /** Views apart from the others, by number, so that adding to [VIEWS] does not move them. */
@@ -194,6 +201,9 @@ object DevShowcase {
     const val CHOOSING_VIEW = 58
     const val LINKS_VIEW = 56
     const val ARCS_VIEW = 61
+
+    /** Multiblocks about to be placed, turned, and placed facing each way. */
+    const val PLACING_VIEW = 64
 
     /** The colour tab (D32) and machines with their lights set. */
     const val LIGHTS_VIEW = 38
@@ -331,6 +341,7 @@ object DevShowcase {
         if (view >= AUTOCRAFTER_VIEW) autocrafterViews(p, level, view, viewTicks)
         if (view >= HIVES_VIEW) hiveViews(p, level, view, viewTicks)
         if (view >= ARCS_VIEW) arcViews(p, level, view, viewTicks)
+        if (view >= PLACING_VIEW && viewTicks == 1) placingViews(p, level, view)
         if ((ticks - BUILD_AT) % VIEW_TICKS != 0) return
         if (camera(view) == null) {
             if (camera(view - 1) != null) Femtocraft.LOGGER.info("SHOWCASE done")
@@ -691,6 +702,26 @@ object DevShowcase {
         archive(0, com.itszuvalex.femtocraft.archive.ArchiveStatus.RESEARCHING)
         archive(6, com.itszuvalex.femtocraft.archive.ArchiveStatus.NO_HOST)
         com.itszuvalex.femtocraft.archive.CodexItem.open(p)
+    }
+
+    /** What the player holds while the placement previews are looked at, and the chambers of the last view. */
+    private fun placingViews(p: ServerPlayer, level: ServerLevel, view: Int) {
+        p.closeContainer()
+        p.setGameMode(GameType.CREATIVE)
+        p.abilities.flying = true
+        p.onUpdateAbilities()
+        val stack = when (view) {
+            PLACING_VIEW, PLACING_VIEW + 1 ->
+                FrameItem.withSelection(net.minecraft.world.item.ItemStack(com.itszuvalex.femtocraft.industry.IndustryContent.FRAME_ITEM.get(), 64), FrameMultiblocks.GERMINATION_CHAMBER.id)
+            PLACING_VIEW + 2 -> net.minecraft.world.item.ItemStack(LogisticsContent.FLUID_RESERVOIR_ITEM.get())
+            PLACING_VIEW + 3 -> net.minecraft.world.item.ItemStack(LogisticsContent.ITEM_VAULT_ITEM.get())
+            else -> net.minecraft.world.item.ItemStack.EMPTY
+        }
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack)
+        com.itszuvalex.femtocraft.industry.MultiblockPlacement.setTurns(p, if (view == PLACING_VIEW + 1) 1 else 0)
+        if (view == PLACING_VIEW + 3) level.setBlockAndUpdate(BASE.offset(12, 0, -31), Blocks.STONE.defaultBlockState())
+        if (view == PLACING_VIEW + 4) listOf(net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.EAST, net.minecraft.core.Direction.SOUTH, net.minecraft.core.Direction.WEST)
+            .forEachIndexed { i, facing -> FrameMultiblocks.GERMINATION_CHAMBER.formAt(level, BASE.offset(20 + i * 3, -1, -40), facing) }
     }
 
     private fun look(p: ServerPlayer, view: Int) {

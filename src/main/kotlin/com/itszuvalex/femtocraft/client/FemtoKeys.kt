@@ -29,6 +29,14 @@ object FemtoKeys {
     @JvmField
     val HOST = screenKey("host", InputConstants.KEY_N, com.itszuvalex.femtocraft.host.HostMenu.SCREEN)
 
+    /** Turns the multiblock the player is about to place a quarter ([com.itszuvalex.femtocraft.industry.MultiblockPlacement]). */
+    @JvmField
+    val TURN_MULTIBLOCK = key(com.itszuvalex.femtocraft.industry.MultiblockPlacement.KEY, InputConstants.KEY_R) {
+        val player = Minecraft.getInstance().player ?: return@key
+        val turns = com.itszuvalex.femtocraft.industry.MultiblockPlacement.turn(player) ?: return@key
+        ClientPacketDistributor.sendToServer(com.itszuvalex.femtocraft.industry.TurnMultiblockPayload(turns))
+    }
+
     /**
      * A key named `key.femtocraft.<name>`, bound to [defaultKey] (a GLFW key code), running [onPress] for each press.
      */

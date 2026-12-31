@@ -28,6 +28,9 @@ import com.itszuvalex.itszulib.menu.MenuCore
 import com.mojang.serialization.Codec
 import net.minecraft.ChatFormatting
 import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
+import com.itszuvalex.itszulib.api.utility.DirectionUtil
+import com.itszuvalex.itszulib.core.HorizontalFacing
 import net.minecraft.core.component.DataComponentType
 import net.minecraft.network.chat.Component
 import net.minecraft.network.codec.ByteBufCodecs
@@ -41,7 +44,6 @@ import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.TooltipFlag
 import net.minecraft.world.item.component.TooltipDisplay
-import net.minecraft.world.item.context.BlockPlaceContext
 import net.minecraft.world.item.context.UseOnContext
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.Block
@@ -60,6 +62,10 @@ import java.util.function.Consumer
  * [FrameState]), and [shape] for the finished machine (shared state from [state]). Both are formed explicitly (by the
  * frame item and by finishing the build), and breaking any block destroys the rest; the shared state drops the
  * contents.
+ *
+ * A multiblock whose block has ItszuLib's [HorizontalFacing.FACING] can be turned while it is placed ([rotatable],
+ * [MultiblockPlacement]): all its blocks carry the facing, and its model turns about the structure's middle. The blocks
+ * it takes stay the same, so a rotatable multiblock must be as wide as it is deep (a game test checks).
  */
 class FrameMultiblock(
     val id: String,
@@ -104,20 +110,28 @@ class FrameMultiblock(
 
     fun canPlaceAt(level: Level, anchor: BlockPos): Boolean = takenLocations(anchor).all { level.getBlockState(it).canBeReplaced() }
 
-    /**
-     * Replaces the frames anchored at [anchor] with [block] and forms the machine (v3's `formMultiblockWithLocsAtLoc`).
-     * The frame structure is disbanded first, so replacing its blocks breaks nothing.
-     */
-    /** The machine's block state at its anchor ([home]) or elsewhere. */
-    fun machineState(home: Boolean): BlockState {
-        val state = block.defaultBlockState()
-        return if (state.hasProperty(HOME)) state.setValue(HOME, home) else state
+    /** Whether it has a front, which the player turns while placing it. */
+    val rotatable: Boolean get() = block.defaultBlockState().hasProperty(HorizontalFacing.FACING)
+
+    /** The machine's block state at its anchor ([home]) or elsewhere, its front towards [facing] if it has one. */
+    @JvmOverloads
+    fun machineState(home: Boolean, facing: Direction = DirectionUtil.DEFAULT_HORIZONTAL_FACING): BlockState {
+        var state = block.defaultBlockState()
+        if (state.hasProperty(HOME)) state = state.setValue(HOME, home)
+        if (state.hasProperty(HorizontalFacing.FACING)) state = state.setValue(HorizontalFacing.FACING, facing)
+        return state
     }
 
-    fun formAt(level: Level, anchor: BlockPos): Boolean {
+    /**
+     * Replaces the frames anchored at [anchor] with [block] and forms the machine (v3's `formMultiblockWithLocsAtLoc`),
+     * its front towards [facing] if it has one. The frame structure is disbanded first, so replacing its blocks breaks
+     * nothing.
+     */
+    @JvmOverloads
+    fun formAt(level: Level, anchor: BlockPos, facing: Direction = DirectionUtil.DEFAULT_HORIZONTAL_FACING): Boolean {
         val lvl = ILevel.of(level)
         lvl.getIBlockEntity(anchor)?.getModule(Modules.MULTIBLOCK_MEMBER, null)?.let { MultiblockManager.SERVER.disband(lvl, anchor, it) }
-        takenLocations(anchor).forEach { pos -> level.setBlockAndUpdate(pos, machineState(pos == anchor)) }
+        takenLocations(anchor).forEach { pos -> level.setBlockAndUpdate(pos, machineState(pos == anchor, facing)) }
         return MultiblockManager.SERVER.form(lvl, shape, anchor) != null
     }
 
@@ -234,6 +248,9 @@ class FrameState(val multiblock: FrameMultiblock, onChanged: Runnable) : IMultib
     var building = false
     var progress = 0
 
+    /** Where the machine's front will face, chosen when the frames were placed. */
+    var facing: Direction = DirectionUtil.DEFAULT_HORIZONTAL_FACING
+
     fun drops(): List<ItemStack> {
         val drops = ArrayList<ItemStack>()
         repeat(multiblock.numFrames) { drops += FrameItem.withSelection(ItemStack(IndustryContent.FRAME_ITEM.get()), multiblock.id) }
@@ -249,12 +266,14 @@ class FrameState(val multiblock: FrameMultiblock, onChanged: Runnable) : IMultib
         storage.serialize(output.child("Storage"))
         output.putBoolean("Building", building)
         output.putInt("BuildProgress", progress)
+        output.store("Facing", Direction.CODEC, facing)
     }
 
     override fun deserialize(input: ValueInput) {
         input.child("Storage").ifPresent(storage::deserialize)
         building = input.getBooleanOr("Building", false)
         progress = input.getIntOr("BuildProgress", 0)
+        facing = input.read("Facing", Direction.CODEC).filter { it.axis.isHorizontal }.orElse(DirectionUtil.DEFAULT_HORIZONTAL_FACING)
     }
 
     companion object {
@@ -314,10 +333,12 @@ class FrameBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(Indu
             val s = frameState()
             o.putBoolean("Building", s?.building == true)
             o.putInt("Progress", s?.progress ?: 0)
+            o.store("Facing", Direction.CODEC, s?.facing ?: DirectionUtil.DEFAULT_HORIZONTAL_FACING)
             o.putIntArray("Have", s?.let { st -> IntArray(st.needs.size, st::have) } ?: IntArray(0))
         }, { _, i ->
             clientBuilding = i.getBooleanOr("Building", false)
             clientProgress = i.getIntOr("Progress", 0).toFloat()
+            clientFacing = i.read("Facing", Direction.CODEC).orElse(DirectionUtil.DEFAULT_HORIZONTAL_FACING)
             clientHave = i.getIntArray("Have").orElse(IntArray(0))
         }))
         fragList.addTickableFragment(object : FragMultiblockTickable(part) {
@@ -349,6 +370,10 @@ class FrameBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(Indu
     var clientBuilding = false
         private set
     var clientProgress = 0f
+        private set
+
+    /** Client side, on the home frame: where the machine's front will face. */
+    var clientFacing: Direction = DirectionUtil.DEFAULT_HORIZONTAL_FACING
         private set
 
     /** Client side, on the home frame: how many of each requirement slot the frame holds (the floating list). */
@@ -392,7 +417,7 @@ class FrameBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(Indu
                 com.itszuvalex.femtocraft.core.FemtoParticles.sendNanite(level, at, com.itszuvalex.femtocraft.core.FemtoParticles.randomColor(level.random, 128))
             }
         }
-        if (s.progress >= FrameState.BUILD_TIME) multi.formAt(level, anchor)
+        if (s.progress >= FrameState.BUILD_TIME) multi.formAt(level, anchor, s.facing)
     }
 }
 
@@ -417,14 +442,13 @@ class FrameItem(properties: Properties) : Item(properties) {
         }
         val stack = context.itemInHand
         val multi = FrameMultiblocks.get(selection(stack)) ?: return InteractionResult.PASS
-        val clicked = context.clickedPos
-        val controller = if (level.getBlockState(clicked).canBeReplaced(BlockPlaceContext(context))) clicked else clicked.relative(context.clickedFace)
+        val controller = MultiblockPlacement.anchor(level, context.clickedPos, context.clickedFace)
         if (!multi.canPlaceAt(level, controller)) return InteractionResult.PASS
         val creative = player?.abilities?.instabuild == true
         if (!creative && stack.count < multi.numFrames) return InteractionResult.PASS
         if (level.isClientSide) return InteractionResult.SUCCESS
         if (!creative) stack.shrink(multi.numFrames)
-        place(level, controller, multi)
+        place(level, controller, multi, MultiblockPlacement.facing(player))
         level.playSound(null, controller, SoundEvents.STONE_BREAK, SoundSource.BLOCKS, 1f, 0.2f)
         return InteractionResult.SUCCESS
     }
@@ -443,6 +467,7 @@ class FrameItem(properties: Properties) : Item(properties) {
             for (need in multi.required()) {
                 builder.accept(Component.translatable("tooltip.femtocraft.frame.needs.item", need.count, need.hoverName).withStyle(ChatFormatting.DARK_GRAY))
             }
+            MultiblockPlacement.describe(multi, builder)
         }
     }
 
@@ -456,11 +481,16 @@ class FrameItem(properties: Properties) : Item(properties) {
         fun withSelection(stack: ItemStack, id: String): ItemStack = stack.also { it.set(SELECTION.get(), id) }
 
         /**
-         * Places the frame blocks of [multi] anchored at [anchor] and forms them.
+         * Places the frame blocks of [multi] anchored at [anchor] and forms them; the machine they build will face
+         * [facing].
          */
-        fun place(level: Level, anchor: BlockPos, multi: FrameMultiblock) {
+        @JvmOverloads
+        fun place(level: Level, anchor: BlockPos, multi: FrameMultiblock, facing: Direction = DirectionUtil.DEFAULT_HORIZONTAL_FACING) {
             multi.takenLocations(anchor).forEach { level.setBlockAndUpdate(it, IndustryContent.FRAME.get().defaultBlockState()) }
             MultiblockManager.SERVER.form(ILevel.of(level), multi.frameShape, anchor)
+            val home = level.getBlockEntity(anchor) as? FrameBlockEntity ?: return
+            home.frameState()?.facing = facing
+            home.markDirtyAndSync()
         }
     }
 }
