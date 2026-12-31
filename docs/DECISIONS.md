@@ -1003,7 +1003,8 @@ a consumer on one network and a producer on the other, with one small battery (2
   look at but harmless; the balancing block below is the answer to wanting both ways.
 - **Conduits attach to their plates** only: the pedestal's top and bottom, the sink's bottom. An arm to an open side would
   end in the air.
-- **Models** are v3's `power_pedestal` and `power_sink`, made for blocks it never finished. The sink's texture still had the
+- **Models** are v3's `power_pedestal` and `power_sink`, made for other blocks it never finished: placeholders, to be
+  replaced (maintainer). The sink's texture still had the
   guide lines of its UV map: `gen_obj.py` fills those of its cage from the texels beside them, and draws its sphere and
   rings in grey, as light. Which model is which gate, and the numbers and recipes, are proposed.
 
