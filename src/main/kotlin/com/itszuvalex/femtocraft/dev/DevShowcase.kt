@@ -178,6 +178,7 @@ object DevShowcase {
     @JvmStatic
     var viewTicks = 0
 
+    private const val BARE_FRAMES_VIEW = 6
     private const val FRAMES_VIEW = 9
     private const val SIDE_CONFIG_VIEW = 10
     private const val CODEX_VIEW = 11
@@ -261,6 +262,16 @@ object DevShowcase {
         val view = firstView + (ticks - BUILD_AT) / VIEW_TICKS
         // The side configuration view opens the crystal liquifier's screen, with its 3D side configuration panel, a
         // little after the view starts (once the client has the block entity).
+        // Frames for a multiblock that needs nothing but its frames, whose needs list is empty. They start building a tick
+        // after they are placed, so they are held back for two seconds: long enough for the client to draw them.
+        if (view == BARE_FRAMES_VIEW && (ticks - BUILD_AT) % VIEW_TICKS in MENU_DELAY..MENU_DELAY + 40) {
+            val at = BASE.offset(20, 0, 0)
+            if ((ticks - BUILD_AT) % VIEW_TICKS == MENU_DELAY) FrameItem.place(level, at, FrameMultiblocks.CRYSTAL_FOCUSING_CHAMBER)
+            (level.getBlockEntity(at) as? com.itszuvalex.femtocraft.industry.FrameBlockEntity)?.let {
+                it.frameState()?.building = false
+                it.markDirtyAndSync()
+            }
+        }
         if (view == SIDE_CONFIG_VIEW && (ticks - BUILD_AT) % VIEW_TICKS == MENU_DELAY) {
             p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY)
             (level.getBlockEntity(BASE.offset(LIQUIFIER)) as? com.itszuvalex.itszulib.api.adapters.IBlockEntity)?.getModule(com.itszuvalex.itszulib.api.Modules.MENU, null)

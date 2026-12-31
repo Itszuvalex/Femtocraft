@@ -480,6 +480,8 @@ object FemtoRenderers {
             val maxWidth = ((minOf(size.first, size.third) - MARGIN) / TEXT_SCALE).toInt()
             val maxLines = maxOf(1, ((size.second - MARGIN) / (LINE * TEXT_SCALE)).toInt())
             val needs = multi.requirementSlots()
+            // Some multiblocks take only their frames (the focusing chamber): nothing to list before they start building.
+            if (needs.isEmpty()) return
             val first = if (needs.size > maxLines) (time / LINE_STEP_TICKS).toInt() % (needs.size - maxLines + 1) else 0
             val shown = needs.indices.drop(first).take(maxLines)
             val counts = shown.associateWith { i ->

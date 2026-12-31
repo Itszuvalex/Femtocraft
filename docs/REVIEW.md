@@ -31,6 +31,7 @@ on the old behaviour.
 | F18 | `BlockCrystalsWorldgen` drops | Rolled crystals and dust on any removal, so creative breaking and `/setblock`/`/fill` gave free crystals | Drops come from the block's `getDrops` (survival breaking, explosions, `destroyBlock` with drops), keeping the cluster's color | game test `crystal_cluster_drops_nothing_when_replaced_or_creative_broken` |
 | F19 | Logistics chips (port) | Chips stacked to 1 while each chip recipe made 8, so crafting produced an invalid oversized stack | Blank chips stack to 64; writing a chip's data (settings, buffer) limits that chip to 1 (`Chips.write`), so used chips never merge and lose a buffer. Conduit chip slots still hold 1 | Found through the JEI recipe view |
 | F19 | Logistics chip recipes (port) | Each chip recipe made 8 chips, but chips stack to 1 (each carries its own settings and buffer), so a craft produced an invalid oversized stack | Each recipe makes 1 chip (`tools/gen_assets.py`) | Found through the JEI recipe view |
+| F20 | Frame needs list (port) | The floating list over frames took the widest of its counts, so drawing frames for a multiblock that needs only frames (the crystal focusing chamber) crashed the client in the tick before they start building | No list when nothing is needed | `runClient -Pshowcase=6` holds such frames in that state |
 
 ## Open
 
