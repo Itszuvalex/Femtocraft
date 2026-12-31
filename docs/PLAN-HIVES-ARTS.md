@@ -12,7 +12,7 @@ a special talent directly (decided 2026-12-30 over D29's talent library).
 talent bonuses from the hive it is linked to, one link per archetype of nanite it consumes; a host is a walking hive
 for the machines they feed directly. See [Nanite shells and hive links](#nanite-shells-and-hive-links).
 
-Built so far: H (H1 to H5), M0, M1, M2 and M3. M2 differs from the text below in a few places:
+Built so far: H (H1 to H5), M0, M1, M2, M3 and L1. M2 differs from the text below in a few places:
 
 - The core shell fills in the hive, from a host nearby. Archive nanites only build and found a core; after that a hive
   breeds from food of its kind (`HiveFoods`) or power, and studies with its own nanites (DECISIONS D29).
@@ -32,6 +32,15 @@ M3 follows [Swarming](#swarming), its numbers included (all still to be confirme
 - The hive's team is told in chat when it grows restless and when it swarms (with the place), instead of a line in the host
   overlay. The hive's screen says so too, and how long the pushed-out core has left.
 - Cores founded before M3 have no temperament.
+
+L1 follows [Nanite shells and hive links](#nanite-shells-and-hive-links), except:
+
+- No machine used hive nanites before it, so it gives three an optional use for them (DECISIONS D29): `NaniteBoost`.
+- Links are kept in a store of their own (`HiveLinks`, `hive_links.dat`) rather than on the machines, so that machines in
+  unloaded chunks count towards a hive's limit. There is no manager keyed by chunk: the registry is small enough to read.
+- An automatic link is only made once the machine holds nanites, and moves on when its hive stops working; a chosen one stays.
+- The Archive has no link: Archive cores have no talents, and its nanites come straight from a host.
+- Motes show the link as a job starts, not only while holding the Codex.
 
 The plan is split into milestones that each end in a working, tested state (`./gradlew build`
 and `./gradlew runGameTestServer` in both repos), sized for one pull request each.
@@ -549,7 +558,7 @@ Each is one pull request (ItszuLib first where it has a part), with game tests a
 | M0 (done) | Femtocraft | Nanite shells: `NaniteStack(archetype, amount)` with old-save decoding, `LINK` stat scope, Archive reads the host's talents, chip, vault, JEI and host screen updates, tests | |
 | M1 (done) | Femtocraft | Aspects and hive subject registries; talents onto H1; talent `aspects`, `exclusive_group` and `taught`; `Talents.affordable` and `learn`; `Discoveries.aspects`; `HIVE` stat scope; `gen_assets.py` tables (Growth, Fauna first-guess trees); problems logged; unit tests | H1, H2, H4 |
 | M2 | Femtocraft | Hive core item and component, shell crafting and filling, hive body block with core, study, fuel, discovery, founding, breeding; study particles and payload; hive screen (study, tree, aspects); `HiveRegistry` | M1, H3, H5 |
-| L1 | Femtocraft | Hive links: `HiveSource`, `HiveLinks` manager, `FragHiveLinks` on nanite-consuming machines, nearest-in-range default, Hive tab to choose, capacity, base stats without a link, registry-backed links in unloaded chunks | M0, M2 |
+| L1 (done) | Femtocraft | Hive links: `HiveSource`, `HiveLinks` manager, `FragHiveLinks` on nanite-consuming machines, nearest-in-range default, Hive tab to choose, capacity, base stats without a link, registry-backed links in unloaded chunks | M0, M2 |
 | M3 | Femtocraft | Swarming: readiness, window, weighted pick, copy, takeover, swarm cluster with expiry, catching, expiry in inventory; agitation effects | M2 |
 | M4 | Femtocraft | Codex discoveries and aspects; temperament and wild picks surfaced; progression mechanisms behind technologies; swarm vessel; swarm collector | M3 |
 | A1 | Femtocraft (+ ItszuLib H7 optional) | Microstructure registry, stacks, tank and module; subject entries for items; discovered microstructures | M1 |

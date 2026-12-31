@@ -31,6 +31,7 @@ import net.neoforged.neoforge.registries.DeferredHolder
  * machines they feed work by their Archive strain ([com.itszuvalex.femtocraft.host.HostStrains.linkStat]).
  */
 object NaniteHost {
+    // AI-DESIGN: host-body
     /** Archive nanites a host's body keeps itself stocked with, before talents ([HostStats.regenCap]). */
     const val REGEN_CAP = 10
 

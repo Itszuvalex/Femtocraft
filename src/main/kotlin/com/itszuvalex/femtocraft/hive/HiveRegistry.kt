@@ -34,7 +34,7 @@ data class HiveRecord(val pos: GlobalPos, val owner: UUID, val core: HiveCore) {
  * Every claimed hive that has a core, by position (`<world>/data/femtocraft/hives.dat`, a crash-safe ItszuLib store), kept
  * while its chunk is unloaded. A hive reports itself when its core changes and leaves when the core or the block goes
  * ([HiveBlockEntity]). A team's hives are those whose owner is in the team now, so they follow their owner between
- * teams. Machines linked to hives will read it (plan milestone L1), as will the Codex (M4).
+ * teams. Machines linked to hives read it ([HiveLinks]); the Codex will too (M4).
  */
 object HiveRegistry : StoreManager<Map<GlobalPos, HiveRecord>>(emptyMap()) {
     @JvmField

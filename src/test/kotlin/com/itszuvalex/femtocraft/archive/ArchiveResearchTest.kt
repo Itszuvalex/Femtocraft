@@ -12,12 +12,14 @@ private class FakePort(
     var needsItems: Boolean = false,
     var nanites: Int = 0,
     var keeps: Long = Long.MAX_VALUE,
+    var rate: Long = ArchiveState.RATE,
 ) : ResearchPort {
     var progress = 0L
     var changed = 0
 
     override fun focus(): Identifier? = focus
     override fun needsItems(tech: Identifier): Boolean = needsItems
+    override fun rate(): Long = rate
     override fun drawNanite(): Long = if (nanites > 0) ArchiveState.POINTS_PER_NANITE.also { nanites-- } else 0L
     override fun addProgress(tech: Identifier, amount: Long): Long = minOf(amount, keeps - progress).also { progress += it }
 }
@@ -72,6 +74,17 @@ class ArchiveResearchTest {
         assertEquals(0L, state.points)
         state.research(team, port) // empty: draws again
         assertEquals(3, port.nanites)
+    }
+
+    @Test
+    fun Research_FasterHost_SpendsTwiceAsMuchAStep() {
+        val port = FakePort(nanites = 2, rate = 2 * ArchiveState.RATE)
+        assertEquals(2 * ArchiveState.RATE, state.research(team, port), "the first nanite's points all go in one step")
+        assertEquals(2 * ArchiveState.RATE, state.research(team, port), "and the next step draws again")
+        assertEquals(0, port.nanites)
+        port.nanites = 1
+        port.rate = ArchiveState.RATE
+        assertEquals(ArchiveState.RATE, state.research(team, port), "back to the usual pace with another host")
     }
 
     @Test

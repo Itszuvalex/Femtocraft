@@ -80,6 +80,9 @@ interface ResearchPort {
      */
     fun drawNanite(): Long
 
+    /** Points a step the host last drawn from lets the Archive spend (their talents, [TalentStats.RESEARCH_RATE]). */
+    fun rate(): Long = ArchiveState.RATE
+
     /** Adds up to [amount] points to [tech]. @return How many it kept. */
     fun addProgress(tech: Identifier, amount: Long): Long
 }
@@ -94,8 +97,13 @@ private class LiveResearch(private val level: ServerLevel, private val team: UUI
         return remaining.points <= 0L && !remaining.complete
     }
 
+    private var rate = ArchiveState.RATE
+
+    override fun rate(): Long = rate
+
     override fun drawNanite(): Long {
         val host = hosts.firstOrNull { ItszuLib.TEAMS.state.teamOf(it.uuid)?.id == team } ?: return 0L
+        rate = Math.round(ArchiveState.RATE * HostStrains.linkStat(host, TalentStats.RESEARCH_RATE, NaniteArchetypes.ARCHIVE))
         return NaniteHost.drawTo(host, 1, level, center) * HostStrains.linkStat(host, TalentStats.RESEARCH_PER_NANITE, NaniteArchetypes.ARCHIVE).toLong()
     }
 
@@ -107,10 +115,10 @@ private class LiveResearch(private val level: ServerLevel, private val team: UUI
  * player's team, whichever that is now), and research points bought with nanites but not yet spent.
  *
  * Every Archive of a team works on the team's focus: the first technology of Femtocraft's tree in the team's research
- * queue that it can research now ([TechTree.focus]). Every [STEP_TICKS] ticks: if fewer than [RATE] points are
+ * queue that it can research now ([TechTree.focus]). Every [STEP_TICKS] ticks: if fewer than [rate] points are
  * buffered, it draws one Archive nanite from the nearest host of the team within [RADIUS] blocks
  * ([NaniteHost.nearbyHosts]) for the points that host's talents make it worth ([POINTS_PER_NANITE] without any,
- * [com.itszuvalex.femtocraft.host.TalentStats.RESEARCH_PER_NANITE]), then spends up to [RATE] points on the focus
+ * [com.itszuvalex.femtocraft.host.TalentStats.RESEARCH_PER_NANITE]), then spends up to [rate] points on the focus
  * ([TechTree.addProgress], which keeps what is not needed). Points left over go to the next focus. More Archives with
  * more hosts research faster; one host feeds about one Archive.
  *
@@ -121,6 +129,10 @@ class ArchiveState(private val onChanged: Runnable) : IMultiblockState {
     var owner: UUID? = null
         private set
     var points: Long = 0L
+        private set
+
+    /** Points spent a step: [RATE], as the talents of the host last drawn from change it. */
+    var rate: Long = RATE
         private set
 
     /** Research points computed by Archive Interfaces ([addComputed]), spent alongside the nanite points. */
@@ -194,7 +206,7 @@ class ArchiveState(private val onChanged: Runnable) : IMultiblockState {
 
     /**
      * One step of the accounting, apart from the game ([ResearchPort]): sets [status], buys points with a nanite when
-     * fewer than [RATE] are buffered, and spends them on the team's focus.
+     * fewer than a step's [rate] are buffered, and spends them on the team's focus.
      *
      * @return The progress made.
      */
@@ -208,10 +220,11 @@ class ArchiveState(private val onChanged: Runnable) : IMultiblockState {
             status = ArchiveStatus.NEEDS_ITEMS
             return 0L
         }
-        if (points < RATE) {
+        if (points < rate) {
             val bought = port.drawNanite()
             if (bought > 0L) {
                 points += bought
+                rate = port.rate()
                 onChanged.run()
             }
         }
@@ -222,7 +235,7 @@ class ArchiveState(private val onChanged: Runnable) : IMultiblockState {
         status = ArchiveStatus.RESEARCHING
         var used = 0L
         if (points > 0L) {
-            val spent = port.addProgress(tech, minOf(points, RATE))
+            val spent = port.addProgress(tech, minOf(points, rate))
             points -= spent
             used += spent
         }
@@ -245,16 +258,19 @@ class ArchiveState(private val onChanged: Runnable) : IMultiblockState {
     override fun serialize(output: ValueOutput) {
         owner?.let { output.store("Owner", UUIDUtil.CODEC, it) }
         output.putLong("Points", points)
+        output.putLong("Rate", rate)
         output.putLong("Computed", computedPoints)
     }
 
     override fun deserialize(input: ValueInput) {
         owner = input.read("Owner", UUIDUtil.CODEC).orElse(null)
         points = input.getLongOr("Points", 0L)
+        rate = input.getLongOr("Rate", RATE).coerceAtLeast(1L)
         computedPoints = input.getLongOr("Computed", 0L)
     }
 
     companion object {
+        // AI-DESIGN: archive-research
         const val STEP_TICKS = 20
         const val RATE = 5L
         const val POINTS_PER_NANITE = 10L
@@ -420,6 +436,7 @@ object ArchiveContent {
     @JvmField
     val MULTIBLOCK: FrameMultiblock = FrameMultiblocks.register(
         FrameMultiblock("archive", setOf(FrameMultiblocks.BASIC), Triple(3, 3, 3),
+            // AI-DESIGN: multiblock-costs
             { listOf(ItemStack(IndustryContent.CRACKLING_DUST.get(), 8), ItemStack(Items.GLASS, 9)) }, { ARCHIVE.get() }, ::ArchiveState),
     )
 

@@ -1,0 +1,13 @@
+{
+  "archetype": "Archive",
+  "prerequisites": [
+    "femtocraft:archive/frugal_metabolism"
+  ],
+  "cost": 5,
+  "icon": "minecraft:dried_kelp",
+  "effects": {
+    "femtocraft:regen_hunger": -0.3,
+    "femtocraft:regen_cap": 10
+  },
+  "exclusive_group": "archive_metabolism"
+}

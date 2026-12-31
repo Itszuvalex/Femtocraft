@@ -554,6 +554,26 @@ stack's `strain`, `v` and `talents` are ignored, and tanks merge stacks of one a
 hives come with the hives (L1).
 
 
+**A bigger Archive tree** (maintainer, 2026-12-31: accepted as a placeholder). There are 61 points to earn and the seven
+starter talents cost 11, so the tree grows to 21 talents in three branches (mind, body, hive), of which a host can hold at
+most 60 points' worth. The either/or pairs are exclusive groups, which the host screen now draws. Resets stay free. All of
+it is AI-made (mark `archive-talents`, [AI-DESIGN](AI-DESIGN.md)).
+
+- **Built (step 1):** Deep Thought (5; +5 research per nanite, 10 fewer stocked) or Flash of Insight (5; Archives spend the
+  host's points twice as fast, the new `LINK` stat `research_rate`), after Dense Thought. Fever (5; +50% breeding, +25%
+  hunger) or Long Fast (5; -30% hunger, +10 stocked), after Frugal Metabolism. Far Tether (3; +8 reach), after Long Tether.
+- **Step 2:** Machine Dreams (6, after Archival Mind; computed research costs 150 FLOPS a point near the host), Kept Colony
+  (6, after Expanded Vessel; keep half your nanites on death), Founder's Touch (3, after Long Tether; a core shell takes 35
+  nanites, still more than eating the core gives back). Final talents, one of the group (10 each): Unbroken Line (after
+  Machine Dreams; Archives draw from the host anywhere in the dimension) and Mending Swarm (after Kept Colony; +25%
+  breeding, and a nanite heals half a heart when hurt).
+- **Step 3**, once machines other than Archives can draw from a host: Many Hands (5; two more machines at once) or Strong
+  Hand (5; they work 25% faster), after Far Tether; Light Touch (6, after Far Tether; they use 20% fewer nanites); and the
+  third final talent, Walking Hive (10, after Light Touch; they keep the host's talents for a minute after the host leaves).
+
+An Archive spends at most 5 points a second from nanites (10 with Flash of Insight); the fastest steady host in this tree
+makes 5.
+
 ## D29. Nanite hives: discovery, aspects, strains as builds, swarming — OPEN (proposal, maintainer, 2026-10-09)
 
 The maintainer is not sold on talent points spent in a tree (D28) as how nanites improve, and proposed hives in the
@@ -726,6 +746,24 @@ Built (plan milestone M3, swarming; every number is a first guess, not confirmed
   there either.
 - Not built: triggering, preventing and collecting swarms, choosing who stays, and seeing the odds (M4).
 
+Built (plan milestone L1, machines linked to hives; every number is a first guess, not confirmed by the maintainer):
+
+- **What uses hive nanites** (maintainer, 2026-12-30: "Optional boost in three machines"; before this no machine used any).
+  The Nano Furnace and the Demolisher take Industry nanites and the Germination Chamber Growth ones. They work without
+  them as they always did. With them a job runs at 125% speed for the same power, and a nanite lasts for 60 seconds of
+  the machine's usual work. The linked hive's talents multiply the speed and lower the cost.
+- **One link per kind of nanite**, no falloff, and 4 machines a hive before talents, within 16 blocks. The machines that linked
+  first are the ones supported: when a swarm or another core lowers the limit, the last ones go without, and get it back
+  once there is room.
+- **Automatic, or chosen** (first proposed by the coordinator, not yet confirmed by the maintainer). A machine that holds nanites links to
+  the nearest hive of its team with room, keeps that link while it works, and looks for another when it does not. A
+  machine without nanites takes no place. Its Hive tab lists the hives in range to pick one, or none, and a choice is never undone
+  by the machine. The hive's screen lists its machines.
+- **Whose machine.** It links for the team of whoever placed it, or first opened its screen for a machine placed before
+  this or built from frames. Only that team's hives count.
+- **Seeing it.** As a job starts, a few motes fly from the hive to the machine.
+- Not built: crystals extending range (A4), and uses for Fauna and Energy nanites.
+
 Open: whether a full tree costs more than every aspect a team can discover, so a strain can never take everything
 (or whether this-or-that forks alone keep builds distinct); whether trees are direct or this-or-that, and whether a
 choice opens a different set of further talents (branches) or only decides that level (rows), proposed both, a few
@@ -736,7 +774,7 @@ agitated cloud and sound, and a line on the hive's screen); whether hives also a
 hive speeding up the crops it knows); whether a pushed-out core's timer runs in the inventory (proposed: yes, with a
 vessel item that pauses it); who may catch another team's swarm; whether cores record their generation and parent
 (the core could keep D5's `major.minor` version for this, now that stacks no longer carry it); whether a machine may
-link to another team's hive, and what a core holding talents beyond its team's aspects gives linked machines; what founds Utility and Military (their subjects are less obvious than plants or animals); which technologies
+link to another team's hive (L1: no), and what a core holding talents beyond its team's aspects gives linked machines; what founds Utility and Military (their subjects are less obvious than plants or animals); which technologies
 unlock which specializations; and what a study costs and how long it takes.
 
 ## D30. Nanite arts: conversion, the lattice, dissolution, vessels, constructs, integration — OPEN (proposal, maintainer, 2026-10-09)

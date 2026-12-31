@@ -13,6 +13,7 @@ import java.util.UUID
  * two keeps the hive. Pure; [HiveBlockEntity] does the waiting and the pushing out. All numbers are first guesses.
  */
 object Swarms {
+    // AI-DESIGN: swarm-numbers
     /** A hive that can swarm does so after between these many ticks (2 to 10 minutes), times [TalentStats.SWARM_WINDOW]. */
     const val MIN_WAIT = 2 * 60 * 20
     const val MAX_WAIT = 10 * 60 * 20

@@ -39,6 +39,7 @@ data class NaniteArchetype @JvmOverloads constructor(val id: String, val color: 
  */
 object NaniteArchetypes {
     @JvmField val ARCHIVE = NaniteArchetype(NaniteRegistry.ARCHIVE, 0x5AE6FF)
+    // AI-DESIGN: hive-technologies
     @JvmField val INDUSTRY = NaniteArchetype("Industry", 0xA05AE6, technology("industry_hives"))
     @JvmField val ENERGY = NaniteArchetype("Energy", 0x3C8CFF, technology("energy_hives"))
     @JvmField val GROWTH = NaniteArchetype("Growth", 0x5AD25A, technology("growth_hives"))

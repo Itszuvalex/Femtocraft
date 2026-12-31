@@ -118,14 +118,17 @@ object DevShowcase {
         // 49: a Growth hive told to skip something and not to feed, with its Skipped tab; 50: an Archive core kept from Growth
         Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
         Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
-        // 51: a restless Growth hive; 52: its screen; 53: after it swarmed, with the core pushed out beside it; 54: its screen
+        // 51: a restless Growth hive; 52: its screen, with what the swarm could bring pulsing; 53: after it swarmed, with the core pushed out beside it; 54: its screen
         Vec3(2.6, 1.9, -16.8) to Vec3(1.6, 0.5, -19.5),
         Vec3(2.6, 1.9, -16.8) to Vec3(1.6, 0.5, -19.5),
         Vec3(2.6, 1.9, -16.8) to Vec3(1.6, 0.5, -19.5),
         Vec3(2.6, 1.9, -16.8) to Vec3(1.6, 0.5, -19.5),
-        // 52 also shows what its swarm could bring, pulsing; 56: the same once that can be chosen; 57: with one chosen
         // 55: eating a hive core, with the warning (out of reach of the hives, which would take the click)
         Vec3(2.6, 1.9, -14.5) to Vec3(1.6, 1.4, -19.5),
+        // 56: a Nano Furnace's hive tab, linked to an Industry hive; 57: that hive's linked machines
+        Vec3(5.0, 3.2, -11.0) to Vec3(5.0, 0.3, -16.5),
+        Vec3(5.0, 3.2, -11.0) to Vec3(5.0, 0.3, -16.5),
+        // 58: a restless hive whose swarm can be chosen; 59: with a talent chosen
         Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
         Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
     )
@@ -169,6 +172,8 @@ object DevShowcase {
 
     /** The client holds use for the end of it ([DevShowcaseClient]). */
     const val EATING_VIEW = 55
+    private const val CHOOSING_VIEW = 58
+    const val LINKS_VIEW = 56
 
     /** The colour tab (D32) and machines with their lights set. */
     const val LIGHTS_VIEW = 38
@@ -559,8 +564,12 @@ object DevShowcase {
             swarming?.hastenSwarm(level)
         }
         if (view == HIVES_VIEW + 12 && t == MENU_DELAY) open(hive(1))
-        if (view == EATING_VIEW + 1 && t == 1) p.closeContainer()
-        if (view == EATING_VIEW + 1 && t == MENU_DELAY) {
+        if (view == LINKS_VIEW && t == 1) linkedMachines(p, level)
+        if (view == LINKS_VIEW && t == MENU_DELAY) open(BASE.offset(2, 0, -16))
+        if (view == LINKS_VIEW + 1 && t == 1) p.closeContainer()
+        if (view == LINKS_VIEW + 1 && t == MENU_DELAY) open(BASE.offset(5, 0, -17))
+        if (view == CHOOSING_VIEW && t == 1) p.closeContainer()
+        if (view == CHOOSING_VIEW && t == MENU_DELAY) {
             // The Fauna hive has not swarmed yet; it gets more to choose from.
             val team = com.itszuvalex.itszulib.ItszuLib.TEAMS.state.teamOf(p.uuid)?.id ?: return
             com.itszuvalex.itszulib.research.TechTree.unlock(level.server, team, com.itszuvalex.femtocraft.hive.Swarms.GUIDED)
@@ -569,7 +578,7 @@ object DevShowcase {
             }
             open(hive(5))
         }
-        if (view == EATING_VIEW + 2 && t == MENU_DELAY) (level.getBlockEntity(hive(5)) as? com.itszuvalex.femtocraft.hive.HiveBlockEntity)?.let { be ->
+        if (view == CHOOSING_VIEW + 1 && t == MENU_DELAY) (level.getBlockEntity(hive(5)) as? com.itszuvalex.femtocraft.hive.HiveBlockEntity)?.let { be ->
             com.itszuvalex.femtocraft.host.Talents.of(level.registryAccess()).inArchetype("Fauna").keys.sorted().any(be::choose)
         }
         if (view == EATING_VIEW && t == 1) {
@@ -580,13 +589,40 @@ object DevShowcase {
         }
     }
 
+    /** Two Industry hives, one of them with talents, and five furnaces with nanites around it. */
+    private fun linkedMachines(p: ServerPlayer, level: ServerLevel) {
+        fun id(path: String) = net.minecraft.resources.Identifier.fromNamespaceAndPath(Femtocraft.ID, path)
+        p.closeContainer()
+        for ((at, talents) in listOf(BASE.offset(5, 0, -17) to listOf("industry/hot_forge", "industry/true_bearings"), BASE.offset(12, 0, -16) to emptyList())) {
+            level.setBlockAndUpdate(at, com.itszuvalex.femtocraft.hive.HiveContent.HIVE.get().defaultBlockState())
+            val hive = level.getBlockEntity(at) as? com.itszuvalex.femtocraft.hive.HiveBlockEntity ?: continue
+            hive.claim(p.uuid)
+            hive.seat(com.itszuvalex.femtocraft.hive.HiveCore.stack(com.itszuvalex.femtocraft.hive.HiveCore(java.util.UUID.randomUUID(), "Industry", talents.map(::id), talents.size)))
+            hive.step(level)
+        }
+        com.itszuvalex.femtocraft.nanite.PlayerNanites.tank(p).let {
+            it.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Industry", 14), true)
+            com.itszuvalex.femtocraft.nanite.PlayerNanites.save(p, it)
+        }
+        for (x in listOf(2, 3, 7, 8, 10)) {
+            val at = BASE.offset(x, 0, -16)
+            level.setBlockAndUpdate(at, com.itszuvalex.femtocraft.industry.IndustryContent.NANO_FURNACE.get().defaultBlockState())
+            val furnace = level.getBlockEntity(at) as? com.itszuvalex.femtocraft.industry.NanoFurnaceBlockEntity ?: continue
+            furnace.hiveLinks.claim(p.uuid)
+            furnace.boost.tank.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Industry", 12), true)
+            furnace.battery.setStorage(4000.0)
+            furnace.inventory.setSlot(0, IItemStack.of(net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.RAW_IRON, 32)))
+            furnace.hiveLinks.look()
+        }
+    }
+
     private fun host(p: ServerPlayer, level: ServerLevel) {
         com.itszuvalex.femtocraft.archive.NaniteHost.contact(p)
         val team = com.itszuvalex.itszulib.ItszuLib.TEAMS.state.teamOf(p.uuid)?.id ?: return
         val techs = com.itszuvalex.itszulib.research.TechTree.of(level.registryAccess())
-        techs.inTree(com.itszuvalex.femtocraft.archive.ArchiveContent.TREE).filterValues { !it.unlockedByDefault }.keys.sorted().take(6)
+        techs.inTree(com.itszuvalex.femtocraft.archive.ArchiveContent.TREE).filterValues { !it.unlockedByDefault }.keys.sorted().take(14)
             .forEach { com.itszuvalex.itszulib.research.TechTree.unlock(level.server, team, it) }
-        for (path in listOf("deep_reservoir", "quickened_breeding", "dense_thought")) {
+        for (path in listOf("deep_reservoir", "quickened_breeding", "dense_thought", "flash_of_insight")) {
             com.itszuvalex.femtocraft.host.HostStrains.unlock(p, net.minecraft.resources.Identifier.fromNamespaceAndPath(Femtocraft.ID, "archive/$path"))
         }
         com.itszuvalex.femtocraft.archive.NaniteHost.draw(p, 4)

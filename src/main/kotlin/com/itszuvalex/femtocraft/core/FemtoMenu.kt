@@ -1,6 +1,7 @@
 package com.itszuvalex.femtocraft.core
 
 import com.itszuvalex.femtocraft.Femtocraft
+import com.itszuvalex.femtocraft.hive.MachineHives
 import com.itszuvalex.femtocraft.industry.ConfiguratorItem
 import com.itszuvalex.femtocraft.industry.ConfiguratorMode
 import com.itszuvalex.femtocraft.power.PowerNetworksView
@@ -37,6 +38,12 @@ abstract class FemtoMenu<T : BlockEntity>(type: MenuType<*>, containerId: Int, i
      */
     @JvmField
     val power: PowerNetworksView? = blockEntity?.takeIf(PowerNetworksView::hasPower)?.let { PowerNetworksView.addTo(this, it) }
+
+    /** The hive tab, for a machine that can use a hive's nanites. */
+    open val hives: MachineHives? get() = null
+
+    /** A menu with actions of its own overrides this, and one with [hives] too calls it for the rest. */
+    override fun handleAction(player: Player, action: Int, data: Int): Boolean = hives?.handle(player, action, data) ?: false
 
     init {
         enableSideConfig(blockEntity, sideConfigModes())

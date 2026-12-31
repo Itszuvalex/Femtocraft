@@ -38,6 +38,7 @@ import kotlin.math.min
  * A processor a mainframe runs: FLOPS per tick at full speed, the power each FLOP costs and the heat it gives off.
  */
 enum class ProcessorTier(val flopsPerTick: Double, val powerPerFlop: Double, val heatPerFlop: Double) {
+    // AI-DESIGN: computation
     /** The 1.7.10 alpha's Micro Logic Core: the first processor. */
     MICRO_LOGIC_CORE(20.0, 0.5, 0.01),
 
@@ -79,6 +80,7 @@ class MainframeHeat(var temperature: Double = DEFAULT_AMBIENT) {
     }
 
     companion object {
+        // AI-DESIGN: computation
         const val DEFAULT_AMBIENT = 20.0
         const val THROTTLE_START = 60.0
         const val MAX = 100.0

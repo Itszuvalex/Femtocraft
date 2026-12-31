@@ -344,7 +344,9 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
             override fun serializeTo(scope: NBTSerializationScope, output: ValueOutput) {}
             override fun deserialize(input: ValueInput, scope: NBTSerializationScope) {}
             override fun onRemove(level: ILevel, pos: BlockPos, blockStatePrev: BlockState) {
-                (level.toMinecraft() as? ServerLevel)?.let { HiveRegistry.remove(GlobalPos.of(it.dimension(), pos)) }
+                val at = (level.toMinecraft() as? ServerLevel)?.let { GlobalPos.of(it.dimension(), pos) } ?: return
+                HiveRegistry.remove(at)
+                HiveLinks.hiveGone(at)
             }
         })
         fragList.addFragment(FragSidedConfiguration(
@@ -937,6 +939,7 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
     }
 
     companion object {
+        // AI-DESIGN: hive-numbers
         const val STEP_TICKS = 5
 
         /** Ticks of study one Archive nanite pays for. */
@@ -1094,8 +1097,36 @@ class HiveMenu(containerId: Int, inventory: Inventory, be: HiveBlockEntity?) :
         addSync(MenuSync({ be?.feederName() ?: Component.empty() }, { feeder = it }, ComponentSerialization.STREAM_CODEC))
         addSync(MenuSync({ be?.tank?.bred?.contents() ?: emptyList() }, { bred = it }, NaniteMachineMenu.LIST))
         addSync(MenuSync({ Optional.ofNullable(be?.study?.subject) }, { subject = it.orElse(null) }, ByteBufCodecs.optional(Identifier.STREAM_CODEC).cast()))
+        addSync(MenuSync({ be?.let(::linkedMachines).orEmpty() }, { machines = it }, ByteBufCodecs.fromCodecWithRegistries(LinkedMachine.CODEC.listOf())))
         addSync(MenuSync({ be?.skipped ?: emptyMap() }, { skipped = it }, ByteBufCodecs.fromCodecWithRegistries(HiveBlockEntity.SKIPPED)))
         addSync(MenuSync({ be?.blockedKinds?.sorted() ?: emptyList() }, { blockedKinds = it.toSet() }, ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()).cast()))
+    }
+
+    /** The machines linked to the hive, oldest link first. */
+    var machines: List<LinkedMachine> = emptyList()
+        private set
+
+    /** A machine linked to the hive. @param supported Whether it gets the hive's talents: not if the hive has too many, or it is out of range. */
+    data class LinkedMachine(val pos: BlockPos, val name: Component, val supported: Boolean) {
+        companion object {
+            val CODEC: Codec<LinkedMachine> = RecordCodecBuilder.create { i ->
+                i.group(
+                    BlockPos.CODEC.fieldOf("pos").forGetter(LinkedMachine::pos), ComponentSerialization.CODEC.fieldOf("name").forGetter(LinkedMachine::name),
+                    Codec.BOOL.fieldOf("supported").forGetter(LinkedMachine::supported),
+                ).apply(i, ::LinkedMachine)
+            }
+        }
+    }
+
+    private fun linkedMachines(be: HiveBlockEntity): List<LinkedMachine> {
+        val level = be.level as? ServerLevel ?: return emptyList()
+        val pos = GlobalPos.of(level.dimension(), be.blockPos)
+        val supported = HiveRegistry.state[pos]?.let { HiveLinks.supported(it, Talents.of(level.registryAccess())) }.orEmpty().toSet()
+        return HiveLinks.state.to(pos).map {
+            val at = it.machine.pos()
+            val near = it.machine.dimension() == level.dimension() && level.isLoaded(at)
+            LinkedMachine(at, if (near) level.getBlockState(at).block.name else Component.translatable("gui.femtocraft.hive.machines.unloaded"), it in supported)
+        }
     }
 
     /** The core in the slot. */

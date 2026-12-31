@@ -73,6 +73,7 @@ data class HiveCore @JvmOverloads constructor(
      * Archive nanites a host who eats this core gets back ([HiveCoreItem]): half of what its shell was filled with. A core
      * made by a swarm was never filled, so it gives none; otherwise breeding cores would breed Archive nanites.
      */
+    // AI-DESIGN: core-eating
     val eatenNanites: Int get() = if (parent == null) HiveCoreShellItem.COST / 2 else 0
 
     /** Experience a host who eats this core gets: for each subject it studied itself, not for those it was born with. */
@@ -102,6 +103,7 @@ data class HiveCore @JvmOverloads constructor(
     fun stat(stat: TalentStat, all: Talents): Double = all.stat(stat, talents)
 
     companion object {
+        // AI-DESIGN: core-eating
         /** What each subject a core studied is worth to who eats it. A first guess. */
         const val EXPERIENCE_PER_SUBJECT = 3
 
@@ -255,6 +257,7 @@ class HiveCoreShellItem(properties: Properties) : Item(properties) {
     }
 
     companion object {
+        // AI-DESIGN: hive-numbers
         /** Archive nanites a core is made of. A first guess. */
         const val COST = 50
 

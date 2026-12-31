@@ -150,6 +150,7 @@ object FrameMultiblocks {
     val CRYSTAL_FOCUSING_CHAMBER = register(FrameMultiblock("crystal_focusing_chamber", setOf(BASIC), Triple(2, 2, 2),
         { listOf() }, { IndustryContent.CRYSTAL_FOCUSING_CHAMBER.get() }, ::FocusingState))
 
+    // AI-DESIGN: multiblock-costs
     // Storage multiblocks (logistics). Costs are placeholders until the storage technologies are designed.
     @JvmField
     val ITEM_VAULT = register(FrameMultiblock("item_vault", setOf(BASIC), Triple(3, 3, 3),
