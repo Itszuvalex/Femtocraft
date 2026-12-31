@@ -182,6 +182,7 @@ object Autocrafter {
      */
     const val BUFFERED_CRAFTS = 4
 
+    // AI-DESIGN: autocrafter-costs
     /** FLOPS and power per craft (proposed). */
     const val FLOPS_PER_CRAFT = 100.0
     const val POWER_PER_CRAFT = 40.0

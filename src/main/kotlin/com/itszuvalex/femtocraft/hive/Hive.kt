@@ -909,6 +909,7 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
     }
 
     companion object {
+        // AI-DESIGN: hive-numbers
         const val STEP_TICKS = 5
 
         /** Ticks of study one Archive nanite pays for. */

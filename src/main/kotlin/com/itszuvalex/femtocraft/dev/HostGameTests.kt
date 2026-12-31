@@ -44,6 +44,7 @@ object HostGameTests {
     fun register() {
         DevGameTests.test("host_talents_load_from_data", body = ::talentsLoad)
         DevGameTests.test("host_unlocks_talents_with_research_points", body = ::unlocks)
+        DevGameTests.test("host_talent_pairs_exclude_each_other", body = ::pairs)
         DevGameTests.test("host_bred_nanites_are_plain_shells", body = ::plainShells)
         DevGameTests.test("old_nanite_saves_load_as_plain_shells", body = ::oldSaves)
         DevGameTests.test("archive_reads_the_talents_of_the_host_it_draws_from", body = ::archiveReadsTalents)
@@ -69,7 +70,7 @@ object HostGameTests {
     private fun talentsLoad(helper: GameTestHelper) {
         val talents = Talents.of(helper.level.registryAccess())
         val archive = talents.inArchetype(NaniteArchetypes.ARCHIVE.id)
-        helper.assertTrue(archive.size >= 7, "the Archive tree loaded, ${archive.size} talents")
+        helper.assertTrue(archive.size >= 12, "the Archive tree loaded, ${archive.size} talents")
         helper.assertTrue(talents.problems().isEmpty(), "no data problems: ${talents.problems()}")
         helper.assertValueEqual(talents.layout(NaniteArchetypes.ARCHIVE.id).positions.size, archive.size, "every talent laid out")
         helper.assertTrue(NaniteArchetypes.ALL.all { NaniteRegistry.isKnown(NaniteStack(it.id, 1)) },
@@ -94,6 +95,21 @@ object HostGameTests {
 
         val stranger = helper.makeMockPlayer(GameType.SURVIVAL)
         helper.assertValueEqual(HostStrains.unlock(stranger, DEEP_RESERVOIR).label(), "NOT_HOST", "only hosts have strains")
+        helper.succeed()
+    }
+
+    /** Of an either/or pair a host has one, until a reset. */
+    private fun pairs(helper: GameTestHelper) {
+        val (player, team) = host(helper, "host_pairs")
+        research(helper, team, 13)
+        val deep = talent("deep_thought")
+        val flash = talent("flash_of_insight")
+        for (t in listOf(QUICKENED, DENSE, flash)) helper.assertValueEqual(HostStrains.unlock(player, t).label(), "OK", "$t")
+        helper.assertValueEqual(HostStrains.linkStat(player, TalentStats.RESEARCH_RATE, NaniteArchetypes.ARCHIVE), 2.0, "twice the pace")
+        helper.assertValueEqual(HostStrains.unlock(player, deep).label(), "EXCLUDED", "the other of the pair, though there are points for it")
+        HostStrains.reset(player, NaniteArchetypes.ARCHIVE.id)
+        for (t in listOf(DEEP_RESERVOIR, QUICKENED, DENSE, deep)) helper.assertValueEqual(HostStrains.unlock(player, t).label(), "OK", "$t after a reset")
+        helper.assertValueEqual(HostStats.of(player).regenCap, NaniteHost.REGEN_CAP, "Deep Thought takes back what Deep Reservoir gave")
         helper.succeed()
     }
 

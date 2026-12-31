@@ -1,0 +1,13 @@
+{
+  "archetype": "Archive",
+  "prerequisites": [
+    "femtocraft:archive/dense_thought"
+  ],
+  "cost": 5,
+  "icon": "minecraft:lapis_lazuli",
+  "effects": {
+    "femtocraft:research_per_nanite": 5,
+    "femtocraft:regen_cap": -10
+  },
+  "exclusive_group": "archive_thought"
+}

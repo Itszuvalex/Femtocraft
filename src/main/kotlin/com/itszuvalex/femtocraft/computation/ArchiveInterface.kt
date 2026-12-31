@@ -43,6 +43,7 @@ class ArchiveJob(private val archive: () -> ArchiveState?) : Distributable {
     override fun remove(amount: Double): Double = 0.0
 
     companion object {
+        // AI-DESIGN: computation
         /** FLOPS per research point. A host's nanite gives 10 points; four Micro Logic Cores make about 8 a second. */
         const val FLOPS_PER_POINT = 200.0
 

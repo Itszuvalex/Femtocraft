@@ -127,6 +127,7 @@ class ItemVaultState(onChanged: Runnable) : PackedState {
 
     companion object {
         /** Nine slots per block. */
+        // AI-DESIGN: vault-sizes
         const val SLOTS = 27 * 9
     }
 }
@@ -180,6 +181,7 @@ class FluidReservoirState(onChanged: Runnable) : PackedState {
 
     companion object {
         const val TANKS = 4
+        // AI-DESIGN: vault-sizes
         const val CAPACITY = 64_000
 
         /** A change of at least this much syncs at once; smaller ones wait for [SYNC_TICKS]. */
@@ -227,6 +229,7 @@ class NaniteVaultState(onChanged: Runnable) : PackedState {
     }
 
     companion object {
+        // AI-DESIGN: vault-sizes
         const val VOLUME = 10_000
     }
 }

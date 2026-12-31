@@ -568,9 +568,9 @@ object DevShowcase {
         com.itszuvalex.femtocraft.archive.NaniteHost.contact(p)
         val team = com.itszuvalex.itszulib.ItszuLib.TEAMS.state.teamOf(p.uuid)?.id ?: return
         val techs = com.itszuvalex.itszulib.research.TechTree.of(level.registryAccess())
-        techs.inTree(com.itszuvalex.femtocraft.archive.ArchiveContent.TREE).filterValues { !it.unlockedByDefault }.keys.sorted().take(6)
+        techs.inTree(com.itszuvalex.femtocraft.archive.ArchiveContent.TREE).filterValues { !it.unlockedByDefault }.keys.sorted().take(14)
             .forEach { com.itszuvalex.itszulib.research.TechTree.unlock(level.server, team, it) }
-        for (path in listOf("deep_reservoir", "quickened_breeding", "dense_thought")) {
+        for (path in listOf("deep_reservoir", "quickened_breeding", "dense_thought", "flash_of_insight")) {
             com.itszuvalex.femtocraft.host.HostStrains.unlock(p, net.minecraft.resources.Identifier.fromNamespaceAndPath(Femtocraft.ID, "archive/$path"))
         }
         com.itszuvalex.femtocraft.archive.NaniteHost.draw(p, 4)

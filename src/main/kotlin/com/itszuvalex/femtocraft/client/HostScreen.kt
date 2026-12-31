@@ -102,6 +102,10 @@ class HostScreen(menu: HostMenu, inventory: Inventory, title: Component) : Femto
             val p = player() ?: return@StatRow Component.literal("-")
             Component.literal(TalentStats.RESEARCH_PER_NANITE.format(HostStrains.linkStat(p, TalentStats.RESEARCH_PER_NANITE, NaniteArchetypes.ARCHIVE)))
         }, PANEL_W)
+        rows += StatRow(Component.translatable("gui.femtocraft.host.body.research_rate"), {
+            val p = player() ?: return@StatRow Component.literal("-")
+            Component.literal(TalentStats.RESEARCH_RATE.format(HostStrains.linkStat(p, TalentStats.RESEARCH_RATE, NaniteArchetypes.ARCHIVE)))
+        }, PANEL_W)
         return Column(rows, gap = 3)
     }
 
@@ -130,10 +134,12 @@ class HostScreen(menu: HostMenu, inventory: Inventory, title: Component) : Femto
             override fun look(id: Identifier): NodeLook? {
                 val talent = talents[id] ?: return null
                 if (!HostStrains.isHostTree(talent.archetype)) return TalentTrees.hiveLook(talent, false, teamAspects, aspects)
+                val group = talent.exclusiveGroup.orElse(null)
+                val excluded = talents.excludedBy(id, strain.talents(talent.archetype)) != null
                 return when (talents.state(id, strain)) {
-                    TalentState.UNLOCKED -> NodeLook(talent.iconStack(), NodeState.DONE)
-                    TalentState.AVAILABLE -> NodeLook(talent.iconStack(), if (talent.cost <= available) NodeState.AVAILABLE else NodeState.LOCKED, badge = talent.cost.toString())
-                    else -> NodeLook(talent.iconStack(), NodeState.LOCKED, badge = talent.cost.toString())
+                    TalentState.UNLOCKED -> NodeLook(talent.iconStack(), NodeState.DONE, exclusiveGroup = group)
+                    TalentState.AVAILABLE -> NodeLook(talent.iconStack(), if (!excluded && talent.cost <= available) NodeState.AVAILABLE else NodeState.LOCKED, badge = talent.cost.toString(), exclusiveGroup = group)
+                    else -> NodeLook(talent.iconStack(), NodeState.LOCKED, badge = talent.cost.toString(), exclusiveGroup = group)
                 }
             }
 
@@ -145,10 +151,11 @@ class HostScreen(menu: HostMenu, inventory: Inventory, title: Component) : Femto
     private fun talentLines(talents: Talents, strain: HostStrain, id: Identifier, available: Int): List<Component> {
         val talent = talents[id] ?: return emptyList()
         val state = talents.state(id, strain)
+        val excluding = talents.excludedBy(id, strain.talents(talent.archetype))
         val lines = ArrayList<Component>()
         lines += talent.displayName(id).copy().withStyle(when (state) {
             TalentState.UNLOCKED -> ChatFormatting.GREEN
-            TalentState.AVAILABLE -> ChatFormatting.YELLOW
+            TalentState.AVAILABLE -> if (excluding == null) ChatFormatting.YELLOW else ChatFormatting.GRAY
             else -> ChatFormatting.GRAY
         })
         lines += TalentTrees.details(talents, id, talent)
@@ -161,6 +168,7 @@ class HostScreen(menu: HostMenu, inventory: Inventory, title: Component) : Femto
             else -> lines += Component.translatable("gui.femtocraft.host.cost", talent.cost, available)
                 .withStyle(if (talent.cost <= available) ChatFormatting.YELLOW else ChatFormatting.RED)
         }
+        if (excluding != null) lines += Component.translatable("gui.femtocraft.host.excluded", talents[excluding]!!.displayName(excluding)).withStyle(ChatFormatting.RED)
         val missing = talent.prerequisites.filter { it !in strain.talents(talent.archetype) }
         if (state == TalentState.LOCKED && missing.isNotEmpty()) {
             lines += Component.translatable("gui.femtocraft.host.requires").withStyle(ChatFormatting.RED)

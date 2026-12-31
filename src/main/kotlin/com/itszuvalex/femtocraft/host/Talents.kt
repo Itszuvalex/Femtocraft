@@ -124,6 +124,7 @@ object TalentStats {
 
     private fun id(path: String) = Identifier.fromNamespaceAndPath(Femtocraft.ID, path)
 
+    // AI-DESIGN: talent-stats
     /** Archive nanites a host's body keeps itself stocked with. */
     @JvmField val REGEN_CAP = register(TalentStat(id("regen_cap"), TalentStat.Scope.HOST, 10.0, min = 1.0))
 
@@ -141,6 +142,9 @@ object TalentStats {
 
     /** Research points an Archive gets for one Archive nanite. */
     @JvmField val RESEARCH_PER_NANITE = register(TalentStat(id("research_per_nanite"), TalentStat.Scope.LINK, 10.0, min = 1.0))
+
+    /** How fast an Archive spends the points of a host's nanites (1 = 5 points a second). */
+    @JvmField val RESEARCH_RATE = register(TalentStat(id("research_rate"), TalentStat.Scope.LINK, 1.0, min = 0.2, percent = true))
 
     // Hives and links to them (DECISIONS D29). The Growth, Fauna, Industry and Energy trees change these; the hives and
     // machines that read them come with plan milestone L1.

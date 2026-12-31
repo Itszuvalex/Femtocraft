@@ -1,0 +1,54 @@
+# AI-made design choices
+
+Content, numbers and names an AI chose for Femtocraft so there was something to play. **All of it is a placeholder, to be
+replaced or confirmed by the maintainer** (maintainer, 2026-12-30). Art has its own list: [AI-ART.md](AI-ART.md).
+
+Each choice is marked where it lives with a comment, `AI-DESIGN: <mark>`, and `AiDesignTest` fails the build when this
+table and the marks differ. To see one, search for its mark.
+
+| Mark | What was chosen | What it builds on that is the maintainer's |
+|---|---|---|
+| `technology-costs` | Research points per technology level, and the icons | The technologies: names, descriptions, levels and prerequisites are the 1.7.10 alpha's |
+| `technology-items` | Items to hand in and rewards of three technologies | |
+| `hive-technologies` | The four technologies that unlock hives (Growth, Fauna, Industry, Energy; in `tools/technologies.json`) and where they sit in the tree | That specializations may be locked behind research |
+| `archive-talents` | Every talent of the Archive tree: name, text, effect, cost, order and either/or pairs | That hosts have a talent tree, paid with points from research |
+| `talent-stats` | The stats talents can change, and their values without talents | A hive supports a limited number of machines, with no falloff over distance |
+| `hive-talents` | Every talent of the Growth, Fauna, Industry and Energy trees, including the four taught by rare subjects | That trees need aspects, and that a few rare subjects teach a talent |
+| `aspects` | The 18 aspects: names, colours, icons, text | The idea, and Growth, Harvest, Arid and Thorn as examples |
+| `hive-subjects` | What hives can study, which aspects each gives, what founds a hive | What each kind looks for (plants, animals, ores and machines, power sources) |
+| `hive-foods` | What hives eat and how many nanites it makes | That a founded hive lives on matching material |
+| `hive-numbers` | Hive speeds, distances, reserves, and 50 nanites for a core | Archive nanites are only the seed |
+| `swarm-numbers` | Waiting times, odds, how long a pushed-out core lives, experience | How swarming works, and that it gives experience |
+| `core-eating` | What eating a core gives back | Eating a core to recycle it |
+| `host-body` | How many Archive nanites a host keeps, how fast they grow back, the hunger | The player as host of tier 0 nanites |
+| `archive-research` | The Archive's research speed, points per nanite, reach | One research focus per team |
+| `multiblock-costs` | What the Archive, item vault, fluid reservoir and nanite vault cost to build | Their being frame multiblocks (the germination chamber's cost is v3's) |
+| `vault-sizes` | How much the three storage multiblocks hold | |
+| `computation` | FLOPS, power and heat of the two processors, mainframe heat, FLOPS per research point | Computers turning power into FLOPS (v3), and the processors' names and textures (the alpha) |
+| `autocrafter-costs` | FLOPS and power per craft, battery | The autocrafter itself, and its buffer of 4 crafts |
+| `lightning` | Power from a lightning strike | Lightning on the charging pole; its other numbers are the alpha's, except its bigger battery |
+| `recipes` | The wrench, and every crafting recipe from the atmospheric charging base to the hive | The other recipes are v3's |
+| `flavour-text` | The line a new host reads, and other descriptions and messages written since the port | "WE ARE THE ARCHIVE" (Draft 1) |
+
+## Not sure
+
+Neither the code nor the design log says who chose these, so they have no mark:
+
+- The processors' numbers are marked under `computation`, but some may be the alpha's.
+- Which of the four hive technologies' prerequisites were discussed, if any.
+- How often lightning strikes the charging pole (about once a minute).
+- The logistics chips' filter size (nine entries) and the frame multiblocks' 3x3x3 shape.
+
+## Not on the list
+
+- **The maintainer's**: what v3 and the alpha had (machines, power, crystals, rifts, nanite infusion, their numbers and
+  recipes), the archetypes and their colours (2020 notes), and what [DECISIONS](DECISIONS.md) credits to the maintainer.
+- **How things are built** (code structure, networking, saving), and limits the game sets, such as the rift's size cap.
+- **Not built yet**: the numbers and proposals in [PLAN-HIVES-ARTS](PLAN-HIVES-ARTS.md) and those DECISIONS marks
+  "proposed" or "Open". They get a mark when they are built.
+- **Screen layouts and theme colours**: see "Looks written as code" in AI-ART.
+
+## Replacing or adding one
+
+Replaced or confirmed by the maintainer: delete the mark and, once no mark with that name is left, its row. New AI-made
+content, numbers or names: put a mark on them and add a row, or reuse a mark that covers them.
