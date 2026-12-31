@@ -12,6 +12,7 @@ import net.neoforged.neoforge.common.NeoForge
 object DevShowcaseClient {
     private var panelOpenedFor: Any? = null
     private var shotFor = -1
+    private var arcShot = -1
     private var asked = false
     private var scrolled = false
     private var cancelled = false
@@ -47,6 +48,11 @@ object DevShowcaseClient {
             val tree = screen.activeComponents().filterIsInstance<com.itszuvalex.itszulib.client.screen.NodeTreeView>().firstOrNull() ?: return@let
             val corner = com.itszuvalex.itszulib.client.screen.NodeTreeView.EXPAND_INSET + 5.0
             screen.mouseClicked(net.minecraft.client.input.MouseButtonEvent(tree.x + tree.width - corner, tree.y + corner, net.minecraft.client.input.MouseButtonInfo(0, 0)), false)
+        }
+        // The arc: several moments of a climb.
+        if (view == DevShowcase.ARCS_VIEW && DevShowcase.viewTicks in 150..210 && DevShowcase.viewTicks != arcShot) {
+            arcShot = DevShowcase.viewTicks
+            if (arcShot % 6 == 0) net.minecraft.client.Screenshot.grab(mc.gameDirectory, "showcase_arc_$arcShot.png", mc.mainRenderTarget, 1) { }
         }
         if (DevShowcase.viewTicks >= 200 && shotFor != view) {
             shotFor = view

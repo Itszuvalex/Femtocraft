@@ -623,5 +623,14 @@
    "growth_hives",
    "pattern_recognition"
   ]
+ },
+ {
+  "id": "climbing_arcs",
+  "name": "Climbing Arcs",
+  "description": "Two towers, one spark. Unlocks the Atmospheric Arcing Horn.",
+  "level": "micro",
+  "prerequisites": [
+   "potentiality_harnessing"
+  ]
  }
 ]

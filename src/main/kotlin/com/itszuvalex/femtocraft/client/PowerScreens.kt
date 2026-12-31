@@ -52,9 +52,9 @@ class AtmosphericChargingBaseScreen(menu: com.itszuvalex.femtocraft.power.Atmosp
             powerGauge { menu.battery },
             com.itszuvalex.itszulib.client.screen.Column(listOf(
                 label { Component.translatable("gui.femtocraft.atmospheric.coils", menu.coils, com.itszuvalex.femtocraft.power.AtmosphericChargingBaseBlockEntity.MAX_COILS) },
-                label { Component.translatable(if (menu.capped) "gui.femtocraft.atmospheric.capped" else "gui.femtocraft.atmospheric.uncapped") },
+                label { if (menu.horned) Component.translatable("gui.femtocraft.atmospheric.horned", menu.partners) else Component.translatable(if (menu.capped) "gui.femtocraft.atmospheric.capped" else "gui.femtocraft.atmospheric.uncapped") },
                 label { Component.translatable("gui.femtocraft.cryo.generation", "%.2f".format(java.util.Locale.ROOT, menu.powerPerTick)) },
-                label { Component.translatable("gui.femtocraft.atmospheric.strikes", menu.strikes) },
+                label { if (menu.horned) Component.translatable("gui.femtocraft.atmospheric.strikes_arcs", menu.strikes, menu.arcs) else Component.translatable("gui.femtocraft.atmospheric.strikes", menu.strikes) },
             ), gap = 3),
         ), gap = 8), 8, 18)
     }
