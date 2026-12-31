@@ -189,7 +189,7 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   `IMultiblockState` on the home block (the anchor), reached from every block through `FragMultiblockPart.sharedState()`;
   its `onBreak` drops the contents at the anchor. `FragMultiblockTickable` runs each structure once per tick; the home
   block is the chamber's wireless power consumer. `MultiblockPlacement` decides where a multiblock goes and which way it
-  faces, for the items and the preview (`client/Previews`, `client/MultiblockGhost`) alike; a multiblock whose block has
+  faces, for the items and the preview (`client/Previews`, `client/MultiblockGhost`) alike; `client/MultiblockPicture` draws one small in a screen (the frame's selection); a multiblock whose block has
   `HorizontalFacing.FACING` can be turned while it is placed and must have a square footprint.
 - **Nanites**: one API (DECISIONS D5): `NaniteStack(archetype, amount)` in `NaniteTank`s, plain shells that
   carry no strain, version or talents (D28, D29; older saves load merged by archetype), exposed by

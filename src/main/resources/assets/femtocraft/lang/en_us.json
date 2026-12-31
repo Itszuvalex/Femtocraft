@@ -270,6 +270,7 @@
   "gui.femtocraft.mainframe.temperature": "Heat: %s \u00b0C",
   "gui.femtocraft.mainframe.throttle": "Slows from %s \u00b0C, stops at %s \u00b0C",
   "gui.femtocraft.multiblock_selection": "Select Multiblock",
+  "gui.femtocraft.multiblock_selection.size": "%s\u00d7%s\u00d7%s, %s frames",
   "gui.femtocraft.nanite.drain": "Drain",
   "gui.femtocraft.nanite.fill": "Fill",
   "gui.femtocraft.nanite.player": "Yours: %s",

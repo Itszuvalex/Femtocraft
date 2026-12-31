@@ -221,7 +221,8 @@ Follow-ups to D15, asked for by the maintainer:
   (ItszuLib DECISIONS D15), so computation can reuse it. The minimal spanning tree stays here.
 - **Frame requirements shown** (maintainer, after trying it): a frame structure's screen lists what its multiblock
   needs, each item with how many the frame holds (green once enough), and the frame item's tooltip and the multiblock
-  selection buttons list the frames and items too. JEI's list no longer covers the side configuration panel (ItszuLib
+  selection buttons list the frames and items too. The selection itself is a scrolling list (ItszuLib's `SelectorList`),
+  each button with a small 3D view of the machine (`client/MultiblockPicture`; maintainer, 2026-12-31). JEI's list no longer covers the side configuration panel (ItszuLib
   DECISIONS D12).
 
 ## D17. One research focus per team; Archives add capacity — DECIDED (maintainer, 2026-10-02)

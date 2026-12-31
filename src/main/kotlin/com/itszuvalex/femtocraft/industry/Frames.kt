@@ -470,10 +470,6 @@ class FrameItem(properties: Properties) : Item(properties) {
         return InteractionResult.SUCCESS
     }
 
-    private fun openSelection(player: Player) {
-        player.openMenu(SimpleMenuProvider({ id, inv, _ -> FrameSelectionMenu(id, inv) }, Component.translatable("gui.femtocraft.multiblock_selection")))
-    }
-
     override fun appendHoverText(stack: ItemStack, context: TooltipContext, display: TooltipDisplay, builder: Consumer<Component>, flag: TooltipFlag) {
         builder.accept(Component.translatable("tooltip.femtocraft.frame.type", FrameMultiblocks.BASIC).withStyle(ChatFormatting.GRAY))
         val multi = FrameMultiblocks.get(selection(stack))
@@ -492,6 +488,11 @@ class FrameItem(properties: Properties) : Item(properties) {
         @JvmField
         val SELECTION: DeferredHolder<DataComponentType<*>, DataComponentType<String>> =
             FemtoRegistries.DATA_COMPONENTS.registerComponentType("frame_selection") { b -> b.persistent(Codec.STRING).networkSynchronized(ByteBufCodecs.STRING_UTF8) }
+
+        /** Opens the multiblock selection for the frame [player] holds. */
+        fun openSelection(player: Player) {
+            player.openMenu(SimpleMenuProvider({ id, inv, _ -> FrameSelectionMenu(id, inv) }, Component.translatable("gui.femtocraft.multiblock_selection")))
+        }
 
         fun selection(stack: ItemStack): String? = stack.get(SELECTION.get())
 
@@ -516,8 +517,11 @@ class FrameItem(properties: Properties) : Item(properties) {
  * Picks the multiblock a held frame builds; button `i` selects the `i`-th multiblock for the frame type. Port of v3's
  * `GuiMultiblockSelection` + `MessageMultiblockSelection`, on vanilla `clickMenuButton`.
  */
-class FrameSelectionMenu(containerId: Int, inventory: Inventory) : MenuCore(IndustryContent.FRAME_SELECTION_MENU.get(), containerId, inventory.player) {
+class FrameSelectionMenu(containerId: Int, private val inventory: Inventory) : MenuCore(IndustryContent.FRAME_SELECTION_MENU.get(), containerId, inventory.player) {
     val options: List<FrameMultiblock> = FrameMultiblocks.forFrameType(FrameMultiblocks.BASIC)
+
+    /** The index of the held frame's multiblock in [options], or -1. */
+    val selected: Int get() = FrameItem.selection(heldFrame(inventory.player)).let { id -> options.indexOfFirst { it.id == id } }
 
     private fun heldFrame(player: Player): ItemStack =
         listOf(player.mainHandItem, player.offhandItem).firstOrNull { it.item is FrameItem } ?: ItemStack.EMPTY
