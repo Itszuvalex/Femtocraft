@@ -143,6 +143,12 @@ object DevShowcase {
         Vec3(-0.8, 2.3, -34.0) to Vec3(0.5, -1.0, -30.9),
         Vec3(9.2, 2.3, -34.0) to Vec3(10.5, -1.0, -30.9),
         Vec3(25.0, 6.0, -32.0) to Vec3(25.0, 1.0, -39.0),
+        // 69: the power cubes (D33) on conduits, and one of each in other colours; 70: the Nano Cube's screen with its colour tab;
+        // 71: the Micro Cube's; 72: both as items, in frames
+        Vec3(35.5, 4.5, -17.5) to Vec3(38.5, 1.2, -24.0),
+        Vec3(35.5, 4.5, -17.5) to Vec3(38.5, 1.2, -24.0),
+        Vec3(35.5, 4.5, -17.5) to Vec3(38.5, 1.2, -24.0),
+        Vec3(37.5, 1.6, -18.2) to Vec3(37.5, 1.5, -16.0),
     )
 
     private const val ITEMS_VIEW = 22
@@ -190,6 +196,9 @@ object DevShowcase {
 
     /** Multiblocks about to be placed, turned, and placed facing each way. */
     const val PLACING_VIEW = 64
+
+    /** The wired power cubes (D33). */
+    const val CUBES_VIEW = 69
 
     /** The colour tab (D32) and machines with their lights set. */
     const val LIGHTS_VIEW = 38
@@ -326,7 +335,8 @@ object DevShowcase {
         if (view >= AUTOCRAFTER_VIEW) autocrafterViews(p, level, view, viewTicks)
         if (view >= HIVES_VIEW) hiveViews(p, level, view, viewTicks)
         if (view >= ARCS_VIEW) arcViews(p, level, view, viewTicks)
-        if (view >= PLACING_VIEW && viewTicks == 1) placingViews(p, level, view)
+        if (view in PLACING_VIEW until CUBES_VIEW && viewTicks == 1) placingViews(p, level, view)
+        if (view >= CUBES_VIEW) cubeViews(p, level, view, viewTicks)
         if ((ticks - BUILD_AT) % VIEW_TICKS != 0) return
         if (view >= VIEWS.size) {
             if (view == VIEWS.size) Femtocraft.LOGGER.info("SHOWCASE done")
@@ -707,6 +717,46 @@ object DevShowcase {
         if (view == PLACING_VIEW + 3) level.setBlockAndUpdate(BASE.offset(12, 0, -31), Blocks.STONE.defaultBlockState())
         if (view == PLACING_VIEW + 4) listOf(net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.EAST, net.minecraft.core.Direction.SOUTH, net.minecraft.core.Direction.WEST)
             .forEachIndexed { i, facing -> FrameMultiblocks.GERMINATION_CHAMBER.formAt(level, BASE.offset(20 + i * 3, -1, -40), facing) }
+    }
+
+    /** A Nano Cube and Micro Cubes in their first colours, joined by conduits, and one of each recoloured. */
+    private fun cubeViews(p: ServerPlayer, level: ServerLevel, view: Int, t: Int) {
+        val nano = BASE.offset(35, 0, -26)
+        val nano2 = BASE.offset(41, 0, -26)
+        val micro = BASE.offset(33, 0, -22)
+        val micro2 = BASE.offset(39, 0, -22)
+        fun module(at: BlockPos) = level.getBlockEntity(at) as? com.itszuvalex.itszulib.api.adapters.IBlockEntity
+        if (view == CUBES_VIEW && t == 1) {
+            p.closeContainer()
+            p.setGameMode(GameType.SPECTATOR)
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY)
+            for (x in 31..46) for (z in -28..-14) for (y in -1..5) level.setBlockAndUpdate(BASE.offset(x, y, z), (if (y < 0) Blocks.SMOOTH_STONE else Blocks.AIR).defaultBlockState())
+            for (at in listOf(nano, nano2)) FrameMultiblocks.NANO_CUBE.formAt(level, at)
+            for (at in listOf(micro, micro2, micro.above())) level.setBlockAndUpdate(at, PowerContent.MICRO_CUBE.get().defaultBlockState())
+            for (at in listOf(micro.north(), micro.north(2), micro.north(2).east(), micro.east(), micro.east(2), micro2.west(), micro2.west(2), micro2.west(3))) {
+                level.setBlockAndUpdate(at, PowerContent.POWER_CONDUIT.get().defaultBlockState())
+            }
+            (module(nano) as com.itszuvalex.femtocraft.power.PowerCube).battery.setStorage(3_210_000.0)
+            (module(micro) as com.itszuvalex.femtocraft.power.PowerCube).battery.setStorage(20_000.0)
+            fun lights(at: BlockPos, effect: com.itszuvalex.itszulib.api.color.ColorEffect) =
+                (module(at)?.getModule(com.itszuvalex.itszulib.api.Modules.COLORABLE, null) as? com.itszuvalex.itszulib.api.color.IColorEffectHost)?.setEffect(effect)
+            // The second cube's colour is set through its far corner.
+            lights(nano2.offset(2, 2, 2), com.itszuvalex.itszulib.api.color.ColorEffect(first = 0xFFFF7A20.toInt()))
+            lights(micro2, com.itszuvalex.itszulib.api.color.ColorEffect(first = 0xFFFF40C0.toInt()))
+        }
+        fun open(at: BlockPos) = module(at)?.getModule(com.itszuvalex.itszulib.api.Modules.MENU, null)?.let { p.openMenu(it, it.menuPos()) }
+        if (view == CUBES_VIEW + 1 && t == MENU_DELAY) open(nano)
+        if (view == CUBES_VIEW + 2 && t == 1) p.closeContainer()
+        if (view == CUBES_VIEW + 2 && t == MENU_DELAY) open(micro)
+        if (view == CUBES_VIEW + 3 && t == 1) {
+            p.closeContainer()
+            for (x in 35..40) for (y in 0..2) level.setBlockAndUpdate(BASE.offset(x, y, -15), Blocks.SMOOTH_STONE.defaultBlockState())
+            for ((i, item) in listOf(PowerContent.MICRO_CUBE.get().asItem(), PowerContent.NANO_CUBE_ITEM.get()).withIndex()) {
+                val frame = net.minecraft.world.entity.decoration.ItemFrame(level, BASE.offset(36 + i * 2, 1, -16), net.minecraft.core.Direction.NORTH)
+                frame.setItem(net.minecraft.world.item.ItemStack(item), false)
+                level.addFreshEntity(frame)
+            }
+        }
     }
 
     private fun look(p: ServerPlayer, view: Int) {

@@ -45,13 +45,13 @@ class MultiblockGhost private constructor(private val blocks: List<Pair<BlockPos
             val models = Minecraft.getInstance().modelManager.blockStateModelSet
             val slots = multiblock.shape.slots.keys
             val blocks = slots.mapNotNull { offset ->
-                val state = multiblock.machineState(offset == BlockPos.ZERO, facing)
+                val state = multiblock.machineState(offset, facing)
                 val at = anchor.offset(offset)
                 val parts = ArrayList<BlockStateModelPart>()
                 models.get(state).collectParts(level, at, state, RandomSource.create(at.asLong()), parts)
                 val sides = Direction.entries.filter { side ->
                     val next = offset.relative(side)
-                    next !in slots || Block.shouldRenderFace(level, at, state, multiblock.machineState(next == BlockPos.ZERO, facing), side)
+                    next !in slots || Block.shouldRenderFace(level, at, state, multiblock.machineState(next, facing), side)
                 }
                 parts.flatMap { part -> part.getQuads(null) + sides.flatMap(part::getQuads) }.takeIf { it.isNotEmpty() }?.let { offset to it }
             }

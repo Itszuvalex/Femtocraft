@@ -115,6 +115,9 @@ object VaultGameTests {
             face.fill(NaniteRegistry.dumb(100), true)
             face.fill(NaniteRegistry.archive(25), true)
         },
+        Packable("nano cube", FrameMultiblocks.NANO_CUBE) { helper ->
+            helper.getBlockEntity(AT, com.itszuvalex.femtocraft.power.NanoCubeBlockEntity::class.java).battery.setStorage(1_234_567.0)
+        },
     )
 
     private fun homeState(helper: GameTestHelper): PackedState =

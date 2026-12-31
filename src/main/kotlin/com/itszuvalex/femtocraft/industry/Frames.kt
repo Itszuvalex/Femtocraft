@@ -17,6 +17,8 @@ import com.itszuvalex.itszulib.api.multiblock.MultiblockManager
 import com.itszuvalex.itszulib.api.multiblock.MultiblockRoleRef
 import com.itszuvalex.itszulib.api.multiblock.MultiblockShape
 import net.minecraft.resources.Identifier
+import com.itszuvalex.femtocraft.power.NanoCubeState
+import com.itszuvalex.femtocraft.power.PowerContent
 import com.itszuvalex.itszulib.api.storage.DynamicIItemStorage
 import com.itszuvalex.itszulib.api.storage.IItemStorage
 import com.itszuvalex.itszulib.api.storage.ItemStorageArray
@@ -113,11 +115,12 @@ class FrameMultiblock(
     /** Whether it has a front, which the player turns while placing it. */
     val rotatable: Boolean get() = block.defaultBlockState().hasProperty(HorizontalFacing.FACING)
 
-    /** The machine's block state at its anchor ([home]) or elsewhere, its front towards [facing] if it has one. */
+    /** The machine's block state at [offset] from its anchor, its front towards [facing] if it has one. */
     @JvmOverloads
-    fun machineState(home: Boolean, facing: Direction = DirectionUtil.DEFAULT_HORIZONTAL_FACING): BlockState {
+    fun machineState(offset: BlockPos, facing: Direction = DirectionUtil.DEFAULT_HORIZONTAL_FACING): BlockState {
         var state = block.defaultBlockState()
-        if (state.hasProperty(HOME)) state = state.setValue(HOME, home)
+        if (state.hasProperty(HOME)) state = state.setValue(HOME, offset == BlockPos.ZERO)
+        if (state.hasProperty(CELL)) state = state.setValue(CELL, offset.x + 3 * offset.y + 9 * offset.z)
         if (state.hasProperty(HorizontalFacing.FACING)) state = state.setValue(HorizontalFacing.FACING, facing)
         return state
     }
@@ -131,7 +134,7 @@ class FrameMultiblock(
     fun formAt(level: Level, anchor: BlockPos, facing: Direction = DirectionUtil.DEFAULT_HORIZONTAL_FACING): Boolean {
         val lvl = ILevel.of(level)
         lvl.getIBlockEntity(anchor)?.getModule(Modules.MULTIBLOCK_MEMBER, null)?.let { MultiblockManager.SERVER.disband(lvl, anchor, it) }
-        takenLocations(anchor).forEach { pos -> level.setBlockAndUpdate(pos, machineState(pos == anchor, facing)) }
+        takenLocations(anchor).forEach { pos -> level.setBlockAndUpdate(pos, machineState(pos.subtract(anchor), facing)) }
         return MultiblockManager.SERVER.form(lvl, shape, anchor) != null
     }
 
@@ -145,6 +148,14 @@ class FrameMultiblock(
         @JvmField
         val HOME: net.minecraft.world.level.block.state.properties.BooleanProperty =
             net.minecraft.world.level.block.state.properties.BooleanProperty.create("home")
+
+        /**
+         * On the blocks of a 3x3x3 machine whose faces join into one picture: which of its blocks this is, x + 3y + 9z
+         * from the anchor.
+         */
+        @JvmField
+        val CELL: net.minecraft.world.level.block.state.properties.IntegerProperty =
+            net.minecraft.world.level.block.state.properties.IntegerProperty.create("cell", 0, 26)
     }
 }
 
@@ -183,6 +194,12 @@ object FrameMultiblocks {
         { listOf(ItemStack(IndustryContent.PHASEMETAL_INGOT_ACTIVATED.get(), 8), ItemStack(IndustryContent.NANITE_BEACON.get(), 2)) },
         { com.itszuvalex.femtocraft.logistics.LogisticsContent.NANITE_VAULT.get() }, ::NaniteVaultState,
         { com.itszuvalex.femtocraft.logistics.LogisticsContent.NANITE_VAULT_ITEM.get() }))
+
+    /** Wired power storage (DECISIONS D33), built around Micro Cubes. */
+    @JvmField
+    val NANO_CUBE = register(FrameMultiblock("nano_cube", setOf(BASIC), Triple(3, 3, 3),
+        { listOf(ItemStack(PowerContent.MICRO_CUBE.get(), 8), ItemStack(IndustryContent.PHASEMETAL_INGOT_ACTIVATED.get(), 8), ItemStack(IndustryContent.ENERGY_REGULATOR.get(), 4)) },
+        { PowerContent.NANO_CUBE.get() }, ::NanoCubeState, { PowerContent.NANO_CUBE_ITEM.get() }))
 
     fun register(multi: FrameMultiblock): FrameMultiblock = multi.also { all += it }
 

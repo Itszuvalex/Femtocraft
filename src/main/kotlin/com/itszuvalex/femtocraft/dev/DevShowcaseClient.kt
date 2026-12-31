@@ -94,13 +94,13 @@ object DevShowcaseClient {
                 screen.panels().getOrNull(3)?.let(screen::togglePanel)
             }
             // The linked furnace's screen shows its hive tab, and the hive's screen its machines.
-            if (screen != null && screen !== panelOpenedFor && DevShowcase.currentView >= DevShowcase.LINKS_VIEW) {
+            if (screen != null && screen !== panelOpenedFor && DevShowcase.currentView in DevShowcase.LINKS_VIEW until DevShowcase.CUBES_VIEW) {
                 panelOpenedFor = screen
                 val title = if (DevShowcase.currentView == DevShowcase.LINKS_VIEW) "gui.femtocraft.machine_hive.title" else "gui.femtocraft.hive.machines.title"
                 screen.panels().firstOrNull { it.title == net.minecraft.network.chat.Component.translatable(title) }?.let(screen::togglePanel)
             }
             // The lights view opens the colour tab.
-            if (screen != null && screen !== panelOpenedFor && DevShowcase.currentView == DevShowcase.LIGHTS_VIEW) {
+            if (screen != null && screen !== panelOpenedFor && (DevShowcase.currentView == DevShowcase.LIGHTS_VIEW || DevShowcase.currentView > DevShowcase.CUBES_VIEW)) {
                 panelOpenedFor = screen
                 screen.panels().firstOrNull { it.component is com.itszuvalex.itszulib.client.screen.ColorEffectPanel }?.let(screen::togglePanel)
             }
