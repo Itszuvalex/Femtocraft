@@ -1,0 +1,15 @@
+{
+  "match": {
+    "item_tags": [
+      "c:seeds"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:protein_strands": 1
+  },
+  "subjects": [
+    "femtocraft:growth/wheat",
+    "femtocraft:growth/beetroots",
+    "femtocraft:growth/crops"
+  ]
+}

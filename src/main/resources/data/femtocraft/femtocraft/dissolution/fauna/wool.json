@@ -1,0 +1,14 @@
+{
+  "match": {
+    "item_tags": [
+      "minecraft:wool"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:fibre_scaffold": 2
+  },
+  "subjects": [
+    "femtocraft:fauna/sheep",
+    "femtocraft:fauna/llama"
+  ]
+}

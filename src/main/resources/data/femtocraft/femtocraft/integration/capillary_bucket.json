@@ -1,0 +1,34 @@
+{
+  "input": "minecraft:bucket",
+  "catalysts": [
+    "minecraft:vine",
+    "minecraft:copper_ingot",
+    "minecraft:kelp"
+  ],
+  "microstructures": {
+    "femtocraft:capillaries": 16,
+    "femtocraft:gel_matrix": 6
+  },
+  "power": 2000,
+  "nanites": {
+    "Growth": 4
+  },
+  "phases": [
+    {
+      "kind": "femtocraft:attune",
+      "ticks": 60
+    },
+    {
+      "kind": "femtocraft:weave",
+      "ticks": 160
+    },
+    {
+      "kind": "femtocraft:set",
+      "ticks": 60
+    }
+  ],
+  "result": {
+    "id": "femtocraft:capillary_bucket"
+  },
+  "instability": 8
+}

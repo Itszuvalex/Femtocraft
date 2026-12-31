@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "femtocraft:cyberwood"
+    "femtocraft:cyberwood",
+    "femtocraft:integration_table"
   ]
 }

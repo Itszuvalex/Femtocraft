@@ -1,0 +1,60 @@
+package com.itszuvalex.femtocraft.arts
+
+import com.itszuvalex.femtocraft.FemtoRegistries
+import com.itszuvalex.femtocraft.Femtocraft
+import com.itszuvalex.itszulib.core.ContentBlockItem
+import net.minecraft.core.registries.Registries
+import net.minecraft.resources.Identifier
+import net.minecraft.tags.TagKey
+import net.minecraft.world.level.block.Block
+import net.minecraft.world.level.block.SoundType
+import net.minecraft.world.level.material.PushReaction
+import net.neoforged.bus.api.IEventBus
+import net.neoforged.neoforge.capabilities.Capabilities
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent
+import net.neoforged.neoforge.transfer.fluid.ItemAccessFluidHandler
+import java.util.function.UnaryOperator
+
+/** The nanite arts' registrations (DECISIONS D30): their data, the basin, vessels, stands and the integration table, and what they make. */
+object ArtsContent {
+    private val R = FemtoRegistries
+
+    @JvmField val BASIN = R.BLOCKS.registerBlock("nanite_basin", ::NaniteBasinBlock, UnaryOperator { it.strength(2f).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion().lightLevel { 6 } })
+    @JvmField val VESSEL = R.BLOCKS.registerBlock("microstructure_vessel", ::VesselBlock, UnaryOperator { it.strength(.3f).sound(SoundType.GLASS).noOcclusion() })
+    @JvmField val STAND = R.BLOCKS.registerBlock("catalyst_stand", ::CatalystStandBlock, UnaryOperator { it.strength(1f).sound(SoundType.STONE).noOcclusion() })
+    @JvmField val TABLE = R.BLOCKS.registerBlock("integration_table", ::IntegrationTableBlock, UnaryOperator { it.strength(2.5f).sound(SoundType.WOOD).noOcclusion() })
+    @JvmField val WARY_LANTERN = R.BLOCKS.registerBlock("wary_lantern", ::WaryLanternBlock, UnaryOperator { p ->
+        p.strength(3.5f).sound(SoundType.LANTERN).forceSolidOn().noOcclusion().pushReaction(PushReaction.DESTROY)
+            .lightLevel { if (it.getValue(WaryLanternBlock.ALARMED)) 10 else 15 }
+    })
+
+    @JvmField val BASIN_ITEM = R.ITEMS.registerSimpleBlockItem("nanite_basin", BASIN)
+    @JvmField val VESSEL_ITEM = R.ITEMS.registerItem("microstructure_vessel", { ContentBlockItem(VESSEL.get(), it.useBlockDescriptionPrefix()) })
+    @JvmField val STAND_ITEM = R.ITEMS.registerSimpleBlockItem("catalyst_stand", STAND)
+    @JvmField val TABLE_ITEM = R.ITEMS.registerSimpleBlockItem("integration_table", TABLE)
+    @JvmField val WARY_LANTERN_ITEM = R.ITEMS.registerSimpleBlockItem("wary_lantern", WARY_LANTERN)
+    @JvmField val CAPILLARY_BUCKET = R.ITEMS.registerItem("capillary_bucket", ::CapillaryBucketItem, UnaryOperator { it.stacksTo(1) })
+
+    @JvmField val BASIN_BE = R.blockEntity("nanite_basin", ::NaniteBasinBlockEntity, BASIN::get)
+    @JvmField val VESSEL_BE = R.blockEntity("microstructure_vessel", ::VesselBlockEntity, VESSEL::get)
+    @JvmField val STAND_BE = R.blockEntity("catalyst_stand", ::CatalystStandBlockEntity, STAND::get)
+    @JvmField val TABLE_BE = R.blockEntity("integration_table", ::IntegrationTableBlockEntity, TABLE::get)
+    @JvmField val TABLE_MENU = R.blockMenu<IntegrationTableBlockEntity, IntegrationTableMenu>("integration_table", ::IntegrationTableMenu)
+
+    /** Blocks that steady an integration table nearby ([Stability]). */
+    @JvmField val STEADIES: TagKey<Block> = TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(Femtocraft.ID, "steadies_integration"))
+
+    fun init(modBus: IEventBus) {
+        Microstructures.init()
+        Microstructures.REGISTRY.register(modBus, "Microstructures")
+        Dissolutions.REGISTRY.register(modBus, "Dissolutions")
+        Conversions.REGISTRY.register(modBus, "Conversions")
+        Integrations.REGISTRY.register(modBus, "Integrations")
+        CapillaryBucketItem.FLUID
+        Weaves.init()
+        Conversions.init()
+        modBus.addListener { event: RegisterCapabilitiesEvent ->
+            event.registerItem(Capabilities.Fluid.ITEM, { _, access -> ItemAccessFluidHandler(access, CapillaryBucketItem.FLUID.get(), CapillaryBucketItem.CAPACITY) }, CAPILLARY_BUCKET.get())
+        }
+    }
+}

@@ -1,0 +1,13 @@
+{
+  "match": {
+    "items": [
+      "minecraft:vine"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:capillaries": 3
+  },
+  "subjects": [
+    "femtocraft:growth/vines"
+  ]
+}

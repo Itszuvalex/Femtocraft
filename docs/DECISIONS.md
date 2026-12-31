@@ -784,13 +784,13 @@ vessel item that pauses it); who may catch another team's swarm; whether cores r
 link to another team's hive (L1: no), and what a core holding talents beyond its team's aspects gives linked machines; what founds Utility and Military (their subjects are less obvious than plants or animals); which technologies
 unlock which specializations; and what a study costs and how long it takes.
 
-## D30. Nanite arts: conversion, the lattice, dissolution, vessels, constructs, integration — OPEN (proposal, maintainer, 2026-10-09)
+## D30. Nanite arts: conversion, the lattice, dissolution, vessels, constructs, integration — first loop IMPLEMENTED, the rest OPEN (proposal, maintainer, 2026-10-09)
 
 The maintainer wants nanites to stay a magical analogue, and asked what Femtocraft could borrow from Thaumcraft:
 integration (infusion), breaking items down by dropping them in, storage in the world with golems pulling from it,
 and turning existing blocks into something new that joins a network the player only discovers later. The pieces
 below form one loop: convert blocks, dissolve items into microstructures, store them in the world, move them, integrate.
-Items marked proposed are suggestions not yet agreed. Nothing is built yet.
+Items marked proposed are suggestions not yet agreed. Built: see the end of this decision.
 
 - **Conversion.** A host releases nanites into a vanilla block with a bare hand (as at first contact; no wand) and
   they rebuild it from inside, shown by motes crawling over it. Proposed set: crafting table to integration table,
@@ -840,10 +840,28 @@ Items marked proposed are suggestions not yet agreed. Nothing is built yet.
 
 Implementation plan: [PLAN-HIVES-ARTS](PLAN-HIVES-ARTS.md).
 
-Open: the final name for microstructures and the set of them; what a nanite pool is (a nanite fluid poured into
-any basin, or a built basin) and where its nanites come from (the host, a hive, a strain that dissolves faster);
-whether it harms players and mobs that fall in (and whether mobs dissolve into microstructures); whether a pool
-must be fed; whether markers are the right way to direct constructs; whether the
+Decided (maintainer, 2026-12-31):
+
+- The pool is a basin block. It does not affect things it does not know about.
+- Creatures count too: a discovered one that falls in dissolves, never players or tamed pets.
+- A failed integration uses up the catalysts; a monumental failure destroys the item being upgraded.
+- Results are magical items: armour, tools, and easier ways to make some other things (such as nanite cores).
+
+Built (plan milestones A1 to A3; numbers, names and items are placeholders, AI-DESIGN `arts-*`):
+
+- **Touch**: a host who has researched Nanite Arts sneak-clicks a block with an empty hand, or a glass bottle in hand
+  (`Conversions`). Nanites are paid at the start, and the change is given up if the host leaves.
+- **Basin** (`NaniteBasinBlockEntity`): takes apart what floats in it one at a time, using nanites of its own or a host's or
+  hive's nearby, and pours into vessels beside it.
+- **Vessels** hold one kind and keep it when broken; an item clicked onto an empty one labels it.
+- **Integration table**: takes catalysts from stands within 3 blocks, microstructures from vessels within 4, wireless power, and
+  nanites from hosts and hives. Risk = the recipe's own, plus foreign vessels and catalysts and weaves the item already
+  has, minus steadying blocks and founded hives (`Integrations.instability`); it is spread over the phases so that the whole run
+  has exactly the risk shown.
+- **Results**: Capillary Bucket (16 buckets), Wary Lantern (lights and signals near monsters), a half-filled hive core
+  shell, and three weaves: self-mending, wall grip, luminous eyes.
+
+Open: the final name for microstructures and the set of them; whether markers are the right way to direct constructs; whether the
 lattice is the only way microstructures move between blocks, with constructs moving items; what becomes of the existing
 nanite tanks, nanite vault and host-fed machines (a later tier, or retired); whether time and space could later come
 from strains (Temporal and Dimensional archetypes) instead of power; how harsh slips are (proposed: early ones cost

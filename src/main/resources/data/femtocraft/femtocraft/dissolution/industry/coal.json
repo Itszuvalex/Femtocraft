@@ -1,0 +1,13 @@
+{
+  "match": {
+    "item_tags": [
+      "minecraft:coals"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:crystal_grains": 1
+  },
+  "subjects": [
+    "femtocraft:industry/coal_ore"
+  ]
+}

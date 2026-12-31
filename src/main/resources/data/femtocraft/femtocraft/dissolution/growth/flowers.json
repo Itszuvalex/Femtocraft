@@ -1,0 +1,21 @@
+{
+  "match": {
+    "item_tags": [
+      "minecraft:small_flowers"
+    ],
+    "items": [
+      "minecraft:sunflower",
+      "minecraft:lilac",
+      "minecraft:rose_bush",
+      "minecraft:peony"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:capillaries": 1,
+    "femtocraft:luminous_cells": 1
+  },
+  "subjects": [
+    "femtocraft:growth/flowers",
+    "femtocraft:growth/tall_flowers"
+  ]
+}

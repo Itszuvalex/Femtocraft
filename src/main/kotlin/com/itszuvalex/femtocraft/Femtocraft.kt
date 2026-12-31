@@ -43,6 +43,7 @@ object Femtocraft {
         NaniteContent.init()
         com.itszuvalex.femtocraft.host.HostContent.init(MOD_BUS)
         com.itszuvalex.femtocraft.hive.HiveContent.init(MOD_BUS)
+        com.itszuvalex.femtocraft.arts.ArtsContent.init(MOD_BUS)
         LogisticsContent.init()
         com.itszuvalex.femtocraft.computation.ComputationContent.init()
         CyberContent.init()

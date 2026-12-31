@@ -1,0 +1,16 @@
+{
+  "match": {
+    "items": [
+      "minecraft:raw_copper",
+      "minecraft:copper_ingot"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:conductive_filaments": 1,
+    "femtocraft:mineral_mesh": 2
+  },
+  "subjects": [
+    "femtocraft:industry/copper_ore",
+    "femtocraft:industry/furnace"
+  ]
+}

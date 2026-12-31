@@ -1,0 +1,18 @@
+{
+  "match": {
+    "item_tags": [
+      "c:crops"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:fibre_scaffold": 1,
+    "femtocraft:gel_matrix": 1
+  },
+  "subjects": [
+    "femtocraft:growth/wheat",
+    "femtocraft:growth/carrots",
+    "femtocraft:growth/potatoes",
+    "femtocraft:growth/beetroots",
+    "femtocraft:growth/crops"
+  ]
+}

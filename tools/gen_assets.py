@@ -161,6 +161,8 @@ def drop_count(name, item, lo, hi):
 #   ("pillar", side, end, [x0,y0,z0,x1,y1,z1][, bottom])   one box: [side] stretched over each side face, [end] on top
 #                                     and bottom (or [bottom] on the bottom)
 #   ("cube_bottom_top", side, top, bottom)
+#   ("boxes", {slot: texture path}, [(box, {face or "*": slot}), ...])   boxes with a texture for each face
+#   ("lantern",)                      a lantern that burns as a soul lantern while lit=true
 #   ("charging_base",)                the 1.7.10 alpha's atmospheric charging base (RenderChargingBase): cutout planes
 #                                     layered at several depths, whose textures each show only their part
 #   ("charging_coil", side, top)      the alpha's charging coils (RenderChargingCoil): two 8-high segments, [side] on each
@@ -198,6 +200,19 @@ BLOCKS = {
     "hive": ("Nanite Hive", ("obj", "nanite_hive", {"texture": "nanite_hive", "color": "nanite_hive_color"}), "self", "pickaxe"),
     # The core a swarm pushed out, as the same model at half size; hives place it.
     "swarm_cluster": ("Nanite Swarm", ("obj", "swarm_cluster", {"texture": "nanite_hive", "color": "nanite_hive_color"}), "none", None, False),
+    # --- arts --- (built from vanilla's and v3's textures)
+    "nanite_basin": ("Nanite Basin", ("boxes", {"side": tex("blocknanoweave"), "rim": tex("substrate"), "inside": tex("refinedsubstrate")}, [
+        *[(box, {"up": "rim", "*": "side"}) for box in ([0, 3, 0, 16, 16, 2], [0, 3, 14, 16, 16, 16], [0, 3, 2, 2, 16, 14], [14, 3, 2, 16, 16, 14])],
+        ([2, 3, 2, 14, 4, 14], {"*": "inside"}),
+        *[([x, 0, z, x + 4, 3, z + 4], {"*": "side"}) for x in (0, 12) for z in (0, 12)]]), "self", "pickaxe"),
+    "microstructure_vessel": ("Microstructure Vessel", ("boxes", {"side": "minecraft:block/glass", "lid": tex("blocknanoweave")}, [
+        ([4, 0, 4, 12, 12, 12], {"*": "side"}), ([5, 12, 5, 11, 14, 11], {"*": "lid"})]), "self", None),
+    "catalyst_stand": ("Catalyst Stand", ("boxes", {"side": tex("blocknanoweave"), "pot": "minecraft:block/terracotta", "top": "minecraft:block/amethyst_block"}, [
+        ([4, 0, 4, 12, 2, 12], {"*": "pot"}), ([6, 2, 6, 10, 10, 10], {"*": "side"}), ([4, 10, 4, 12, 12, 12], {"*": "pot"}), ([6, 12, 6, 10, 12.5, 10], {"*": "top"})]), "self", "pickaxe"),
+    "integration_table": ("Integration Table", ("boxes", {"side": tex("blocknanoweave"), "base": tex("substrate"), "top": "minecraft:block/crafting_table_top", "gem": "minecraft:block/amethyst_block"}, [
+        ([1, 0, 1, 15, 4, 15], {"*": "base"}), ([4, 4, 4, 12, 10, 12], {"*": "side"}), ([0, 10, 0, 16, 14, 16], {"up": "top", "*": "side"}),
+        ([5, 14, 5, 11, 14.5, 11], {"*": "gem"}), *[([x, 7, z, x + 2, 10, z + 2], {"*": "gem"}) for x in (1, 13) for z in (1, 13)]]), "self", "axe"),
+    "wary_lantern": ("Wary Lantern", ("lantern",), "self", "pickaxe"),
     # --- logistics ---
     "item_repository": ("Item Repository", ("orientable", "blockitemrepository_front", "blockitemrepository_side", "blockitemrepository_top"), "self", "pickaxe"),
     "fluid_repository": ("Fluid Repository", ("orientable", "blockfluidrepository_front", "blockfluidrepository_side", "blockfluidrepository_top"), "self", "pickaxe"),
@@ -237,6 +252,7 @@ ITEMS = {
     "power_crystal": ("Power Crystal", None),
     "codex": ("Archive Codex", "codex"),
     "hive_core_shell": ("Hive Core Shell", "hive_core_shell"),
+    "capillary_bucket": ("Capillary Bucket", "capillary_bucket"),
     "hive_core": ("Hive Core", None),
     "crackling_dust": ("Crackling Dust", "dust_crystal"),
     "riftiron_dust": ("Riftiron Dust", "dust_riftiron"),
@@ -368,6 +384,25 @@ ITEM_GLYPHS = {
         "......mmmm......",
         "................",
     ]),
+    # A bucket with red veins running up it.
+    "capillary_bucket": ({"d": (52, 54, 60, 255), "m": (120, 126, 136, 255), "l": (190, 196, 206, 255), "i": (30, 32, 38, 255), "r": (230, 80, 90, 255), "p": (150, 40, 52, 255)}, [
+        "................",
+        "................",
+        "................",
+        "...dddddddddd...",
+        "..dlliiiiiilld..",
+        "..dliiiiiiiild..",
+        "..dlllliillllm..",
+        "..dmrlllllrlmd..",
+        "...dmrllrlrmd...",
+        "...dmrlrllrmd...",
+        "...dmmrrlrpmd...",
+        "....dmlrrpmd....",
+        "....dmmrpmmd....",
+        ".....dmrpmd.....",
+        "......dddd......",
+        "................",
+    ]),
     "hive_core_heart": ({"w": (255, 255, 255, 255), "g": (205, 205, 205, 255), "s": (140, 140, 140, 255)}, [
         "................",
         "................",
@@ -395,6 +430,58 @@ def item_glyphs():
 
 
 LANG = {
+    # --- arts ---
+    "message.femtocraft.basin.unknown": "Your hives have not studied this yet: %s",
+    "message.femtocraft.basin.no_nanites": "The nanites are spent. Stand near it as a host, or let a hive fill it",
+    "message.femtocraft.basin.full": "No room for more: put microstructure vessels beside it",
+    "message.femtocraft.basin.empty": "Nanites wait in it. Throw something in that your hives have studied",
+    "message.femtocraft.basin.holds": "Holds %s (of %s)",
+    "message.femtocraft.vessel.labelled": "This vessel is for %s",
+    "message.femtocraft.vessel.not_empty": "It is not empty",
+    "message.femtocraft.vessel.holds": "%s: %s / %s",
+    "message.femtocraft.vessel.cleared": "This vessel takes anything again",
+    "message.femtocraft.vessel.for": "Empty, for %s. Sneak and use it to clear that",
+    "message.femtocraft.vessel.empty": "Empty. A basin beside it fills it; use something dissolvable on it to say with what",
+    "message.femtocraft.conversion.unknown": "The nanites do not know what to make of this: research Nanite Arts",
+    "message.femtocraft.conversion.nanites": "This takes %s Archive nanites, and you carry %s",
+    "message.femtocraft.table.not_yours": "This table belongs to another team",
+    "message.femtocraft.integration.done": "Integrated: %s",
+    "message.femtocraft.integration.slipped": "The integration slipped. The catalysts are gone; your %s is safe",
+    "message.femtocraft.integration.ruined": "The integration collapsed and took your %s with it",
+    "tooltip.femtocraft.contents.microstructures": "Microstructures: %s / %s",
+    "tooltip.femtocraft.capillary_bucket.empty": "Empty: holds %s buckets of a fluid",
+    "tooltip.femtocraft.capillary_bucket.holds": "%s: %s / %s buckets",
+    "tooltip.femtocraft.capillary_bucket.use": "Use to fill, sneak and use to pour",
+    "gui.femtocraft.table.status.empty": "Put something on the table",
+    "gui.femtocraft.table.status.useless": "Nothing to be made of this",
+    "gui.femtocraft.table.status.no_catalysts": "Needs catalysts on stands nearby",
+    "gui.femtocraft.table.status.no_microstructures": "Needs microstructures in vessels nearby",
+    "gui.femtocraft.table.status.no_nanites": "Needs nanites from you or a hive nearby",
+    "gui.femtocraft.table.status.no_power": "Needs power from a crystal mount",
+    "gui.femtocraft.table.status.ready": "Ready",
+    "gui.femtocraft.table.start": "Start",
+    "gui.femtocraft.table.start.tip": "The table spends what it needs as it goes, and waits when something runs short",
+    "gui.femtocraft.table.stop": "Stop",
+    "gui.femtocraft.table.next.tip": "Something else that can be made of this item",
+    "gui.femtocraft.table.power": "Power",
+    "gui.femtocraft.table.nanites": "%s nanites",
+    "gui.femtocraft.table.risk.none": "Steady: it cannot fail",
+    "gui.femtocraft.table.risk": "%s%% to fail, %s%% to lose the item",
+    "gui.femtocraft.table.risk.title": "Instability: %s%%",
+    "gui.femtocraft.table.risk.base": "The integration itself: +%s",
+    "gui.femtocraft.table.risk.vessels": "Other microstructures in vessels nearby: +%s",
+    "gui.femtocraft.table.risk.catalysts": "Other things on stands nearby: +%s",
+    "gui.femtocraft.table.risk.weaves": "What is woven into the item already: +%s",
+    "gui.femtocraft.table.risk.crystals": "Crystal clusters nearby: -%s (%s of %s)",
+    "gui.femtocraft.table.risk.hives": "Your hives nearby: -%s (%s of %s)",
+    "gui.femtocraft.table.risk.explain": "A failure uses up the catalysts. A bad one destroys the item too",
+    "jei.femtocraft.conversion": "Nanite Touch",
+    "jei.femtocraft.conversion.hint": "Sneak and touch: %s Archive nanites",
+    "jei.femtocraft.dissolution": "Nanite Basin",
+    "jei.femtocraft.dissolution.creature": "The creature itself, once it falls in",
+    "jei.femtocraft.integration": "Integration",
+    "jei.femtocraft.integration.cost": "%s power, %s",
+    "jei.femtocraft.integration.risk": "Instability %s%%",
     "itemGroup.femtocraft": "Femtocraft",
     "jei.femtocraft.crushing": "Crushing",
     "jei.femtocraft.liquifying": "Liquifying",
@@ -703,6 +790,8 @@ LANG = {
 
 TAGS = {
     # (registry, namespace, path): values
+    # What steadies an integration table nearby (arts/IntegrationTable.kt).
+    ("block", NS, "steadies_integration"): ["minecraft:amethyst_cluster", f"{NS}:crystal_cluster"],
     ("item", NS, "power_crystals"): [f"{NS}:power_crystal"],
     # Empty tags for other mods and packs to fill (docs/COMPAT.md); itszulib's block exists only in dev runs and stands in for
     # another mod's in the game tests.
@@ -1077,6 +1166,14 @@ def block_model(name, kind):
                 "textures": {"side": tex(kind[1]), "top": tex(kind[2]), "bottom": tex(kind[3]), "particle": tex(kind[4])}}
     if k == "cube_bottom_top":
         return {"parent": "minecraft:block/cube_bottom_top", "textures": {"side": tex(kind[1]), "top": tex(kind[2]), "bottom": tex(kind[3])}}
+    if k == "boxes":
+        def faces(sides):
+            return {d: {"texture": f"#{sides.get(d, sides['*'])}"} for d in ["north", "south", "east", "west", "up", "down"]}
+        return {"parent": "minecraft:block/block", "render_type": "minecraft:cutout", "textures": {"particle": next(iter(kind[1].values())), **kind[1]},
+                "elements": [{"from": box[:3], "to": box[3:], "faces": faces(sides)} for box, sides in kind[2]]}
+    if k == "lantern":
+        # Vanilla's lanterns: the soul one while it is alarmed (blockstate).
+        return {"parent": "minecraft:block/lantern"}
     if k == "box":
         return {"parent": "minecraft:block/block", "render_type": "minecraft:cutout",
                 "textures": {"particle": tex(kind[1]), "all": tex(kind[1])}, "elements": [element(b) for b in kind[2:]]}
@@ -1096,6 +1193,9 @@ def blockstate(name, kind):
     if kind[0] in ("machine", "orientable"):
         return {"variants": {f"facing={f}": ({"model": m, "y": y} if y else {"model": m})
                              for f, y in [("north", 0), ("east", 90), ("south", 180), ("west", 270)]}}
+    if kind[0] == "lantern":
+        return {"variants": {f"hanging={h},lit={lit}": {"model": f"minecraft:block/{'soul_' if lit == 'true' else ''}lantern{'_hanging' if h == 'true' else ''}"}
+                             for h in ("false", "true") for lit in ("false", "true")}}
     if kind[0] == "column":
         return {"variants": {"axis=x": {"model": m, "x": 90, "y": 90}, "axis=y": {"model": m}, "axis=z": {"model": m, "x": 90}}}
     return {"variants": {"": {"model": m}}}
@@ -1448,6 +1548,124 @@ HIVE_TALENTS = {
 }
 
 
+# --- Nanite arts (DECISIONS D30) ---
+# Microstructures (data/femtocraft/femtocraft/microstructure/<id>.json, arts/Microstructures.kt): color, icon, name, description.
+# AI-DESIGN: arts-content
+MICROSTRUCTURES = {
+    "capillaries": ("#E6505A", "minecraft:vine", "Capillaries", "Channels too fine to see, that draw water uphill."),
+    "fibre_scaffold": ("#C89650", "minecraft:oak_log", "Fibre Scaffold", "Strands laid across each other, light and stiff."),
+    "collagen_weave": ("#F0B4A0", "minecraft:leather", "Collagen Weave", "A cloth that gives and does not tear."),
+    "mineral_mesh": ("#B4C3D2", "minecraft:iron_ingot", "Mineral Mesh", "A lattice of metal, one grain thick."),
+    "protein_strands": ("#F078B4", "minecraft:beef", "Protein Strands", "Coils that pull themselves back into shape."),
+    "gel_matrix": ("#78E696", "minecraft:slime_ball", "Gel Matrix", "Mostly water, and still it holds together."),
+    "luminous_cells": ("#FAF06E", "minecraft:glow_berries", "Luminous Cells", "Small rooms with a light on inside."),
+    "conductive_filaments": ("#FF7828", "minecraft:redstone", "Conductive Filaments", "Threads that carry a charge and forget nothing."),
+    "crystal_grains": ("#AA78FA", "minecraft:amethyst_shard", "Crystal Grains", "The same corner, repeated without end."),
+}
+
+
+def _of(kind, *names):
+    return [f"{kind}/{n}" for n in names]
+
+
+# What a nanite basin makes of things (.../dissolution/<id>.json, arts/Dissolution.kt): what they match, the microstructures
+# one of them leaves, and the hive subjects any one of which makes it known; ticks if not the default.
+# AI-DESIGN: arts-content
+DISSOLUTIONS = {
+    "growth/crops": ({"item_tags": ["c:crops"]}, {"fibre_scaffold": 1, "gel_matrix": 1}, _of("growth", "wheat", "carrots", "potatoes", "beetroots", "crops")),
+    "growth/seeds": ({"item_tags": ["c:seeds"]}, {"protein_strands": 1}, _of("growth", "wheat", "beetroots", "crops")),
+    "growth/canes": ({"items": mc("sugar_cane", "bamboo")}, {"capillaries": 2, "fibre_scaffold": 1}, _of("growth", "sugar_cane", "bamboo")),
+    "growth/water_plants": ({"items": mc("kelp", "lily_pad")}, {"capillaries": 1, "gel_matrix": 2}, _of("growth", "kelp", "lily_pad")),
+    "growth/leaves": ({"item_tags": mc("leaves")}, {"capillaries": 1}, _of("growth", "saplings", "logs")),
+    "growth/saplings": ({"item_tags": mc("saplings")}, {"capillaries": 1, "fibre_scaffold": 1}, _of("growth", "saplings", "logs")),
+    "growth/logs": ({"item_tags": mc("logs")}, {"fibre_scaffold": 4}, _of("growth", "saplings", "logs")),
+    "growth/vine": ({"items": mc("vine")}, {"capillaries": 3}, _of("growth", "vines")),
+    "growth/flowers": ({"item_tags": mc("small_flowers"), "items": mc("sunflower", "lilac", "rose_bush", "peony")}, {"capillaries": 1, "luminous_cells": 1}, _of("growth", "flowers", "tall_flowers")),
+    "growth/cactus": ({"items": mc("cactus")}, {"capillaries": 1, "gel_matrix": 2}, _of("growth", "cactus")),
+    "growth/mushrooms": ({"items": mc("brown_mushroom", "red_mushroom")}, {"gel_matrix": 2}, _of("growth", "mushrooms")),
+    "growth/nether_wart": ({"items": mc("nether_wart")}, {"gel_matrix": 1, "luminous_cells": 1}, _of("growth", "nether_wart")),
+    "growth/sweet_berries": ({"items": mc("sweet_berries")}, {"gel_matrix": 1}, _of("growth", "sweet_berries")),
+    "growth/glow_berries": ({"items": mc("glow_berries")}, {"luminous_cells": 3}, _of("growth", "vines", "sweet_berries")),
+
+    "fauna/hide": ({"items": mc("leather", "rabbit_hide")}, {"collagen_weave": 3}, _of("fauna", "cow", "horse", "llama", "mooshroom", "rabbit")),
+    "fauna/meat": ({"item_tags": mc("meat")}, {"protein_strands": 3}, _of("fauna", "cow", "pig", "sheep", "chicken", "mooshroom", "rabbit")),
+    "fauna/fishes": ({"item_tags": mc("fishes")}, {"protein_strands": 2, "gel_matrix": 1}, _of("fauna", "fish")),
+    "fauna/wool": ({"item_tags": mc("wool")}, {"fibre_scaffold": 2}, _of("fauna", "sheep", "llama")),
+    "fauna/feather": ({"items": mc("feather")}, {"fibre_scaffold": 1, "protein_strands": 1}, _of("fauna", "chicken", "parrot")),
+    "fauna/eggs": ({"item_tags": mc("eggs")}, {"protein_strands": 2}, _of("fauna", "chicken")),
+    "fauna/bone": ({"items": mc("bone")}, {"mineral_mesh": 1, "collagen_weave": 1}, _of("fauna", "wolf", "fox", "cat")),
+    "fauna/honeycomb": ({"items": mc("honeycomb")}, {"crystal_grains": 1, "gel_matrix": 1}, _of("fauna", "bee")),
+    "fauna/cattle": ({"entities": mc("cow", "mooshroom")}, {"collagen_weave": 8, "protein_strands": 8, "capillaries": 4}, _of("fauna", "cow", "mooshroom"), 100),
+    "fauna/pig": ({"entities": mc("pig")}, {"protein_strands": 10, "collagen_weave": 4, "capillaries": 4}, _of("fauna", "pig"), 100),
+    "fauna/woolly": ({"entities": mc("sheep", "llama", "trader_llama", "goat")}, {"protein_strands": 6, "fibre_scaffold": 6, "capillaries": 4}, _of("fauna", "sheep", "llama", "goat"), 100),
+    "fauna/birds": ({"entities": mc("chicken", "parrot")}, {"protein_strands": 5, "fibre_scaffold": 3, "capillaries": 2}, _of("fauna", "chicken", "parrot"), 60),
+    "fauna/horses": ({"entities": mc("horse", "donkey", "mule")}, {"protein_strands": 12, "collagen_weave": 8, "capillaries": 6}, _of("fauna", "horse"), 140),
+    "fauna/rabbit": ({"entities": mc("rabbit")}, {"collagen_weave": 3, "protein_strands": 3, "capillaries": 1}, _of("fauna", "rabbit"), 60),
+    "fauna/hunters": ({"entities": mc("fox", "wolf", "cat", "ocelot")}, {"protein_strands": 6, "luminous_cells": 3, "capillaries": 2}, _of("fauna", "fox", "wolf", "cat"), 80),
+    "fauna/bee": ({"entities": mc("bee")}, {"crystal_grains": 2, "gel_matrix": 2, "protein_strands": 1}, _of("fauna", "bee"), 60),
+    "fauna/fish": ({"entities": mc("cod", "salmon", "tropical_fish", "pufferfish")}, {"protein_strands": 3, "gel_matrix": 3}, _of("fauna", "fish"), 60),
+    "fauna/axolotl": ({"entities": mc("axolotl")}, {"gel_matrix": 8, "protein_strands": 4, "luminous_cells": 2}, _of("fauna", "axolotl"), 80),
+
+    "industry/iron": ({"items": mc("raw_iron", "iron_ingot")}, {"mineral_mesh": 4}, _of("industry", "iron_ore", "furnace")),
+    "industry/copper": ({"items": mc("raw_copper", "copper_ingot")}, {"mineral_mesh": 2, "conductive_filaments": 1}, _of("industry", "copper_ore", "furnace")),
+    "industry/gold": ({"items": mc("raw_gold", "gold_ingot")}, {"conductive_filaments": 5}, _of("industry", "gold_ore", "furnace")),
+    "industry/coal": ({"item_tags": mc("coals")}, {"crystal_grains": 1}, _of("industry", "coal_ore")),
+
+    "energy/redstone": ({"items": mc("redstone")}, {"conductive_filaments": 2}, _of("energy", "redstone_ore")),
+    "energy/crystal": ({"items": [*mc("amethyst_shard"), f"{NS}:crackling_dust"]}, {"crystal_grains": 3}, _of("energy", "crystal_cluster")),
+    "energy/magma": ({"items": mc("magma_block")}, {"luminous_cells": 2, "mineral_mesh": 1}, _of("energy", "magma")),
+}
+
+# What a sneaking nanite host turns into something else by touch (.../conversion/<id>.json, arts/Conversions.kt).
+# AI-DESIGN: arts-content
+CONVERSIONS = {
+    "nanite_basin": {"from": {"blocks": mc("cauldron")}, "to": f"{NS}:nanite_basin", "nanites": 6, "ticks": 80},
+    "microstructure_vessel": {"from": {"items": mc("glass_bottle")}, "to": f"{NS}:microstructure_vessel", "nanites": 1},
+    "catalyst_stand": {"from": {"blocks": mc("flower_pot")}, "to": f"{NS}:catalyst_stand", "nanites": 2, "ticks": 40},
+    "integration_table": {"from": {"blocks": mc("crafting_table")}, "above": {"blocks": mc("amethyst_cluster")}, "to": f"{NS}:integration_table", "nanites": 10, "ticks": 120},
+}
+# The technology all of them need (tools/technologies.json).
+# AI-DESIGN: arts-technology
+ARTS_TECHNOLOGY = f"{NS}:nanite_arts"
+
+PHASES = {"attune": "Attuning", "weave": "Weaving", "set": "Setting"}
+
+
+def phases(attune, weave, set_):
+    return [{"kind": f"{NS}:{k}", "ticks": n} for k, n in zip(PHASES, (attune, weave, set_))]
+
+
+# What an integration table makes (.../integration/<id>.json, arts/Integrations.kt).
+# AI-DESIGN: arts-items
+INTEGRATIONS = {
+    "capillary_bucket": {
+        "input": "minecraft:bucket", "catalysts": mc("vine", "copper_ingot", "kelp"), "microstructures": {"capillaries": 16, "gel_matrix": 6},
+        "power": 2000, "nanites": {"Growth": 4}, "phases": phases(60, 160, 60), "result": {"id": f"{NS}:capillary_bucket"}, "instability": 8},
+    "wary_lantern": {
+        "input": "minecraft:lantern", "catalysts": mc("spider_eye", "amethyst_shard"), "microstructures": {"luminous_cells": 8, "conductive_filaments": 8},
+        "power": 2000, "nanites": {"Archive": 4}, "phases": phases(60, 120, 60), "result": {"id": f"{NS}:wary_lantern"}, "instability": 10},
+    # Half of what a crafted shell still needs from a host is in it already, and nothing it is made of comes from a rift.
+    "hive_core_shell": {
+        "input": "minecraft:honeycomb_block", "catalysts": mc("iron_ingot", "amethyst_shard", "leather"), "microstructures": {"mineral_mesh": 12, "collagen_weave": 6, "crystal_grains": 6},
+        "power": 3000, "nanites": {"Archive": 6}, "phases": phases(80, 200, 80),
+        "result": {"id": f"{NS}:hive_core_shell", "components": {f"{NS}:hive_core_fill": 25}}, "instability": 12},
+    "self_mending": {
+        "input": "#minecraft:enchantable/durability", "catalysts": mc("slime_ball", "leather", "honeycomb", "iron_ingot"), "microstructures": {"protein_strands": 16, "gel_matrix": 8},
+        "power": 5000, "nanites": {"Fauna": 6}, "phases": phases(80, 160, 160), "weave": f"{NS}:self_mending", "instability": 20},
+    "wall_grip": {
+        "input": "#minecraft:enchantable/foot_armor", "catalysts": mc("spider_eye", "string", "slime_ball"), "microstructures": {"collagen_weave": 8, "fibre_scaffold": 12, "protein_strands": 6},
+        "power": 4000, "nanites": {"Fauna": 6}, "phases": phases(80, 160, 80), "weave": f"{NS}:wall_grip", "instability": 16},
+    "luminous_eyes": {
+        "input": "#minecraft:enchantable/head_armor", "catalysts": mc("golden_carrot", "glow_ink_sac", "spider_eye"), "microstructures": {"luminous_cells": 16, "conductive_filaments": 6},
+        "power": 4000, "nanites": {"Energy": 6}, "phases": phases(80, 160, 80), "weave": f"{NS}:luminous_eyes", "instability": 16},
+}
+WEAVES = {
+    "self_mending": ("Self-mending", "Repairs itself slowly while carried"),
+    "wall_grip": ("Wall grip", "Walk against a wall to climb it, sneak to hang on"),
+    "luminous_eyes": ("Luminous eyes", "See where it is dark"),
+}
+
+
 def clear_json(folder):
     """Empties a generated data folder, so an entry taken out of its table does not stay behind."""
     for root, _, files in os.walk(folder):
@@ -1478,6 +1696,31 @@ def hives(lang):
     write(os.path.join(ROOT, "data", "femtocraft_compat_test", NS, "hive_subject", "machine.json"), {
         "neoforge:conditions": [{"type": "itszulib:dev_environment"}, {"type": "neoforge:mod_loaded", "modid": "itszulib"}],
         "match": {"blocks": ["itszulib:dev_machine"]}, **founding("Industry"), "aspects": ids({"metal": 1, "heat": 1})})
+
+
+def arts(lang):
+    def ids(amounts):
+        return {f"{NS}:{a}": n for a, n in sorted(amounts.items())}
+
+    def table(kind, entries):
+        folder = os.path.join(DATA, NS, kind)
+        clear_json(folder)
+        for key, obj in entries.items():
+            write(os.path.join(folder, f"{key}.json"), obj)
+
+    table("microstructure", {key: {"color": color, "icon": icon} for key, (color, icon, _, _) in MICROSTRUCTURES.items()})
+    for key, (_, _, name, desc) in MICROSTRUCTURES.items():
+        lang[f"microstructure.{NS}.{key}"] = name
+        lang[f"microstructure.{NS}.{key}.desc"] = desc
+    table("dissolution", {key: {"match": match, "microstructures": ids(leaves), "subjects": [f"{NS}:{s}" for s in subjects], **({"ticks": ticks[0]} if ticks else {})}
+                          for key, (match, leaves, subjects, *ticks) in DISSOLUTIONS.items()})
+    table("conversion", {key: {**c, "technology": ARTS_TECHNOLOGY} for key, c in CONVERSIONS.items()})
+    table("integration", {key: {**i, "microstructures": ids(i["microstructures"])} for key, i in INTEGRATIONS.items()})
+    for key, name in PHASES.items():
+        lang[f"integration.phase.{NS}.{key}"] = name
+    for key, (name, desc) in WEAVES.items():
+        lang[f"weave.{NS}.{key}"] = name
+        lang[f"weave.{NS}.{key}.desc"] = desc
 
 
 def talents(lang):
@@ -1515,6 +1758,7 @@ def main():
     lang = dict(LANG)
     talents(lang)
     hives(lang)
+    arts(lang)
     chip_nodes()
     item_glyphs()
     machine_lights_textures()
@@ -1534,6 +1778,9 @@ def main():
                 item_model["tints"] = [{"type": "minecraft:constant", "value": signed(ITEM_TINTS[name])}]
             elif kind[0] == "machine":
                 item_model["tints"] = [{"type": "minecraft:constant", "value": signed(MACHINE_TINT)}]
+            if kind[0] == "lantern":
+                # Vanilla's flat lantern icon, in soul fire.
+                item_model = {"type": "minecraft:model", "model": "minecraft:item/soul_lantern"}
             write(os.path.join(ASSETS, "items", f"{name}.json"), {"model": item_model})
         lang[f"block.{NS}.{name}"] = display
         write(os.path.join(DATA, "loot_table", "blocks", f"{name}.json"), loot(name, drops))

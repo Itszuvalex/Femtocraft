@@ -132,6 +132,12 @@ object DevShowcase {
         Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
         Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
         Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
+        // 61: nanite arts (D30): an integration under way; 62: the basin close up, with something it dissolves and
+        // something the team does not know; 63: the table's screen during the run; 64: with the next one ready, showing its risk
+        Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
+        Vec3(1.2, 2.2, -30.6) to Vec3(.5, 0.6, -32.5),
+        Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
+        Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
     )
 
     private const val ITEMS_VIEW = 22
@@ -175,6 +181,8 @@ object DevShowcase {
     const val EATING_VIEW = 55
     const val CHOOSING_VIEW = 58
     const val LINKS_VIEW = 56
+    const val ARTS_VIEW = 61
+    private var artsBuilt = false
 
     /** The colour tab (D32) and machines with their lights set. */
     const val LIGHTS_VIEW = 38
@@ -310,6 +318,7 @@ object DevShowcase {
         if (view >= ITEMS_VIEW) extraViews(p, level, view, viewTicks)
         if (view >= AUTOCRAFTER_VIEW) autocrafterViews(p, level, view, viewTicks)
         if (view >= HIVES_VIEW) hiveViews(p, level, view, viewTicks)
+        if (view >= ARTS_VIEW) artsViews(p, level, view, viewTicks)
         if ((ticks - BUILD_AT) % VIEW_TICKS != 0) return
         if (view >= VIEWS.size) {
             if (view == VIEWS.size) Femtocraft.LOGGER.info("SHOWCASE done")
@@ -588,6 +597,85 @@ object DevShowcase {
             p.setGameMode(GameType.SURVIVAL)
             com.itszuvalex.femtocraft.archive.NaniteHost.contact(p)
             p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, com.itszuvalex.femtocraft.hive.HiveCore.stack(com.itszuvalex.femtocraft.hive.HiveCore(java.util.UUID(1, 4), "Growth", listOf(id("growth/quick_harvest")), 1)))
+        }
+    }
+
+    /** A basin with vessels beside it, and an integration table among its stands and vessels. */
+    private fun artsViews(p: ServerPlayer, level: ServerLevel, view: Int, t: Int) {
+        val arts = com.itszuvalex.femtocraft.arts.ArtsContent
+        fun id(path: String) = net.minecraft.resources.Identifier.fromNamespaceAndPath(Femtocraft.ID, path)
+        fun at(x: Int, y: Int, z: Int) = BASE.offset(x, y, z)
+        fun stack(item: net.minecraft.world.level.ItemLike, n: Int = 1) = net.minecraft.world.item.ItemStack(item, n)
+        val table = at(5, 0, -34)
+        fun table() = level.getBlockEntity(table) as? com.itszuvalex.femtocraft.arts.IntegrationTableBlockEntity
+        fun vessel(x: Int, y: Int, z: Int, kind: String, n: Int) {
+            level.setBlockAndUpdate(at(x, y, z), arts.VESSEL.get().defaultBlockState())
+            (level.getBlockEntity(at(x, y, z)) as? com.itszuvalex.femtocraft.arts.VesselBlockEntity)?.tank?.fill(id(kind), n)
+        }
+        fun drop(item: net.minecraft.world.level.ItemLike, n: Int) {
+            val c = at(0, 0, -33).center
+            level.addFreshEntity(net.minecraft.world.entity.item.ItemEntity(level, c.x, c.y + .3, c.z, stack(item, n), 0.0, 0.0, 0.0))
+        }
+        fun stock() {
+            for ((x, z, item) in listOf(Triple(3, -34, net.minecraft.world.item.Items.SLIME_BALL), Triple(7, -34, net.minecraft.world.item.Items.LEATHER),
+                Triple(4, -32, net.minecraft.world.item.Items.HONEYCOMB), Triple(6, -32, net.minecraft.world.item.Items.IRON_INGOT))) {
+                level.setBlockAndUpdate(at(x, 0, z), arts.STAND.get().defaultBlockState())
+                (level.getBlockEntity(at(x, 0, z)) as? com.itszuvalex.femtocraft.arts.CatalystStandBlockEntity)?.slot?.setSlot(0, IItemStack.of(stack(item)))
+            }
+        }
+        if (!artsBuilt && t == 1) {
+            artsBuilt = true
+            p.closeContainer()
+            for (x in -4..12) for (z in -40..-27) {
+                level.setBlockAndUpdate(at(x, -1, z), Blocks.SMOOTH_STONE.defaultBlockState())
+                for (y in 0..5) level.setBlockAndUpdate(at(x, y, z), Blocks.AIR.defaultBlockState())
+            }
+            val team = com.itszuvalex.itszulib.ItszuLib.TEAMS.state.teamOf(p.uuid)?.id ?: return
+            com.itszuvalex.itszulib.research.TechTree.unlock(level.server, team, id("nanite_arts"))
+            com.itszuvalex.itszulib.team.TeamKnowledge.learn(level.server, team, com.itszuvalex.femtocraft.hive.Discoveries.CATEGORY, id("growth/logs"))
+            level.setBlockAndUpdate(at(0, 0, -33), arts.BASIN.get().defaultBlockState())
+            (level.getBlockEntity(at(0, 0, -33)) as? com.itszuvalex.femtocraft.arts.NaniteBasinBlockEntity)?.let { be ->
+                be.ownership.claim(p.uuid)
+                be.nanites.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Archive", 20), true)
+                be.tank.fill(id("fibre_scaffold"), 12)
+            }
+            vessel(-1, 0, -33, "gel_matrix", 40)
+            vessel(1, 0, -34, "fibre_scaffold", 20)
+            vessel(3, 0, -36, "protein_strands", 60)
+            vessel(4, 0, -37, "gel_matrix", 30)
+            vessel(6, 0, -37, "luminous_cells", 45)
+            vessel(7, 0, -36, "conductive_filaments", 24)
+            for ((x, z) in listOf(8 to -33, 2 to -33)) level.setBlockAndUpdate(at(x, 0, z), Blocks.AMETHYST_CLUSTER.defaultBlockState())
+            level.setBlockAndUpdate(at(9, 0, -34), arts.WARY_LANTERN.get().defaultBlockState())
+            level.setBlockAndUpdate(table, arts.TABLE.get().defaultBlockState())
+            // The nanites it takes come from the player.
+            com.itszuvalex.femtocraft.archive.NaniteHost.contact(p)
+            val tank = com.itszuvalex.femtocraft.nanite.PlayerNanites.tank(p)
+            tank.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Fauna", 20), true)
+            com.itszuvalex.femtocraft.nanite.PlayerNanites.save(p, tank)
+        }
+        if ((view == ARTS_VIEW || view == ARTS_VIEW + 2) && t == 20) table()?.let { be ->
+            p.closeContainer()
+            stock()
+            be.ownership.claim(p.uuid)
+            be.slot.setSlot(0, IItemStack.of(stack(net.minecraft.world.item.Items.DIAMOND_PICKAXE)))
+            be.battery.setStorage(9000.0)
+            be.look(level)
+            be.start(level)
+        }
+        if (view in ARTS_VIEW..ARTS_VIEW + 1 && t == 100) {
+            drop(net.minecraft.world.item.Items.OAK_LOG, 16)
+            drop(net.minecraft.world.item.Items.COBBLESTONE, 3)
+        }
+        if (view >= ARTS_VIEW + 2 && t == MENU_DELAY) table()?.let { be ->
+            if (view == ARTS_VIEW + 3) {
+                be.stop()
+                stock()
+                be.battery.setStorage(9000.0)
+                be.slot.setSlot(0, IItemStack.of(stack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE)))
+                be.look(level)
+            }
+            be.getModule(com.itszuvalex.itszulib.api.Modules.MENU, null)?.let { p.openMenu(it, it.menuPos()) }
         }
     }
 

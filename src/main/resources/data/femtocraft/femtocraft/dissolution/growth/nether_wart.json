@@ -1,0 +1,14 @@
+{
+  "match": {
+    "items": [
+      "minecraft:nether_wart"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:gel_matrix": 1,
+    "femtocraft:luminous_cells": 1
+  },
+  "subjects": [
+    "femtocraft:growth/nether_wart"
+  ]
+}

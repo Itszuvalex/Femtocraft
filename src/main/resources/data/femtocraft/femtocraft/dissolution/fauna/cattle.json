@@ -1,0 +1,18 @@
+{
+  "match": {
+    "entities": [
+      "minecraft:cow",
+      "minecraft:mooshroom"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:capillaries": 4,
+    "femtocraft:collagen_weave": 8,
+    "femtocraft:protein_strands": 8
+  },
+  "subjects": [
+    "femtocraft:fauna/cow",
+    "femtocraft:fauna/mooshroom"
+  ],
+  "ticks": 100
+}

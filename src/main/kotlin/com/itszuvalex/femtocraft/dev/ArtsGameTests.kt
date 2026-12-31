@@ -1,0 +1,565 @@
+package com.itszuvalex.femtocraft.dev
+
+import com.itszuvalex.femtocraft.Femtocraft
+import com.itszuvalex.femtocraft.archive.NaniteHost
+import com.itszuvalex.femtocraft.arts.ArtsContent
+import com.itszuvalex.femtocraft.arts.BasinStatus
+import com.itszuvalex.femtocraft.arts.CapillaryBucketItem
+import com.itszuvalex.femtocraft.arts.CatalystStandBlockEntity
+import com.itszuvalex.femtocraft.arts.Conversions
+import com.itszuvalex.femtocraft.arts.Dissolutions
+import com.itszuvalex.femtocraft.arts.FragMicrostructureTank
+import com.itszuvalex.femtocraft.arts.Integration
+import com.itszuvalex.femtocraft.arts.IntegrationTableBlockEntity
+import com.itszuvalex.femtocraft.arts.Integrations
+import com.itszuvalex.femtocraft.arts.Microstructures
+import com.itszuvalex.femtocraft.arts.NaniteBasinBlockEntity
+import com.itszuvalex.femtocraft.arts.SelfMendingWeave
+import com.itszuvalex.femtocraft.arts.TableStatus
+import com.itszuvalex.femtocraft.arts.VesselBlockEntity
+import com.itszuvalex.femtocraft.arts.WaryLanternBlock
+import com.itszuvalex.femtocraft.arts.Weaves
+import com.itszuvalex.femtocraft.dev.DevGameTests.place
+import com.itszuvalex.femtocraft.hive.Discoveries
+import com.itszuvalex.femtocraft.hive.HiveContent
+import com.itszuvalex.femtocraft.hive.HiveCoreShellItem
+import com.itszuvalex.femtocraft.nanite.NaniteStack
+import com.itszuvalex.femtocraft.nanite.PlayerNanites
+import com.itszuvalex.itszulib.ItszuLib
+import com.itszuvalex.itszulib.api.adapters.IItemStack
+import com.itszuvalex.itszulib.core.BlockEntityCore
+import com.itszuvalex.itszulib.core.BreakBehavior
+import com.itszuvalex.itszulib.research.TechTree
+import com.itszuvalex.itszulib.team.TeamKnowledge
+import com.itszuvalex.itszulib.verify.BlockEntityContents
+import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
+import net.minecraft.core.registries.BuiltInRegistries
+import net.minecraft.core.registries.Registries
+import net.minecraft.gametest.framework.GameTestHelper
+import net.minecraft.network.chat.Component
+import net.minecraft.resources.Identifier
+import net.minecraft.server.level.ServerPlayer
+import net.minecraft.tags.TagKey
+import net.minecraft.world.InteractionHand
+import net.minecraft.world.InteractionResult
+import net.minecraft.world.entity.Entity
+import net.minecraft.world.entity.EntitySpawnReason
+import net.minecraft.world.entity.EntityType
+import net.minecraft.world.entity.Mob
+import net.minecraft.world.entity.item.ItemEntity
+import net.minecraft.world.item.Item
+import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.Items
+import net.minecraft.world.level.GameType
+import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.level.material.Fluids
+import net.minecraft.world.phys.BlockHitResult
+import net.minecraft.world.phys.Vec3
+import java.util.UUID
+
+/** Game tests for the nanite arts (DECISIONS D30): their data, touch conversions, the basin, vessels, the integration table and what it makes. Stepped by hand. */
+object ArtsGameTests {
+    private val AT = BlockPos(4, 1, 4)
+    private fun id(path: String) = Identifier.fromNamespaceAndPath(Femtocraft.ID, path)
+    private val ARTS = id("nanite_arts")
+
+    fun register() {
+        BlockEntityContents.register(MicrostructureContentsProbe)
+        DevGameTests.test("arts_data_is_sound", body = ::sound)
+        DevGameTests.test("basin_dissolves_what_the_team_knows", body = ::dissolves)
+        DevGameTests.test("basin_dissolves_creatures_but_no_ones_pets", body = ::creatures)
+        DevGameTests.test("basin_waits_without_nanites_or_room", body = ::basinWaits)
+        DevGameTests.test("things_float_and_mobs_sink_in_a_basin", maxTicks = 100, body = ::floats)
+        DevGameTests.test("basin_fills_vessels_by_kind", body = ::decants)
+        DevGameTests.test("host_converts_blocks_by_touch", body = ::converts)
+        DevGameTests.test("touch_conversion_ends_when_the_host_leaves", body = ::convertCancelled)
+        DevGameTests.test("host_converts_a_bottle_in_hand", body = ::convertsHeld)
+        DevGameTests.test("integration_spends_and_makes", body = ::integrates)
+        DevGameTests.test("integration_waits_and_can_be_abandoned", body = ::tableWaits)
+        DevGameTests.test("slipped_integration_loses_catalysts_and_only_a_bad_one_the_item", body = ::slips)
+        DevGameTests.test("steady_table_never_slips", body = ::steady)
+        DevGameTests.test("integration_goes_on_after_a_reload", body = ::reloads)
+        DevGameTests.test("weave_is_added_once_and_keeps_the_item", body = ::weaves)
+        DevGameTests.test("self_mending_item_repairs_itself", body = ::mends)
+        DevGameTests.test("capillary_bucket_fills_and_pours", body = ::bucket)
+        DevGameTests.test("wary_lantern_warns_of_monsters", body = ::lantern)
+    }
+
+    private fun host(helper: GameTestHelper): Pair<ServerPlayer, UUID> {
+        @Suppress("DEPRECATION", "removal")
+        val player = helper.makeMockServerPlayerInLevel()
+        player.setGameMode(GameType.SURVIVAL)
+        player.snapTo(helper.absoluteVec(Vec3(1.5, 1.0, 4.5)))
+        ItszuLib.TEAMS.change { it.ensurePlayer(player.uuid, "arts_host") }
+        NaniteHost.contact(player)
+        return player to ItszuLib.TEAMS.state.teamOf(player.uuid)!!.id
+    }
+
+    private fun leave(helper: GameTestHelper, player: ServerPlayer) = helper.level.server.playerList.remove(player)
+
+    private fun give(player: ServerPlayer, archetype: String, amount: Int) {
+        val tank = PlayerNanites.tank(player)
+        tank.fill(NaniteStack(archetype, amount), true)
+        PlayerNanites.save(player, tank)
+    }
+
+    private fun learn(helper: GameTestHelper, team: UUID, vararg subjects: String) {
+        for (s in subjects) TeamKnowledge.learn(helper.level.server, team, Discoveries.CATEGORY, id(s))
+    }
+
+    private fun sound(helper: GameTestHelper) {
+        val access = helper.level.registryAccess()
+        val problems = ArrayList<String>()
+        problems += Microstructures.REGISTRY.problems(access) + Dissolutions.REGISTRY.problems(access) + Conversions.REGISTRY.problems(access) + Integrations.REGISTRY.problems(access)
+        val dissolutions = Dissolutions.REGISTRY.of(access).all
+        for ((id, d) in dissolutions.toSortedMap()) for (tag in d.match.itemTags)
+            if (BuiltInRegistries.ITEM.getTagOrEmpty(TagKey.create(Registries.ITEM, tag)).none()) problems += "$id: item tag $tag is empty"
+        val microstructures = Microstructures.REGISTRY.of(access)
+        val made = dissolutions.values.flatMapTo(HashSet()) { it.microstructures.keys }
+        val used = HashSet<Identifier>()
+        for ((id, i) in Integrations.REGISTRY.of(access).all.toSortedMap()) {
+            used += i.microstructures.keys
+            for (ingredient in i.catalysts + i.input) if (ingredient.items().findAny().isEmpty) problems += "$id: an ingredient matches nothing"
+            for (phase in i.phases) if (!phase.displayName.string.first().isUpperCase()) problems += "$id: phase ${phase.kind} has no name"
+            for ((m, n) in i.microstructures) if (n > VesselBlockEntity.CAPACITY) problems += "$id: more $m than a vessel holds"
+        }
+        for ((id, m) in microstructures.all.toSortedMap()) {
+            if (id !in made) problems += "$id: nothing dissolves into it"
+            if (id !in used) problems += "$id: nothing is made of it"
+            if (m.displayName(id).string == com.itszuvalex.femtocraft.arts.Microstructure.translationKey(id)) problems += "$id: no name"
+        }
+        for (weave in Weaves.ids()) if (Integrations.REGISTRY.of(access).all.values.none { it.weave.orElse(null) == weave }) problems += "$weave: nothing weaves it"
+        helper.assertValueEqual(problems, emptyList<String>(), "problems")
+        helper.succeed()
+    }
+
+    private fun basin(helper: GameTestHelper, player: ServerPlayer): NaniteBasinBlockEntity =
+        helper.place<NaniteBasinBlockEntity>(AT, ArtsContent.BASIN.get()).also { it.ownership.claim(player.uuid) }
+
+    private fun drop(helper: GameTestHelper, item: Item, count: Int = 1): ItemEntity {
+        val at = helper.absoluteVec(AT.center)
+        return ItemEntity(helper.level, at.x, at.y, at.z, ItemStack(item, count), 0.0, 0.0, 0.0).also { helper.level.addFreshEntity(it) }
+    }
+
+    private fun <T : Mob> creature(helper: GameTestHelper, type: EntityType<T>): T {
+        val at = helper.absoluteVec(AT.center)
+        val mob = type.create(helper.level, EntitySpawnReason.COMMAND)!!
+        mob.snapTo(at.x, at.y - .2, at.z, 0f, 0f)
+        helper.level.addFreshEntity(mob)
+        return mob
+    }
+
+    private fun work(helper: GameTestHelper, basin: NaniteBasinBlockEntity, ticks: Int) = repeat(ticks) { basin.work(helper.level) }
+
+    private fun dissolves(helper: GameTestHelper) {
+        val (player, team) = host(helper)
+        val basin = basin(helper, player)
+        val wheat = drop(helper, Items.WHEAT, 2)
+        val stone = drop(helper, Items.COBBLESTONE)
+        work(helper, basin, 200)
+        helper.assertTrue(wheat.isAlive && wheat.item.count == 2 && basin.tank.amount == 0, "what the team has not studied is left alone")
+        helper.assertValueEqual(basin.status, BasinStatus.UNKNOWN, "status")
+        val before = NaniteHost.archiveNanites(player)
+        learn(helper, team, "growth/wheat")
+        work(helper, basin, 40)
+        helper.assertTrue(wheat.isAlive && wheat.item.count == 1, "one at a time")
+        work(helper, basin, 40)
+        helper.assertTrue(!wheat.isAlive, "then the other")
+        helper.assertTrue(stone.isAlive, "what nothing is known about stays")
+        helper.assertValueEqual(basin.tank.contents(), mapOf(id("fibre_scaffold") to 2, id("gel_matrix") to 2), "what they leave")
+        helper.assertValueEqual(before - NaniteHost.archiveNanites(player), 1, "one of the host's nanites did both")
+        leave(helper, player)
+        helper.succeed()
+    }
+
+    private fun creatures(helper: GameTestHelper) {
+        val (player, team) = host(helper)
+        val basin = basin(helper, player)
+        give(player, "Archive", 10)
+        val pig = creature(helper, EntityType.PIG)
+        work(helper, basin, 150)
+        helper.assertTrue(pig.isAlive, "an unknown creature is left alone")
+        learn(helper, team, "fauna/pig", "fauna/wolf", "fauna/horse", "fauna/fish")
+        work(helper, basin, 99)
+        helper.assertTrue(pig.isAlive, "not at once")
+        work(helper, basin, 1)
+        helper.assertTrue(!pig.isAlive && basin.tank[id("protein_strands")] == 10, "a known one dissolves")
+
+        val spared = ArrayList<Entity>()
+        spared += creature(helper, EntityType.WOLF).also { it.tame(player) }
+        spared += creature(helper, EntityType.HORSE).also { it.isTamed = true }
+        spared += creature(helper, EntityType.PIG).also { it.customName = Component.literal("Dinner") }
+        spared += creature(helper, EntityType.COD).also { it.setFromBucket(true) }
+        val inside = helper.absoluteVec(AT.center)
+        player.snapTo(inside.x, inside.y, inside.z)
+        work(helper, basin, 600)
+        helper.assertTrue(spared.all { it.isAlive } && player.isAlive && player.health == player.maxHealth, "pets, named ones, caught fish and players are spared")
+        val wild = creature(helper, EntityType.WOLF)
+        work(helper, basin, 80)
+        helper.assertTrue(!wild.isAlive, "a wild wolf is not")
+        spared.forEach(Entity::discard)
+        leave(helper, player)
+        helper.succeed()
+    }
+
+    private fun basinWaits(helper: GameTestHelper) {
+        val (player, team) = host(helper)
+        val basin = basin(helper, player)
+        learn(helper, team, "growth/logs")
+        NaniteHost.draw(player, 100)
+        val log = drop(helper, Items.OAK_LOG, 64)
+        work(helper, basin, 100)
+        helper.assertTrue(log.item.count == 64, "nothing happens without nanites")
+        helper.assertValueEqual(basin.status, BasinStatus.NO_NANITES, "status")
+        basin.nanites.fill(NaniteStack("Growth", 10), true)
+        work(helper, basin, 40)
+        helper.assertValueEqual(log.item.count, 63, "a hive's nanites do")
+        work(helper, basin, 40 * 40)
+        helper.assertValueEqual(basin.tank.amount, NaniteBasinBlockEntity.CAPACITY, "it fills up")
+        helper.assertValueEqual(basin.status, BasinStatus.FULL, "status")
+        helper.assertValueEqual(log.item.count, 48, "and then leaves the rest alone")
+        leave(helper, player)
+        helper.succeed()
+    }
+
+    private fun floats(helper: GameTestHelper) {
+        helper.setBlock(AT, ArtsContent.BASIN.get())
+        val item = drop(helper, Items.COBBLESTONE)
+        item.snapTo(item.x, item.y + 1, item.z)
+        val cow = EntityType.COW.create(helper.level, EntitySpawnReason.COMMAND)!!
+        val above = helper.absoluteVec(AT.center).add(0.0, .6, 0.0)
+        cow.snapTo(above.x, above.y, above.z, 0f, 0f)
+        cow.removeFreeWill()
+        helper.level.addFreshEntity(cow)
+        helper.runAfterDelay(30) {
+            val base = helper.absolutePos(AT).y
+            helper.assertTrue(item.y - base in .5..1.0, "an item floats near the surface, not at ${item.y - base}")
+            helper.assertTrue(cow.y - base < .9, "a cow sinks in, not at ${cow.y - base}")
+            helper.succeed()
+        }
+    }
+
+    private fun decants(helper: GameTestHelper) {
+        val (player, _) = host(helper)
+        val basin = basin(helper, player)
+        val east = helper.place<VesselBlockEntity>(AT.east(), ArtsContent.VESSEL.get())
+        val north = helper.place<VesselBlockEntity>(AT.north(), ArtsContent.VESSEL.get())
+        val gel = id("gel_matrix")
+        val fibre = id("fibre_scaffold")
+        north.label(player, ItemStack(Items.OAK_LOG))
+        helper.assertValueEqual(north.tank.label!!, fibre, "labelled by what a log mostly leaves")
+        basin.tank.fill(fibre, 10)
+        basin.tank.fill(gel, 5)
+        basin.decant(helper.level)
+        helper.assertTrue(north.tank[fibre] == 10 && east.tank[gel] == 5 && basin.tank.amount == 0, "each kind in its vessel")
+        basin.tank.fill(id("capillaries"), 3)
+        basin.decant(helper.level)
+        helper.assertValueEqual(basin.tank.amount, 3, "no vessel for a third kind")
+        leave(helper, player)
+        helper.succeed()
+    }
+
+    /** [player] clicks the block at [at] with what is in their hand, sneaking. */
+    private fun sneakClick(helper: GameTestHelper, player: ServerPlayer, at: BlockPos): InteractionResult {
+        val pos = helper.absolutePos(at)
+        player.isShiftKeyDown = true
+        return player.gameMode.useItemOn(player, helper.level, player.mainHandItem, InteractionHand.MAIN_HAND, BlockHitResult(pos.center, Direction.UP, pos, false))
+            .also { player.isShiftKeyDown = false }
+    }
+
+    private fun converts(helper: GameTestHelper) {
+        val (player, team) = host(helper)
+        give(player, "Archive", 20)
+        helper.setBlock(AT, Blocks.CAULDRON)
+        val at = helper.absolutePos(AT)
+        sneakClick(helper, player, AT)
+        helper.assertTrue(!Conversions.isConverting(helper.level, at), "not without the research")
+        TechTree.unlock(helper.level.server, team, ARTS)
+        val before = NaniteHost.archiveNanites(player)
+        sneakClick(helper, player, AT)
+        helper.assertTrue(Conversions.isConverting(helper.level, at), "it starts")
+        repeat(79) { Conversions.tick(helper.level) }
+        helper.assertBlockPresent(Blocks.CAULDRON, AT)
+        Conversions.tick(helper.level)
+        helper.assertBlockPresent(ArtsContent.BASIN.get(), AT)
+        helper.assertValueEqual(before - NaniteHost.archiveNanites(player), 6, "nanites used")
+        helper.assertValueEqual(helper.getBlockEntity(AT, NaniteBasinBlockEntity::class.java).ownership.owner!!, player.uuid, "it is theirs")
+
+        // The table needs its cluster, and touching the cluster counts too.
+        val table = AT.south(2)
+        helper.setBlock(table, Blocks.CRAFTING_TABLE)
+        NaniteHost.give(player, 20)
+        helper.assertTrue(Conversions.touch(player, helper.level, helper.absolutePos(table)) == null, "a plain crafting table opens as ever")
+        helper.setBlock(table.above(), Blocks.AMETHYST_CLUSTER)
+        sneakClick(helper, player, table.above())
+        repeat(120) { Conversions.tick(helper.level) }
+        helper.assertBlockPresent(ArtsContent.TABLE.get(), table)
+        helper.assertBlockPresent(Blocks.AIR, table.above())
+        leave(helper, player)
+        helper.succeed()
+    }
+
+    private fun convertCancelled(helper: GameTestHelper) {
+        val (player, team) = host(helper)
+        TechTree.unlock(helper.level.server, team, ARTS)
+        NaniteHost.give(player, 20)
+        helper.setBlock(AT, Blocks.FLOWER_POT)
+        val at = helper.absolutePos(AT)
+        sneakClick(helper, player, AT)
+        repeat(5) { Conversions.tick(helper.level) }
+        helper.assertTrue(Conversions.isConverting(helper.level, at), "under way")
+        player.snapTo(player.x, player.y + 40, player.z)
+        Conversions.tick(helper.level)
+        helper.assertTrue(!Conversions.isConverting(helper.level, at), "it ends")
+        helper.assertBlockPresent(Blocks.FLOWER_POT, AT)
+        leave(helper, player)
+        helper.succeed()
+    }
+
+    private fun convertsHeld(helper: GameTestHelper) {
+        val (player, team) = host(helper)
+        TechTree.unlock(helper.level.server, team, ARTS)
+        val before = NaniteHost.archiveNanites(player)
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack(Items.GLASS_BOTTLE, 3))
+        player.isShiftKeyDown = true
+        // Straight up, at nothing.
+        player.xRot = -90f
+        player.gameMode.useItem(player, helper.level, player.mainHandItem, InteractionHand.MAIN_HAND)
+        helper.assertValueEqual(player.mainHandItem.count, 2, "bottles left")
+        helper.assertTrue(player.inventory.contains(ItemStack(ArtsContent.VESSEL.get())), "a vessel for one")
+        helper.assertValueEqual(before - NaniteHost.archiveNanites(player), 1, "nanites used")
+        leave(helper, player)
+        helper.succeed()
+    }
+
+    private fun integration(helper: GameTestHelper, name: String): Integration = Integrations.REGISTRY.of(helper.level.registryAccess())[id(name)]!!
+
+    private val STANDS = listOf(AT.north(2), AT.south(2), AT.east(2), AT.west(2))
+
+    /** A table with everything for [name], and nothing to spare. */
+    private fun table(helper: GameTestHelper, player: ServerPlayer, name: String, input: ItemStack): IntegrationTableBlockEntity {
+        val integration = integration(helper, name)
+        val table = helper.place<IntegrationTableBlockEntity>(AT, ArtsContent.TABLE.get())
+        table.ownership.claim(player.uuid)
+        table.slot.setSlot(0, IItemStack.of(input))
+        stock(helper, integration)
+        integration.microstructures.entries.forEachIndexed { i, (kind, n) ->
+            helper.place<VesselBlockEntity>(BlockPos(6 + i % 3, 2 + i / 3, 2), ArtsContent.VESSEL.get()).tank.fill(kind, n)
+        }
+        table.battery.setStorage(integration.power.toDouble())
+        NaniteHost.draw(player, 100)
+        for ((archetype, n) in integration.nanites) give(player, archetype, n)
+        table.look(helper.level)
+        return table
+    }
+
+    private fun stock(helper: GameTestHelper, integration: Integration) = integration.catalysts.forEachIndexed { i, c ->
+        helper.place<CatalystStandBlockEntity>(STANDS[i], ArtsContent.STAND.get()).slot.setSlot(0, IItemStack.of(ItemStack(c.items().findFirst().get())))
+    }
+
+    private fun stands(helper: GameTestHelper, integration: Integration) =
+        integration.catalysts.indices.map { helper.getBlockEntity(STANDS[it], CatalystStandBlockEntity::class.java).stack() }
+
+    private fun run(helper: GameTestHelper, table: IntegrationTableBlockEntity, ticks: Int) = repeat(ticks) { table.step(helper.level) }
+
+    private fun integrates(helper: GameTestHelper) {
+        val (player, _) = host(helper)
+        val shell = integration(helper, "hive_core_shell")
+        val table = table(helper, player, "hive_core_shell", ItemStack(Items.HONEYCOMB_BLOCK))
+        table.roll = { .999 }
+        helper.assertValueEqual(table.view.status, TableStatus.READY, "status")
+        helper.assertValueEqual(table.view.stability.instability, shell.instability, "its own risk only")
+        helper.assertTrue(table.start(helper.level), "it starts")
+        run(helper, table, shell.ticks - 1)
+        helper.assertTrue(table.stack().`is`(Items.HONEYCOMB_BLOCK), "not before its time")
+        run(helper, table, 1)
+        helper.assertTrue(table.stack().`is`(HiveContent.HIVE_CORE_SHELL.get()) && HiveCoreShellItem.fill(table.stack()) == 25, "a half full shell")
+        helper.assertTrue(table.run == null && stands(helper, shell).all { it.isEmpty }, "the catalysts are used up")
+        helper.assertValueEqual(table.battery.storage(), 0.0, "power left")
+        helper.assertValueEqual(NaniteHost.archiveNanites(player), 0, "nanites left")
+        table.look(helper.level)
+        helper.assertValueEqual(table.view.status, TableStatus.USELESS, "nothing to make of a shell")
+        leave(helper, player)
+        helper.succeed()
+    }
+
+    private fun tableWaits(helper: GameTestHelper) {
+        val (player, _) = host(helper)
+        val table = table(helper, player, "capillary_bucket", ItemStack(Items.BUCKET))
+        table.roll = { .999 }
+        table.battery.setStorage(100.0)
+        table.start(helper.level)
+        run(helper, table, 100)
+        val stuck = table.run!!.tick
+        helper.assertTrue(stuck in 1..99, "it stops when the power runs out")
+        helper.assertValueEqual(table.view.status, TableStatus.NO_POWER, "status")
+        table.battery.setStorage(10_000.0)
+        val stand = helper.getBlockEntity(STANDS[0], CatalystStandBlockEntity::class.java)
+        val catalyst = stand.stack().copy()
+        stand.slot.setSlot(0, IItemStack.Empty)
+        run(helper, table, 5)
+        helper.assertValueEqual(table.view.status, TableStatus.NO_CATALYSTS, "or a catalyst is taken")
+        helper.assertValueEqual(table.run!!.tick, stuck, "and keeps its place")
+        stand.slot.setSlot(0, IItemStack.of(catalyst))
+        run(helper, table, 5)
+        helper.assertValueEqual(table.run!!.tick, stuck + 5, "then goes on")
+        table.slot.setSlot(0, IItemStack.Empty)
+        helper.assertTrue(table.run == null, "taking the item away ends it")
+        helper.assertTrue(!stand.stack().isEmpty, "and leaves the catalysts")
+        leave(helper, player)
+        helper.succeed()
+    }
+
+    private fun slips(helper: GameTestHelper) {
+        val (player, _) = host(helper)
+        val lantern = integration(helper, "wary_lantern")
+        val table = table(helper, player, "wary_lantern", ItemStack(Items.LANTERN))
+        val rolls = ArrayDeque(listOf(0.0, .999))
+        table.roll = { rolls.removeFirst() }
+        table.start(helper.level)
+        run(helper, table, lantern.phases[0].ticks)
+        helper.assertTrue(table.run == null && table.stack().`is`(Items.LANTERN), "a slip leaves the item")
+        helper.assertTrue(stands(helper, lantern).all { it.isEmpty }, "and takes the catalysts")
+
+        stock(helper, lantern)
+        for ((i, e) in lantern.microstructures.entries.withIndex()) helper.getBlockEntity(BlockPos(6 + i, 2, 2), VesselBlockEntity::class.java).tank.fill(e.key, e.value)
+        table.battery.setStorage(10_000.0)
+        give(player, "Archive", 10)
+        rolls += listOf(0.0, 0.0)
+        helper.assertTrue(table.start(helper.level), "again")
+        run(helper, table, lantern.phases[0].ticks)
+        helper.assertTrue(table.run == null && table.stack().isEmpty, "a monumental one destroys it")
+        leave(helper, player)
+        helper.succeed()
+    }
+
+    private fun steady(helper: GameTestHelper) {
+        val (player, _) = host(helper)
+        val table = table(helper, player, "wary_lantern", ItemStack(Items.LANTERN))
+        for (x in 3..6) {
+            helper.setBlock(BlockPos(x, 0, 5), Blocks.STONE)
+            helper.setBlock(BlockPos(x, 1, 5), Blocks.AMETHYST_CLUSTER)
+        }
+        table.look(helper.level)
+        helper.assertValueEqual(table.view.stability.instability, 0, "instability with four clusters")
+        // The worst luck there is.
+        table.roll = { 0.0 }
+        table.start(helper.level)
+        run(helper, table, integration(helper, "wary_lantern").ticks)
+        helper.assertTrue(table.stack().`is`(ArtsContent.WARY_LANTERN.get().asItem()), "it cannot fail")
+        leave(helper, player)
+        helper.succeed()
+    }
+
+    private fun reloads(helper: GameTestHelper) {
+        val (player, _) = host(helper)
+        val table = table(helper, player, "wary_lantern", ItemStack(Items.LANTERN))
+        table.start(helper.level)
+        run(helper, table, 20)
+        val saved = table.saveWithFullMetadata(helper.level.registryAccess())
+        val loaded = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(table.blockPos, table.blockState, saved, helper.level.registryAccess()) as IntegrationTableBlockEntity
+        helper.level.setBlockEntity(loaded)
+        loaded.roll = { .999 }
+        helper.assertValueEqual(loaded.run?.tick ?: -1, 20, "where it was")
+        run(helper, loaded, integration(helper, "wary_lantern").ticks - 20)
+        helper.assertTrue(loaded.stack().`is`(ArtsContent.WARY_LANTERN.get().asItem()), "it finishes")
+        leave(helper, player)
+        helper.succeed()
+    }
+
+    private fun weaves(helper: GameTestHelper) {
+        val (player, _) = host(helper)
+        val pick = ItemStack(Items.IRON_PICKAXE).also { it.damageValue = 7 }
+        val table = table(helper, player, "self_mending", pick)
+        table.roll = { .999 }
+        helper.assertValueEqual(table.view.integration.orElse(null), id("self_mending"), "chosen by its catalysts")
+        table.start(helper.level)
+        run(helper, table, integration(helper, "self_mending").ticks)
+        val made = table.stack()
+        helper.assertTrue(made.`is`(Items.IRON_PICKAXE) && made.damageValue == 7 && Weaves.has(made, id("self_mending")), "the same pickaxe, woven")
+        helper.assertTrue(!integration(helper, "self_mending").takes(made), "not twice")
+        helper.assertTrue(!integration(helper, "wall_grip").takes(made) && integration(helper, "wall_grip").takes(ItemStack(Items.IRON_BOOTS)), "grip is for boots")
+        leave(helper, player)
+        helper.succeed()
+    }
+
+    private fun mends(helper: GameTestHelper) {
+        val (player, _) = host(helper)
+        val pick = Weaves.added(ItemStack(Items.IRON_PICKAXE), SelfMendingWeave.id).also { it.damageValue = 5 }
+        val plain = ItemStack(Items.IRON_SHOVEL).also { it.damageValue = 5 }
+        player.inventory.setItem(3, pick)
+        player.inventory.setItem(4, plain)
+        repeat(2) { i ->
+            player.tickCount = SelfMendingWeave.TICKS * (i + 1)
+            Weaves.tick(player)
+            player.tickCount++
+            Weaves.tick(player)
+        }
+        helper.assertValueEqual(player.inventory.getItem(3).damageValue, 3, "damage left")
+        helper.assertValueEqual(player.inventory.getItem(4).damageValue, 5, "a plain tool's")
+        leave(helper, player)
+        helper.succeed()
+    }
+
+    private fun bucket(helper: GameTestHelper) {
+        val (player, _) = host(helper)
+        for (x in 3..5) for (z in 3..5) helper.setBlock(BlockPos(x, 0, z), Blocks.STONE)
+        for (d in Direction.Plane.HORIZONTAL) helper.setBlock(AT.relative(d), Blocks.STONE)
+        helper.setBlock(AT, Blocks.WATER)
+        val over = helper.absoluteVec(AT.center).add(0.0, 1.0, 0.0)
+        player.snapTo(over.x, over.y, over.z, 0f, 90f)
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack(ArtsContent.CAPILLARY_BUCKET.get()))
+        fun use() = player.gameMode.useItem(player, helper.level, player.mainHandItem, InteractionHand.MAIN_HAND)
+        use()
+        helper.assertBlockPresent(Blocks.AIR, AT)
+        helper.assertValueEqual(CapillaryBucketItem.fluid(player.mainHandItem).amount, 1000, "one bucket of it")
+        use()
+        helper.assertBlockPresent(Blocks.WATER, AT)
+        helper.assertTrue(CapillaryBucketItem.fluid(player.mainHandItem).isEmpty, "poured out")
+        repeat(3) {
+            use()
+            helper.setBlock(AT, Blocks.WATER)
+        }
+        val held = CapillaryBucketItem.fluid(player.mainHandItem)
+        helper.assertTrue(held.amount == 3000 && held.fluid === Fluids.WATER, "it takes more than one")
+        helper.setBlock(AT, Blocks.LAVA)
+        use()
+        helper.assertValueEqual(CapillaryBucketItem.fluid(player.mainHandItem).fluid, Fluids.WATER, "but never two fluids at once")
+        leave(helper, player)
+        helper.succeed()
+    }
+
+    private fun lantern(helper: GameTestHelper) {
+        helper.setBlock(AT.below(), Blocks.STONE)
+        helper.setBlock(AT, ArtsContent.WARY_LANTERN.get())
+        val level = helper.level
+        val pos = helper.absolutePos(AT)
+        fun look(): Boolean {
+            val state = level.getBlockState(pos)
+            state.tick(level, pos, level.random)
+            return level.getBlockState(pos).getValue(WaryLanternBlock.ALARMED)
+        }
+        // Other tests' monsters may be near: this only asks for the change.
+        val zombie = creature(helper, EntityType.ZOMBIE)
+        helper.assertTrue(look() && level.getBlockState(pos).getSignal(level, pos, Direction.UP) == 15, "alarmed, with a signal")
+        zombie.discard()
+        helper.succeed()
+    }
+}
+
+/** Microstructures in a block entity's tank, for ItszuLib's content checks. */
+object MicrostructureContentsProbe : BlockEntityContents.Probe {
+    private val KIND = Identifier.fromNamespaceAndPath(Femtocraft.ID, "gel_matrix")
+
+    private fun tanks(be: BlockEntityCore, behaviors: Set<BreakBehavior>) =
+        be.contentFragments().filter { it.breakBehavior in behaviors }.filterIsInstance<FragMicrostructureTank>().map { it.tank }
+
+    override fun fill(be: BlockEntityCore, behaviors: Set<BreakBehavior>): Boolean = tanks(be, behaviors).map { it.fill(KIND, 23) > 0 }.any { it }
+
+    override fun tally(be: BlockEntityCore, behaviors: Set<BreakBehavior>): BlockEntityContents.Tally {
+        val counts = java.util.TreeMap<String, Long>()
+        for (tank in tanks(be, behaviors)) for ((kind, n) in tank.contents()) counts.merge("microstructures:$kind", n.toLong(), Long::plus)
+        return BlockEntityContents.Tally(counts)
+    }
+}

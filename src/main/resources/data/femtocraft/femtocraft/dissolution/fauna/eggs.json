@@ -1,0 +1,13 @@
+{
+  "match": {
+    "item_tags": [
+      "minecraft:eggs"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:protein_strands": 2
+  },
+  "subjects": [
+    "femtocraft:fauna/chicken"
+  ]
+}

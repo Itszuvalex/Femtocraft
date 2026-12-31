@@ -7,6 +7,7 @@
     "femtocraft:atmospheric_charging_capacitor",
     "femtocraft:atmospheric_charging_coil",
     "femtocraft:autocrafter",
+    "femtocraft:catalyst_stand",
     "femtocraft:computation_conduit_crystal",
     "femtocraft:conduit",
     "femtocraft:cryo_endothermal_charging_base",
@@ -30,6 +31,7 @@
     "femtocraft:item_vault",
     "femtocraft:lapisreplacement",
     "femtocraft:mainframe",
+    "femtocraft:nanite_basin",
     "femtocraft:nanite_extractor",
     "femtocraft:nanite_infuser",
     "femtocraft:nanite_repository",
@@ -41,6 +43,7 @@
     "femtocraft:redstonereplacement",
     "femtocraft:refined_substrate",
     "femtocraft:riftiron",
-    "femtocraft:substrate"
+    "femtocraft:substrate",
+    "femtocraft:wary_lantern"
   ]
 }

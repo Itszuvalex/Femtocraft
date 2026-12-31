@@ -1,0 +1,13 @@
+{
+  "match": {
+    "items": [
+      "minecraft:sweet_berries"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:gel_matrix": 1
+  },
+  "subjects": [
+    "femtocraft:growth/sweet_berries"
+  ]
+}

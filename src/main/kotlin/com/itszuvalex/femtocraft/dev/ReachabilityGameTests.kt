@@ -3,6 +3,9 @@ package com.itszuvalex.femtocraft.dev
 import com.google.gson.JsonElement
 import com.google.gson.JsonParser
 import com.itszuvalex.femtocraft.Femtocraft
+import com.itszuvalex.femtocraft.arts.ArtsContent
+import com.itszuvalex.femtocraft.arts.Conversions
+import com.itszuvalex.femtocraft.arts.Integrations
 import com.itszuvalex.femtocraft.cyber.Cybermaterials
 import com.itszuvalex.femtocraft.hive.HiveContent
 import com.itszuvalex.femtocraft.industry.DustRecipes
@@ -25,7 +28,7 @@ import java.nio.file.Path
 /**
  * Which of Femtocraft's items can be obtained at all, starting from everything outside Femtocraft (vanilla and other
  * mods are assumed obtainable) and the blocks the world generates (crystal clusters, the cybermaterials a rift makes).
- * Producers are the crafting and smelting recipes, the machine tables, technology rewards, and what mining each
+ * Producers are the crafting and smelting recipes, the machine tables, the nanite arts, technology rewards, and what mining each
  * Femtocraft block drops.
  *
  * An item is unobtainable when nothing leads to it, or only things that need it first. [KNOWN_UNOBTAINABLE] lists the
@@ -85,6 +88,16 @@ object ReachabilityGameTests {
             producers += Producer("building ${mb.id}", mb.required().map { setOf(it.item) }, setOf(mb.packedItem?.invoke() ?: mb.block.asItem()))
         }
         producers += Producer("filling a hive core shell", listOf(setOf(HiveContent.HIVE_CORE_SHELL.get())), setOf(HiveContent.HIVE_CORE.get()))
+        val access = helper.level.registryAccess()
+        fun found(blocks: List<Identifier>) = blocks.mapNotNull { BuiltInRegistries.BLOCK.getOptional(it).orElse(null)?.asItem() }
+        for ((id, c) in Conversions.REGISTRY.of(access).all) {
+            val from = c.from.items.mapNotNull { item(it.toString()) } + found(c.from.blocks)
+            producers += Producer("touching for $id", listOfNotNull(from.toSet(), c.above.map { found(it.blocks).toSet() }.orElse(null)), setOf(c.to))
+        }
+        val table = setOf(ArtsContent.TABLE.get().asItem())
+        for ((id, i) in Integrations.REGISTRY.of(access).all) if (i.result.isPresent) {
+            producers += Producer("integrating $id", (i.catalysts + i.input).map { c -> c.items().map { it.value() }.toList().toSet() } + listOf(table), setOf(i.result.get().item().value()))
+        }
         // A crystal cluster's drops are rolled in code (CrystalClusterBlock.getDrops), so sample them.
         val clusterDrops = (1L..200L).flatMap { CrystalClusterBlockEntity.rollDrops(RandomSource.create(it), 0xFFFFFF) }.map { it.item }.toSet()
         producers += Producer("mining a crystal cluster", listOf(setOf(WorldgenContent.CRYSTAL_CLUSTER.get().asItem())), clusterDrops)

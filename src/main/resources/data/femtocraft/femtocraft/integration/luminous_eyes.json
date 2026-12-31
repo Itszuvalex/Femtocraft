@@ -1,0 +1,32 @@
+{
+  "input": "#minecraft:enchantable/head_armor",
+  "catalysts": [
+    "minecraft:golden_carrot",
+    "minecraft:glow_ink_sac",
+    "minecraft:spider_eye"
+  ],
+  "microstructures": {
+    "femtocraft:conductive_filaments": 6,
+    "femtocraft:luminous_cells": 16
+  },
+  "power": 4000,
+  "nanites": {
+    "Energy": 6
+  },
+  "phases": [
+    {
+      "kind": "femtocraft:attune",
+      "ticks": 80
+    },
+    {
+      "kind": "femtocraft:weave",
+      "ticks": 160
+    },
+    {
+      "kind": "femtocraft:set",
+      "ticks": 80
+    }
+  ],
+  "weave": "femtocraft:luminous_eyes",
+  "instability": 16
+}

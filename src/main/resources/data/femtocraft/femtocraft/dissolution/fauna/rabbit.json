@@ -1,0 +1,16 @@
+{
+  "match": {
+    "entities": [
+      "minecraft:rabbit"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:capillaries": 1,
+    "femtocraft:collagen_weave": 3,
+    "femtocraft:protein_strands": 3
+  },
+  "subjects": [
+    "femtocraft:fauna/rabbit"
+  ],
+  "ticks": 60
+}

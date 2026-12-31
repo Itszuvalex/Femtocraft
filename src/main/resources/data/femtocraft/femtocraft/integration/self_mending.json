@@ -1,0 +1,33 @@
+{
+  "input": "#minecraft:enchantable/durability",
+  "catalysts": [
+    "minecraft:slime_ball",
+    "minecraft:leather",
+    "minecraft:honeycomb",
+    "minecraft:iron_ingot"
+  ],
+  "microstructures": {
+    "femtocraft:gel_matrix": 8,
+    "femtocraft:protein_strands": 16
+  },
+  "power": 5000,
+  "nanites": {
+    "Fauna": 6
+  },
+  "phases": [
+    {
+      "kind": "femtocraft:attune",
+      "ticks": 80
+    },
+    {
+      "kind": "femtocraft:weave",
+      "ticks": 160
+    },
+    {
+      "kind": "femtocraft:set",
+      "ticks": 160
+    }
+  ],
+  "weave": "femtocraft:self_mending",
+  "instability": 20
+}

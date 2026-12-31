@@ -1,0 +1,14 @@
+{
+  "match": {
+    "items": [
+      "minecraft:amethyst_shard",
+      "femtocraft:crackling_dust"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:crystal_grains": 3
+  },
+  "subjects": [
+    "femtocraft:energy/crystal_cluster"
+  ]
+}

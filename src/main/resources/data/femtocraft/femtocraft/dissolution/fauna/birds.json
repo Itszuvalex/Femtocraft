@@ -1,0 +1,18 @@
+{
+  "match": {
+    "entities": [
+      "minecraft:chicken",
+      "minecraft:parrot"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:capillaries": 2,
+    "femtocraft:fibre_scaffold": 3,
+    "femtocraft:protein_strands": 5
+  },
+  "subjects": [
+    "femtocraft:fauna/chicken",
+    "femtocraft:fauna/parrot"
+  ],
+  "ticks": 60
+}

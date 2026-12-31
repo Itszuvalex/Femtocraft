@@ -1,0 +1,14 @@
+{
+  "match": {
+    "item_tags": [
+      "minecraft:leaves"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:capillaries": 1
+  },
+  "subjects": [
+    "femtocraft:growth/saplings",
+    "femtocraft:growth/logs"
+  ]
+}

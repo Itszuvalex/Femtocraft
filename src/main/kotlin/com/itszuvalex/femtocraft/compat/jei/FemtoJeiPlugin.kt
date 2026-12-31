@@ -45,6 +45,7 @@ class FemtoJeiPlugin : IModPlugin {
             NaniteInfusionCategory(gui),
             NaniteExtractionCategory(gui),
         )
+        ArtsJei.registerCategories(registration)
     }
 
     override fun registerRecipes(registration: IRecipeRegistration) {
@@ -53,6 +54,7 @@ class FemtoJeiPlugin : IModPlugin {
         registration.addRecipes(GERMINATION, GerminationRecipes.all())
         registration.addRecipes(NANITE_INFUSION, NaniteInfusionRecipes.all())
         registration.addRecipes(NANITE_EXTRACTION, CybermaterialNanites.all().map { (item, nanites) -> Extraction(item, nanites) })
+        ArtsJei.registerRecipes(registration)
     }
 
     override fun registerRecipeCatalysts(registration: IRecipeCatalystRegistration) {
@@ -63,6 +65,7 @@ class FemtoJeiPlugin : IModPlugin {
         registration.addCraftingStation(GERMINATION, IndustryContent.FRAME_ITEM.get())
         registration.addCraftingStation(NANITE_INFUSION, NaniteContent.NANITE_INFUSER.get())
         registration.addCraftingStation(NANITE_EXTRACTION, NaniteContent.NANITE_EXTRACTOR.get())
+        ArtsJei.registerCatalysts(registration)
     }
 
     data class Crushing(val input: ItemStack, val output: ItemStack)

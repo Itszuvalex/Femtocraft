@@ -1,0 +1,145 @@
+package com.itszuvalex.femtocraft.client
+
+import com.itszuvalex.femtocraft.arts.ArtsContent
+import com.itszuvalex.femtocraft.arts.CatalystStandBlockEntity
+import com.itszuvalex.femtocraft.arts.IntegrationTableBlockEntity
+import com.itszuvalex.femtocraft.arts.Microstructures
+import com.itszuvalex.femtocraft.arts.NaniteBasinBlockEntity
+import com.itszuvalex.femtocraft.arts.VesselBlock
+import com.itszuvalex.femtocraft.arts.VesselBlockEntity
+import com.itszuvalex.femtocraft.host.NaniteArchetypes
+import com.mojang.blaze3d.vertex.PoseStack
+import com.mojang.math.Axis
+import net.minecraft.client.Minecraft
+import net.minecraft.client.renderer.SubmitNodeCollector
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer
+import net.minecraft.client.renderer.item.ItemModelResolver
+import net.minecraft.client.renderer.item.ItemStackRenderState
+import net.minecraft.client.renderer.rendertype.RenderTypes
+import net.minecraft.client.renderer.state.level.CameraRenderState
+import net.minecraft.client.renderer.texture.OverlayTexture
+import net.minecraft.client.renderer.texture.TextureAtlasSprite
+import net.minecraft.core.Direction
+import net.minecraft.data.AtlasIds
+import net.minecraft.resources.Identifier
+import net.minecraft.util.Mth
+import net.minecraft.world.item.ItemDisplayContext
+import net.minecraft.world.item.ItemStack
+import net.minecraft.world.level.block.entity.BlockEntity
+import net.minecraft.world.phys.AABB
+import net.minecraft.world.phys.Vec3
+import net.neoforged.neoforge.client.event.EntityRenderersEvent
+
+/** What moves in the nanite arts' blocks (DECISIONS D30): the pool in a basin, the cloud in a vessel, and items floating over stands and tables. */
+object ArtsRenderers {
+    fun register(event: EntityRenderersEvent.RegisterRenderers) {
+        event.registerBlockEntityRenderer(ArtsContent.BASIN_BE.get()) { BasinRenderer() }
+        event.registerBlockEntityRenderer(ArtsContent.VESSEL_BE.get()) { VesselRenderer() }
+        event.registerBlockEntityRenderer(ArtsContent.STAND_BE.get()) { FloatingItemRenderer(it, .95f, CatalystStandBlockEntity::stack) }
+        event.registerBlockEntityRenderer(ArtsContent.TABLE_BE.get()) { FloatingItemRenderer(it, 1.2f, IntegrationTableBlockEntity::shown) }
+    }
+
+    private val WATER = Identifier.withDefaultNamespace("block/water_still")
+
+    // Looked up each frame, so a resource reload's new atlas is used.
+    private fun sprite(): TextureAtlasSprite = Minecraft.getInstance().atlasManager.getAtlasOrThrow(AtlasIds.BLOCKS).getSprite(WATER)
+
+    /** A box of tinted liquid; [color] is ARGB. */
+    class CloudState : BlockEntityRenderState() {
+        var sprite: TextureAtlasSprite? = null
+        var box: AABB? = null
+        var color = 0
+        var faces: Set<Direction> = emptySet()
+        var light = 0
+    }
+
+    private fun submitCloud(state: CloudState, poseStack: PoseStack, collector: SubmitNodeCollector) {
+        val sprite = state.sprite ?: return
+        val box = state.box ?: return
+        collector.submitCustomGeometry(poseStack, RenderTypes.translucentMovingBlock()) { pose, buffer ->
+            FemtoRenderers.Boxes.box(pose, buffer, sprite, box.minX.toFloat(), box.minY.toFloat(), box.minZ.toFloat(),
+                box.maxX.toFloat(), box.maxY.toFloat(), box.maxZ.toFloat(), state.color, state.light, state.faces)
+        }
+    }
+
+    private const val BRIGHT = 0xF000F0
+
+    class BasinRenderer : BlockEntityRenderer<NaniteBasinBlockEntity, CloudState> {
+        override fun createRenderState() = CloudState()
+
+        override fun extractRenderState(be: NaniteBasinBlockEntity, state: CloudState, partialTicks: Float, cameraPosition: Vec3, breakProgress: ModelFeatureRenderer.CrumblingOverlay?) {
+            super.extractRenderState(be, state, partialTicks, cameraPosition, breakProgress)
+            val level = be.level ?: return
+            state.sprite = sprite()
+            // The nanites' own colour, tinged by what it holds.
+            val held = Microstructures.REGISTRY.of(level.registryAccess()).mix(be.tank.contents(), NaniteArchetypes.ARCHIVE.color)
+            state.color = mix(NaniteArchetypes.ARCHIVE.color, held, be.tank.amount.toFloat() / be.tank.capacity * .8f) or (0xD0 shl 24)
+            val surface = NaniteBasinBlockEntity.SURFACE + .015f * Mth.sin(FemtoRenderers.time(be, partialTicks) * .08)
+            state.box = AABB(.125, .25, .125, .875, surface, .875)
+            state.faces = setOf(Direction.UP)
+            state.light = BRIGHT
+        }
+
+        override fun submit(state: CloudState, poseStack: PoseStack, collector: SubmitNodeCollector, camera: CameraRenderState) = submitCloud(state, poseStack, collector)
+    }
+
+    /** [from] to [to] by [t]. */
+    private fun mix(from: Int, to: Int, t: Float): Int {
+        fun channel(shift: Int) = Mth.lerp(t, (from shr shift and 0xFF).toFloat(), (to shr shift and 0xFF).toFloat()).toInt() shl shift
+        return channel(16) or channel(8) or channel(0)
+    }
+
+    class VesselRenderer : BlockEntityRenderer<VesselBlockEntity, CloudState> {
+        override fun createRenderState() = CloudState()
+
+        override fun extractRenderState(be: VesselBlockEntity, state: CloudState, partialTicks: Float, cameraPosition: Vec3, breakProgress: ModelFeatureRenderer.CrumblingOverlay?) {
+            super.extractRenderState(be, state, partialTicks, cameraPosition, breakProgress)
+            val level = be.level ?: return
+            val kind = be.tank.kind
+            state.box = null
+            if (kind == null) return
+            state.sprite = sprite()
+            state.color = Microstructures.REGISTRY.of(level.registryAccess()).color(kind) or (0xC0 shl 24)
+            val inside = VesselBlock.INSIDE
+            // An empty one that is labelled shows its colour as a film on the bottom.
+            val height = maxOf(.02, inside.ysize * be.tank.amount / be.tank.capacity)
+            state.box = AABB(inside.minX, inside.minY, inside.minZ, inside.maxX, inside.minY + height, inside.maxZ)
+            state.faces = Direction.entries.toSet()
+            state.light = BRIGHT
+        }
+
+        override fun submit(state: CloudState, poseStack: PoseStack, collector: SubmitNodeCollector, camera: CameraRenderState) = submitCloud(state, poseStack, collector)
+    }
+
+    class ItemState : BlockEntityRenderState() {
+        val item = ItemStackRenderState()
+        var time = 0f
+        var working = false
+    }
+
+    /** The item a block shows, turning slowly at [height]; faster over a working table. */
+    class FloatingItemRenderer<T : BlockEntity>(context: BlockEntityRendererProvider.Context, private val height: Float, private val shown: (T) -> ItemStack) : BlockEntityRenderer<T, ItemState> {
+        private val resolver: ItemModelResolver = context.itemModelResolver()
+
+        override fun createRenderState() = ItemState()
+
+        override fun extractRenderState(be: T, state: ItemState, partialTicks: Float, cameraPosition: Vec3, breakProgress: ModelFeatureRenderer.CrumblingOverlay?) {
+            super.extractRenderState(be, state, partialTicks, cameraPosition, breakProgress)
+            resolver.updateForTopItem(state.item, shown(be), ItemDisplayContext.GROUND, be.level, null, be.blockPos.asLong().toInt())
+            state.time = FemtoRenderers.time(be, partialTicks)
+            state.working = (be as? IntegrationTableBlockEntity)?.drawsOn?.isNotEmpty() == true
+        }
+
+        override fun submit(state: ItemState, poseStack: PoseStack, collector: SubmitNodeCollector, camera: CameraRenderState) {
+            if (state.item.isEmpty) return
+            poseStack.pushPose()
+            poseStack.translate(.5f, height + .04f * Mth.sin(state.time * .1), .5f)
+            poseStack.mulPose(Axis.YP.rotationDegrees(state.time * if (state.working) 12f else 2f))
+            state.item.submit(poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0)
+            poseStack.popPose()
+        }
+    }
+}

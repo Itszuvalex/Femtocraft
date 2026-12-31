@@ -614,5 +614,14 @@
    "growth_hives",
    "pattern_recognition"
   ]
+ },
+ {
+  "id": "nanite_arts",
+  "name": "Nanite Arts",
+  "description": "Teach your nanites new shapes. Sneak and touch with a bare hand: a cauldron becomes a nanite basin, a flower pot a catalyst stand, a crafting table with an amethyst cluster on it an integration table. Sneak and use a glass bottle for a vessel.",
+  "level": "micro",
+  "prerequisites": [
+   "growth_hives"
+  ]
  }
 ]

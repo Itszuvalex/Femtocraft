@@ -57,6 +57,7 @@ object DevGameTests {
         HostGameTests.register()
         HiveGameTests.register()
         HiveLinkGameTests.register()
+        ArtsGameTests.register()
         ComputationGameTests.register()
         AutocrafterGameTests.register()
         VaultGameTests.register()

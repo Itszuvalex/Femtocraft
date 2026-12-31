@@ -41,7 +41,8 @@ data class Aspect @JvmOverloads constructor(
         fun translationKey(id: Identifier): String = "aspect.${id.namespace}.${id.path.replace('/', '.')}"
 
         /** Vanilla reads `"#RRGGBB"` as an opaque colour; without the alpha here, as [Aspect.color] says. */
-        private val RGB_CODEC: Codec<Int> = ExtraCodecs.STRING_RGB_COLOR.xmap({ it and 0xFFFFFF }, { it })
+        @JvmField
+        val RGB_CODEC: Codec<Int> = ExtraCodecs.STRING_RGB_COLOR.xmap({ it and 0xFFFFFF }, { it })
 
         @JvmField
         val CODEC: Codec<Aspect> = RecordCodecBuilder.create { i ->

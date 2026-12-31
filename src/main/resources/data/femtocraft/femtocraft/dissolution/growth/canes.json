@@ -1,0 +1,16 @@
+{
+  "match": {
+    "items": [
+      "minecraft:sugar_cane",
+      "minecraft:bamboo"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:capillaries": 2,
+    "femtocraft:fibre_scaffold": 1
+  },
+  "subjects": [
+    "femtocraft:growth/sugar_cane",
+    "femtocraft:growth/bamboo"
+  ]
+}

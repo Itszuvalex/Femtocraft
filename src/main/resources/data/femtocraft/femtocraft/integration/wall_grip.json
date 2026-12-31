@@ -1,0 +1,33 @@
+{
+  "input": "#minecraft:enchantable/foot_armor",
+  "catalysts": [
+    "minecraft:spider_eye",
+    "minecraft:string",
+    "minecraft:slime_ball"
+  ],
+  "microstructures": {
+    "femtocraft:collagen_weave": 8,
+    "femtocraft:fibre_scaffold": 12,
+    "femtocraft:protein_strands": 6
+  },
+  "power": 4000,
+  "nanites": {
+    "Fauna": 6
+  },
+  "phases": [
+    {
+      "kind": "femtocraft:attune",
+      "ticks": 80
+    },
+    {
+      "kind": "femtocraft:weave",
+      "ticks": 160
+    },
+    {
+      "kind": "femtocraft:set",
+      "ticks": 80
+    }
+  ],
+  "weave": "femtocraft:wall_grip",
+  "instability": 16
+}

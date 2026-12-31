@@ -1,0 +1,11 @@
+{
+  "from": {
+    "blocks": [
+      "minecraft:flower_pot"
+    ]
+  },
+  "to": "femtocraft:catalyst_stand",
+  "nanites": 2,
+  "ticks": 40,
+  "technology": "femtocraft:nanite_arts"
+}

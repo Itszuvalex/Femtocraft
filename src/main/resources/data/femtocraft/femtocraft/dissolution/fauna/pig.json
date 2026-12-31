@@ -1,0 +1,16 @@
+{
+  "match": {
+    "entities": [
+      "minecraft:pig"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:capillaries": 4,
+    "femtocraft:collagen_weave": 4,
+    "femtocraft:protein_strands": 10
+  },
+  "subjects": [
+    "femtocraft:fauna/pig"
+  ],
+  "ticks": 100
+}

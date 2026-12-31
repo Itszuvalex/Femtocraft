@@ -1,0 +1,16 @@
+{
+  "from": {
+    "blocks": [
+      "minecraft:crafting_table"
+    ]
+  },
+  "above": {
+    "blocks": [
+      "minecraft:amethyst_cluster"
+    ]
+  },
+  "to": "femtocraft:integration_table",
+  "nanites": 10,
+  "ticks": 120,
+  "technology": "femtocraft:nanite_arts"
+}
