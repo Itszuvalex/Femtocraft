@@ -125,6 +125,26 @@ object PowerContent {
     @JvmField
     val POWER_CUBE_MENU = R.blockMenu<FemtoBlockEntity, PowerCubeMenu>("power_cube", ::PowerCubeMenu)
 
+    // The one-way gates between wired and wireless power (DECISIONS D33).
+    private fun <B : net.minecraft.world.level.block.Block> gate(name: String, factory: (BlockBehaviour.Properties) -> B): DeferredBlock<B> =
+        R.BLOCKS.registerBlock(name, factory, UnaryOperator { machine(it).noOcclusion() })
+            .also { b -> R.ITEMS.registerItem(name, { PowerGateItem(b.get(), it.useBlockDescriptionPrefix()) }) }
+
+    @JvmField
+    val POWER_PEDESTAL = gate("power_pedestal", ::PowerPedestalBlock)
+
+    @JvmField
+    val POWER_SINK = gate("power_sink", ::PowerSinkBlock)
+
+    @JvmField
+    val POWER_PEDESTAL_BE = R.blockEntity("power_pedestal", ::PowerPedestalBlockEntity, POWER_PEDESTAL::get)
+
+    @JvmField
+    val POWER_SINK_BE = R.blockEntity("power_sink", ::PowerSinkBlockEntity, POWER_SINK::get)
+
+    @JvmField
+    val POWER_GATE_MENU = R.blockMenu<PowerGateBlockEntity, PowerGateMenu>("power_gate", ::PowerGateMenu)
+
     fun init() {
         PowerModules.init()
         PowerCrystals.COMPONENT

@@ -149,6 +149,12 @@ object DevShowcase {
         Vec3(35.5, 4.5, -17.5) to Vec3(38.5, 1.2, -24.0),
         Vec3(35.5, 4.5, -17.5) to Vec3(38.5, 1.2, -24.0),
         Vec3(37.5, 1.6, -18.2) to Vec3(37.5, 1.5, -16.0),
+        // 73: the gates between wired and wireless power (D33): a cube's power to a mount and a furnace, and a crystal's to a cube;
+        // 74: both close by; 75: the pedestal's screen; 76: both as items, in frames
+        Vec3(38.0, 4.5, -30.5) to Vec3(38.0, 0.8, -37.0),
+        Vec3(38.0, 2.8, -34.2) to Vec3(38.0, 1.3, -37.0),
+        Vec3(38.0, 4.5, -30.5) to Vec3(38.0, 0.8, -37.0),
+        Vec3(37.5, 1.6, -18.2) to Vec3(37.5, 1.5, -16.0),
     )
 
     /** Views apart from the others, by number, so that adding to [VIEWS] does not move them. */
@@ -219,6 +225,9 @@ object DevShowcase {
 
     /** The wired power cubes (D33). */
     const val CUBES_VIEW = 69
+
+    /** The first view of the power gates. */
+    const val GATES_VIEW = 73
 
     /** The colour tab (D32) and machines with their lights set. */
     const val LIGHTS_VIEW = 38
@@ -357,7 +366,8 @@ object DevShowcase {
         if (view >= HIVES_VIEW) hiveViews(p, level, view, viewTicks)
         if (view >= ARCS_VIEW) arcViews(p, level, view, viewTicks)
         if (view in PLACING_VIEW until CUBES_VIEW && viewTicks == 1) placingViews(p, level, view)
-        if (view >= CUBES_VIEW) cubeViews(p, level, view, viewTicks)
+        if (view in GATES_VIEW until VIEWS.size) gateViews(p, level, view, viewTicks)
+        if (view in CUBES_VIEW until GATES_VIEW) cubeViews(p, level, view, viewTicks)
         if ((ticks - BUILD_AT) % VIEW_TICKS != 0) return
         if (camera(view) == null) {
             if (camera(view - 1) != null) Femtocraft.LOGGER.info("SHOWCASE done")
@@ -771,12 +781,45 @@ object DevShowcase {
         if (view == CUBES_VIEW + 2 && t == MENU_DELAY) open(micro)
         if (view == CUBES_VIEW + 3 && t == 1) {
             p.closeContainer()
-            for (x in 35..40) for (y in 0..2) level.setBlockAndUpdate(BASE.offset(x, y, -15), Blocks.SMOOTH_STONE.defaultBlockState())
-            for ((i, item) in listOf(PowerContent.MICRO_CUBE.get().asItem(), PowerContent.NANO_CUBE_ITEM.get()).withIndex()) {
-                val frame = net.minecraft.world.entity.decoration.ItemFrame(level, BASE.offset(36 + i * 2, 1, -16), net.minecraft.core.Direction.NORTH)
-                frame.setItem(net.minecraft.world.item.ItemStack(item), false)
-                level.addFreshEntity(frame)
+            framed(level, listOf(PowerContent.MICRO_CUBE.get().asItem(), PowerContent.NANO_CUBE_ITEM.get()))
+        }
+    }
+
+    /** Two items in frames on a wall. */
+    private fun framed(level: ServerLevel, items: List<net.minecraft.world.item.Item>) {
+        for (x in 35..40) for (y in 0..2) level.setBlockAndUpdate(BASE.offset(x, y, -15), Blocks.SMOOTH_STONE.defaultBlockState())
+        for ((i, item) in items.withIndex()) {
+            val frame = net.minecraft.world.entity.decoration.ItemFrame(level, BASE.offset(36 + i * 2, 1, -16), net.minecraft.core.Direction.NORTH)
+            frame.setItem(net.minecraft.world.item.ItemStack(item), false)
+            level.addFreshEntity(frame)
+        }
+    }
+
+    /** A Power Pedestal and a Power Sink on conduits from a Micro Cube each, with a crystal mount and a furnace near them. */
+    private fun gateViews(p: ServerPlayer, level: ServerLevel, view: Int, t: Int) {
+        val pedestal = BASE.offset(36, 1, -37)
+        val sink = BASE.offset(39, 1, -37)
+        fun module(at: BlockPos) = level.getBlockEntity(at) as? com.itszuvalex.itszulib.api.adapters.IBlockEntity
+        if (t != 1 && !(view == GATES_VIEW + 2 && t == MENU_DELAY)) return
+        if (t == 1) p.closeContainer()
+        when (view) {
+            GATES_VIEW -> {
+                p.setGameMode(GameType.SPECTATOR)
+                for (x in 31..46) for (z in -42..-29) for (y in -1..5) level.setBlockAndUpdate(BASE.offset(x, y, z), (if (y < 0) Blocks.SMOOTH_STONE else Blocks.AIR).defaultBlockState())
+                for (at in listOf(pedestal.below(), pedestal.below().west(), sink.below(), sink.below().east())) level.setBlockAndUpdate(at, PowerContent.POWER_CONDUIT.get().defaultBlockState())
+                val full = pedestal.below().west(2)
+                for (at in listOf(full, sink.below().east(2))) level.setBlockAndUpdate(at, PowerContent.MICRO_CUBE.get().defaultBlockState())
+                level.setBlockAndUpdate(pedestal, PowerContent.POWER_PEDESTAL.get().defaultBlockState())
+                level.setBlockAndUpdate(sink, PowerContent.POWER_SINK.get().defaultBlockState())
+                (module(full) as com.itszuvalex.femtocraft.power.PowerCube).battery.setStorage(40_000.0)
+                (module(sink)?.getModule(com.itszuvalex.itszulib.api.Modules.COLORABLE, null) as? com.itszuvalex.itszulib.api.color.IColorEffectHost)
+                    ?.setEffect(com.itszuvalex.itszulib.api.color.ColorEffect(first = 0xFFFF7A20.toInt()))
+                level.setBlockAndUpdate(BASE.offset(37, 0, -40), PowerContent.CRYSTAL_MOUNT.get().defaultBlockState())
+                mountCrystal(level, BASE.offset(37, 0, -40), 0xFF40C0)
+                level.setBlockAndUpdate(BASE.offset(34, 0, -35), com.itszuvalex.femtocraft.industry.IndustryContent.NANO_FURNACE.get().defaultBlockState())
             }
+            GATES_VIEW + 2 -> if (t == MENU_DELAY) module(pedestal)?.getModule(com.itszuvalex.itszulib.api.Modules.MENU, null)?.let { p.openMenu(it, it.menuPos()) }
+            GATES_VIEW + 3 -> framed(level, listOf(PowerContent.POWER_PEDESTAL.get().asItem(), PowerContent.POWER_SINK.get().asItem()))
         }
     }
 

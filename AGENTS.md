@@ -177,7 +177,8 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   in rain and storms, and harmless (visual-only) lightning strikes on the capacitor during thunderstorms for bursts. Two poles topped with arcing horns
   (`power/Arcing.kt`; placing one needs the technology `Arcing.TECHNOLOGY`) have arcs between them now and then, a surge for both. Batteries are ItszuLib `IBattery`s; power crystals keep their battery in the
   `femtocraft:power_crystal` component. Wired storage is the Micro Cube and the 3x3x3 Nano Cube (`power/PowerCubes.kt`,
-  DECISIONS D33): `STORAGE` leaves on every face. A multiblock with one colour exposes `FragHomeColor`, and one whose
+  DECISIONS D33): `STORAGE` leaves on every face. `power/PowerGates.kt` joins wired and wireless power one way each (Power
+  Pedestal: wired to wireless; Power Sink: the reverse): full wireless nodes at `priority` -1, so machines and generators go first. A multiblock with one colour exposes `FragHomeColor`, and one whose
   picture spans its blocks has `FrameMultiblock.CELL` in its block state.
 - **Machines**: `ProcessingMachineBlockEntity` holds an `ItemStorageArray` behind ItszuLib sided configuration, item
   auto IO, a battery and a `Task`; subclasses supply the recipe and the start cost (power, crystal power, nanites).
@@ -347,7 +348,7 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
 ## Game tests
 
 `dev/DevGameTests.kt` registers every test on `femtocraft:test_area` (empty 9x5x9). Tests are grouped by area:
-`PowerGameTests`, `PowerCubeGameTests`, `IndustryGameTests`, `NaniteGameTests`, `LogisticsGameTests`, `CyberGameTests`, `ArchiveGameTests`,
+`PowerGameTests`, `PowerCubeGameTests`, `PowerGateGameTests`, `IndustryGameTests`, `NaniteGameTests`, `LogisticsGameTests`, `CyberGameTests`, `ArchiveGameTests`,
 `ComputationGameTests`, `AutocrafterGameTests` (autocrafter and conduit colour), `VaultGameTests`, `HiveGameTests` (hive data, discoveries, the hive stepped by hand), `HiveLinkGameTests` (machines linked to hives), `ArtsGameTests` (nanite arts, stepped by hand), `IntegrityGameTests` (ItszuLib's checks over everything registered: assets, save/load/sync, break behaviour, ticking, menus, capabilities; technologies and machine recipe tables are sound), `ReachabilityGameTests` (which items can be obtained; baseline in REVIEW O13), `InfrastructureGameTests` (frame requirement slots, chip data codecs). Add one with
 `DevGameTests.test("name", maxTicks, ::body)` from the group's `register()`; use `succeedWhen` for anything that needs
 ticks. Level-wide APIs need `helper.absolutePos(...)`. `GameTestHelper#assertValueEqual(value, expected, name)` takes

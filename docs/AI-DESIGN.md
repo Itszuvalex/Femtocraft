@@ -36,7 +36,8 @@ table and the marks differ. To see one, search for its mark.
 | `lightning` | Power from a lightning strike | Lightning on the charging pole; its other numbers are the alpha's, except its bigger battery |
 | `power-arcs` | Arcs between charging poles: reach, how often, how long, 15 times the poles' own power, the horn on top and its name; the technology Climbing Arcs and its place in the tree (`tools/technologies.json`); that research is needed to place a horn, not to craft it | Arcs like a Jacob's ladder between two towers near each other, with a surge of power while they last; a topper or research as options |
 | `power-cubes` | How much the Micro Cube and Nano Cube hold, and how much they take or give a tick | The two cubes (the alpha's, with smaller capacities), and what the Nano Cube is built like |
-| `recipes` | The wrench, and every crafting recipe from the atmospheric charging base to the hive, with the crystal power conduit and the Micro Cube (in the alpha's pattern) | The other recipes are v3's |
+| `power-gates` | How much a gate between wired and wireless power holds and passes a tick; their names (from the file names of the v3 models they use) and which model is which gate; that conduits attach only to their plates | Two separate one-way blocks, each a full wireless node |
+| `recipes` | The wrench, and every crafting recipe from the atmospheric charging base to the hive, with the crystal power conduit the Micro Cube (in the alpha's pattern) and the two power gates | The other recipes are v3's |
 | `flavour-text` | The line a new host reads, and other descriptions and messages written since the port | "WE ARE THE ARCHIVE" (Draft 1) |
 
 ## Not sure

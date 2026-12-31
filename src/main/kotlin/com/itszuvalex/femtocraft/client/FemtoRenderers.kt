@@ -42,6 +42,8 @@ object FemtoRenderers {
         event.registerBlockEntityRenderer(com.itszuvalex.femtocraft.logistics.LogisticsContent.FLUID_RESERVOIR_BE.get()) { ReservoirRenderer() }
         event.registerBlockEntityRenderer(com.itszuvalex.femtocraft.logistics.LogisticsContent.CONDUIT_BE.get()) { ConduitChipRenderer() }
         event.registerBlockEntityRenderer(PowerContent.ATMOSPHERIC_BASE_BE.get()) { ArcRenderer() }
+        event.registerBlockEntityRenderer(PowerContent.POWER_PEDESTAL_BE.get()) { PowerGateRenderer() }
+        event.registerBlockEntityRenderer(PowerContent.POWER_SINK_BE.get()) { PowerGateRenderer() }
         for (type in litMachines()) event.registerBlockEntityRenderer(type) { MachineLightsRenderer() }
         registerSceneExtras()
     }
@@ -89,18 +91,52 @@ object FemtoRenderers {
 
     // --- Crystal mount ---------------------------------------------------------------------------------------------
 
-    class CrystalMountState : BlockEntityRenderState() {
+    /** A wireless power node's beams, for the renderer of any block that is one. */
+    open class PowerNodeState : BlockEntityRenderState() {
+        var time = 0f
+
+        /**
+         * Power beam targets (child nodes) and diffusion beam targets (leaves), relative to the node.
+         */
+        val beams = ArrayList<Vec3>()
+        val leaves = ArrayList<Vec3>()
+
+        fun extractBeams(node: com.itszuvalex.femtocraft.power.IWirelessPowerNetworkNode, pos: BlockPos) {
+            val origin = Vec3.atLowerCornerOf(pos)
+            beams.clear()
+            node.renderLocations.forEach { beams += Vec3.atLowerCornerOf(it.pos).subtract(origin) }
+            leaves.clear()
+            node.leafLocs().forEach { leaves += Vec3.atLowerCornerOf(it.pos).subtract(origin) }
+        }
+
+        /** v3's beams: to other nodes an outer layer and one in [color], to leaves a faint one in [color]. */
+        fun submitBeams(poseStack: PoseStack, collector: SubmitNodeCollector, camera: CameraRenderState, color: Int) {
+            for (target in beams) {
+                Beams.submit(poseStack, collector, camera, blockPos, target, time, POWER_BEAM_OUTER, BEAM_OUTER_COLOR)
+                Beams.submit(poseStack, collector, camera, blockPos, target, time, POWER_BEAM_COLORED, color)
+            }
+            for (target in leaves) {
+                Beams.submit(poseStack, collector, camera, blockPos, target, time, DIFFUSION_BEAM, (color and 0xFFFFFF) or (64 shl 24))
+            }
+        }
+
+        companion object {
+            private val POWER_BEAM_OUTER = net.minecraft.resources.Identifier.fromNamespaceAndPath(com.itszuvalex.femtocraft.Femtocraft.ID, "textures/power_beam_outer.png")
+            private val POWER_BEAM_COLORED = net.minecraft.resources.Identifier.fromNamespaceAndPath(com.itszuvalex.femtocraft.Femtocraft.ID, "textures/power_beam_colored.png")
+            private val DIFFUSION_BEAM = net.minecraft.resources.Identifier.fromNamespaceAndPath(com.itszuvalex.femtocraft.Femtocraft.ID, "textures/diffusion_particles_colored.png")
+
+            /**
+             * v3's outer layer color, (180, 255, 255).
+             */
+            const val BEAM_OUTER_COLOR = 0xFFB4FFFF.toInt()
+        }
+    }
+
+    class CrystalMountState : PowerNodeState() {
         var top = false
         var bottom = true
         var rotation = 0f
         var crystalColor: Int? = null
-        var time = 0f
-
-        /**
-         * Power beam targets (child nodes) and diffusion beam targets (leaves), relative to the mount.
-         */
-        val beams = ArrayList<Vec3>()
-        val leaves = ArrayList<Vec3>()
     }
 
     /**
@@ -122,11 +158,7 @@ object FemtoRenderers {
             state.rotation = time(be, partialTicks)
             state.time = state.rotation
             state.crystalColor = be.crystal()?.color?.let { it or OPAQUE }
-            val origin = Vec3.atLowerCornerOf(be.blockPos)
-            state.beams.clear()
-            be.node.renderLocations.forEach { state.beams += Vec3.atLowerCornerOf(it.pos).subtract(origin) }
-            state.leaves.clear()
-            be.node.leafLocs().forEach { state.leaves += Vec3.atLowerCornerOf(it.pos).subtract(origin) }
+            state.extractBeams(be.node, be.blockPos)
         }
 
         override fun submit(state: CrystalMountState, poseStack: PoseStack, collector: SubmitNodeCollector, camera: CameraRenderState) {
@@ -138,14 +170,7 @@ object FemtoRenderers {
             if (crystalColor != null) draw(poseStack, collector, ObjParts.MOUNT_CRYSTAL, crystalColor, state.lightCoords)
             else portalCrystal(poseStack, collector, state.rotation)
             poseStack.popPose()
-            val color = state.crystalColor ?: BEAM_OUTER_COLOR
-            for (target in state.beams) {
-                Beams.submit(poseStack, collector, camera, state.blockPos, target, state.time, POWER_BEAM_OUTER, BEAM_OUTER_COLOR)
-                Beams.submit(poseStack, collector, camera, state.blockPos, target, state.time, POWER_BEAM_COLORED, color)
-            }
-            for (target in state.leaves) {
-                Beams.submit(poseStack, collector, camera, state.blockPos, target, state.time, DIFFUSION_BEAM, (color and 0xFFFFFF) or (64 shl 24))
-            }
+            state.submitBeams(poseStack, collector, camera, state.crystalColor ?: PowerNodeState.BEAM_OUTER_COLOR)
         }
 
         /**
@@ -170,17 +195,53 @@ object FemtoRenderers {
         override fun shouldRenderOffScreen(): Boolean = true
 
         override fun getRenderBoundingBox(be: CrystalMountBlockEntity): AABB = AABB(be.blockPos).inflate(CrystalMountBlockEntity.RANGE.toDouble() + 1)
+    }
 
-        companion object {
-            private val POWER_BEAM_OUTER = net.minecraft.resources.Identifier.fromNamespaceAndPath(com.itszuvalex.femtocraft.Femtocraft.ID, "textures/power_beam_outer.png")
-            private val POWER_BEAM_COLORED = net.minecraft.resources.Identifier.fromNamespaceAndPath(com.itszuvalex.femtocraft.Femtocraft.ID, "textures/power_beam_colored.png")
-            private val DIFFUSION_BEAM = net.minecraft.resources.Identifier.fromNamespaceAndPath(com.itszuvalex.femtocraft.Femtocraft.ID, "textures/diffusion_particles_colored.png")
+    // --- Power gates -------------------------------------------------------------------------------------------------
 
-            /**
-             * v3's outer layer color, (180, 255, 255).
-             */
-            private const val BEAM_OUTER_COLOR = 0xFFB4FFFF.toInt()
+    class PowerGateState : PowerNodeState() {
+        var color = 0
+        var toWireless = true
+    }
+
+    /**
+     * The gates between wired and wireless power: the pedestal's rods circle its waist as the mount's grips do, and the
+     * sink's sphere spins inside two tumbling rings, all in the gate's colour, with a node's beams.
+     */
+    class PowerGateRenderer : BlockEntityRenderer<com.itszuvalex.femtocraft.power.PowerGateBlockEntity, PowerGateState> {
+        override fun createRenderState() = PowerGateState()
+
+        override fun extractRenderState(
+            be: com.itszuvalex.femtocraft.power.PowerGateBlockEntity, state: PowerGateState, partialTicks: Float, cameraPosition: Vec3,
+            breakProgress: ModelFeatureRenderer.CrumblingOverlay?,
+        ) {
+            super.extractRenderState(be, state, partialTicks, cameraPosition, breakProgress)
+            state.time = time(be, partialTicks)
+            state.color = lightsColor(be, partialTicks)
+            state.toWireless = be.toWireless
+            state.extractBeams(be.node, be.blockPos)
         }
+
+        override fun submit(state: PowerGateState, poseStack: PoseStack, collector: SubmitNodeCollector, camera: CameraRenderState) {
+            fun turning(part: String, axis: Vector3f, degreesPerTick: Float) {
+                poseStack.pushPose()
+                rotateAbout(poseStack, Vector3f(.5f, .5f, .5f), axis, state.time * degreesPerTick)
+                draw(poseStack, collector, part, state.color, state.lightCoords)
+                poseStack.popPose()
+            }
+            if (state.toWireless) {
+                turning(ObjParts.PEDESTAL_RODS, Vector3f(0f, 1f, 0f), 1f)
+            } else {
+                turning(ObjParts.SINK_SPHERE, Vector3f(0f, 1f, 0f), 1f)
+                turning(ObjParts.SINK_INNER_RING, Vector3f(1f, 0f, 0f), 2f)
+                turning(ObjParts.SINK_OUTER_RING, Vector3f(0f, 0f, 1f), 1f)
+            }
+            state.submitBeams(poseStack, collector, camera, state.color)
+        }
+
+        override fun shouldRenderOffScreen(): Boolean = true
+
+        override fun getRenderBoundingBox(be: com.itszuvalex.femtocraft.power.PowerGateBlockEntity): AABB = AABB(be.blockPos).inflate(CrystalMountBlockEntity.RANGE.toDouble() + 1)
     }
 
     /**

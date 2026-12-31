@@ -1,6 +1,5 @@
 package com.itszuvalex.femtocraft.power
 
-import com.itszuvalex.itszulib.core.DistributableBattery
 import com.itszuvalex.itszulib.core.DistributionAlgorithm
 import com.itszuvalex.itszulib.core.DistributionStatistics
 import com.itszuvalex.femtocraft.Femtocraft
@@ -44,9 +43,9 @@ class WirelessPowerNetwork(id: Int) : TileNetwork<IWirelessPowerNetworkNode, Wir
         val producers = nodes.filter { it.storageType == PowerStorageNodeType.PRODUCER }
         val storage = nodes.filter { it.storageType == PowerStorageNodeType.STORAGE }
         val consumers = nodes.filter { it.storageType == PowerStorageNodeType.CONSUMER }
-        val producing = producers.map { DistributableBattery(it.battery, it::transferRate) }
-        val storing = storage.map { DistributableBattery(it.battery, it::transferRate) }
-        val consuming = consumers.map { DistributableBattery(it.battery, it::transferRate) }
+        val producing = producers.map { PowerParticipant(it.battery, it::transferRate, it.priority) }
+        val storing = storage.map { PowerParticipant(it.battery, it::transferRate, it.priority) }
+        val consuming = consumers.map { PowerParticipant(it.battery, it::transferRate, it.priority) }
         val result = DistributionAlgorithm(producing, storing, consuming).distribute()
         statistics.record(producing, storing, consuming, result)
         updateRenderLocations()

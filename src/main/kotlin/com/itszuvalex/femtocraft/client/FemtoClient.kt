@@ -54,6 +54,7 @@ object FemtoClient {
         event.register(com.itszuvalex.femtocraft.host.HostContent.MENU.get(), ::HostScreen)
         event.register(PowerContent.CRYSTAL_MACHINE_MENU.get(), ::CrystalMachineScreen)
         event.register(PowerContent.POWER_CUBE_MENU.get(), ::PowerCubeScreen)
+        event.register(PowerContent.POWER_GATE_MENU.get(), ::PowerGateScreen)
         event.register(PowerContent.CRYO_BASE_MENU.get(), ::CryoChargingBaseScreen)
         event.register(PowerContent.ATMOSPHERIC_BASE_MENU.get(), ::AtmosphericChargingBaseScreen)
         event.register(IndustryContent.MACHINE_MENU.get(), ::MachineScreen)
