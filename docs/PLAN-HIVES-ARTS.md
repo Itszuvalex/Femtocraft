@@ -19,7 +19,8 @@ Built so far: H (H1 to H5), M0, M1, M2, M3, L1 and A1 to A3. M2 differs from the
 - Clients draw the study from the hive's synced state (`HiveBlockEntity.View`), which also reaches players who arrive
   mid-study, so there is no `HiveStudyPayload`; ItszuLib's `KnowledgeLearnedEvent` serves as the discovery event.
 - The core comes out through the hive's screen, and the hive is claimed on first use, not when a core is seated.
-- Repeat studies, and those of subjects the team knows, only happen while the hive holds a reserve of 50.
+- A core never repeats a study (maintainer, 2026-12-31), so repeats do not shape swarms either. Subjects the team knows but
+  the core has not studied are studied only while the hive holds a reserve of 50.
 - The rules are in `Hives` rather than `HiveCores`, and the hive is one block entity rather than the fragments listed.
 
 M3 follows [Swarming](#swarming), its numbers included (all still to be confirmed), except:

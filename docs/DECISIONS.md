@@ -631,8 +631,8 @@ agreed. Nothing is built yet.
   the core and the copy gains one affordable next talent; either the copy takes over and the old core is pushed out,
   or the old core stays and the copy is pushed out. Early hives swarm at a random moment within a short window once
   ready, and the talent is random among the affordable ones. Proposed: weighted by what the hive has studied and what
-  is around it (a hive in a field of one thing leans towards that thing's talents; repeat studies add a little,
-  first studies most), and the takeover odds favour whichever strain fits the surroundings better.
+  is around it (a hive in a field of one thing leans towards that thing's talents; built: every subject it has studied
+  counts alike), and the takeover odds favour whichever strain fits the surroundings better.
 - **The pushed-out core** becomes a small hive in the immediate area, which survives for a limited time unless the
   player picks it up and places it in another hive body. Proposed: its end is a stored game time, so it expires
   correctly in unloaded chunks; a host picks it up by hand; one swarm per hive at a time.
@@ -721,7 +721,7 @@ Built (plan milestone M2, the hive itself; one block):
   studied. Made from a crafted hive core shell: put in a hive, it draws 50 Archive nanites, one a second, from a host of the
   team within 8 blocks.
 - **The hive** (`HiveBlockEntity`): claimed on first use, like an Archive, and works for that player's team. It looks around
-  itself, studies the subject worth most (`Hives.interest`: discoveries, then subjects new to the core, then repeats;
+  itself, studies the subject worth most (`Hives.interest`: discoveries, then subjects new to the core;
   nearest first), and breeds nanites of its archetype. A study uses a nanite per 100 ticks.
 - **Archive nanites are only the seed** (maintainer, 2026-12-30: turning Archive nanites into Growth ones did not feel
   right). They fill the shell and pay for the study that founds the core, drawn straight from a host as they are needed:
@@ -734,7 +734,12 @@ Built (plan milestone M2, the hive itself; one block):
 - **Players say what a hive leaves alone** (maintainer, 2026-12-30: a core picks the nearest thing, so one oak log could
   beat a whole iron mine). Per hive block, from the start, so nobody can be stuck before unlocking it: kinds an Archive core
   must not become, subjects to skip (Skip drops the current study; the Skipped tab allows them again), and switches for
-  studying and for feeding (off: nothing from a host, its food or power). Repeats take what the core has studied least.
+  studying and for feeding (off: nothing from a host, its food or power).
+- **No repeats** (maintainer, 2026-12-31: a hive must not burn nanites on doing nothing). A core never studies a subject
+  again, unless that can still teach it a talent. What the team knows but this core has not studied it still does, once,
+  as that shapes what its swarms bring. Repeats used to shape that a little; now every subject a core has studied counts
+  alike. The hive says when it has studied everything nearby, and when it is saving nanites (it studies what the team
+  knows only from 50).
 - **Trees say what is clicked** (maintainer, 2026-12-30): a yellow frame always means a click would choose it, so only the
   host's Archive tree has them. Hive trees show what the core has and what it gains by itself, a star marks talents from
   rare subjects, and a key under each tree says so.

@@ -83,7 +83,7 @@ object HiveGameTests {
         DevGameTests.test("energy_hive_breeds_from_power", body = ::power)
         DevGameTests.test("hive_leaves_skipped_subjects_alone", body = ::skips)
         DevGameTests.test("archive_core_does_not_become_a_blocked_kind", body = ::blocksKinds)
-        DevGameTests.test("hive_repeats_what_it_studied_least", body = ::rotates)
+        DevGameTests.test("hive_never_repeats_a_study", body = ::neverRepeats)
         DevGameTests.test("hive_study_and_feed_switches", body = ::switches)
         DevGameTests.test("hive_registry_follows_the_core", body = ::registry)
         DevGameTests.test("hive_store_round_trips", body = ::store)
@@ -373,13 +373,6 @@ object HiveGameTests {
         run(helper, be, 130) { be.study == null }
         helper.assertValueEqual(be.tank.bred.amount, 0, "six of its own for 600 ticks")
         helper.assertTrue(id("growth/wheat") in be.core()!!.studied, "studied")
-
-        be.tank.bred.fill(NaniteStack("Growth", HiveBlockEntity.KNOWN_RESERVE - 1), true)
-        repeat(100) { be.step(helper.level) }
-        helper.assertTrue(be.study == null && be.status == HiveStatus.NOTHING_NEW, "what the team knows waits for a reserve")
-        be.tank.bred.fill(NaniteStack("Growth", 1), true)
-        run(helper, be, 60) { be.study != null }
-        helper.assertTrue(TeamKnowledge.of(player).count(Discoveries.CATEGORY, id("growth/wheat")) == 1, "studied once so far")
         helper.succeed()
     }
 
@@ -499,14 +492,30 @@ object HiveGameTests {
         helper.succeed()
     }
 
-    private fun rotates(helper: GameTestHelper) {
-        val (player, team) = player(helper, "hive_rotates")
+    private fun neverRepeats(helper: GameTestHelper) {
+        val (player, team) = player(helper, "hive_repeats")
         plant(helper, Blocks.WHEAT)
-        plant(helper, Blocks.CARROTS, at = FARTHER)
+        val studied = core("Growth").copy(studied = mapOf(id("growth/wheat") to 1))
+        val be = hive(helper, player, studied, nanites = HiveBlockEntity.KNOWN_RESERVE - 1)
         for (path in listOf("growth/wheat", "growth/carrots")) TeamKnowledge.learn(helper.level.server, team, Discoveries.CATEGORY, id(path))
-        val be = hive(helper, player, core("Growth").copy(studied = mapOf(id("growth/wheat") to 2, id("growth/carrots") to 1)), nanites = 100)
+        fun waits(status: HiveStatus) {
+            run(helper, be, 90) { be.status == status }
+            val nanites = be.tank.bred.amount
+            repeat(100) { be.step(helper.level) }
+            helper.assertTrue(be.study == null && be.status == status && be.tank.bred.amount == nanites, "waits, $status, but ${be.status}")
+        }
+        waits(HiveStatus.ALL_STUDIED)
+
+        // What only the team knows is worth one study, once there are nanites to spare.
+        plant(helper, Blocks.CARROTS, at = FARTHER)
+        waits(HiveStatus.SAVING)
+        be.tank.bred.fill(NaniteStack("Growth", 1), true)
         run(helper, be, 60) { be.study != null }
-        helper.assertValueEqual(be.study!!.subject, id("growth/carrots"), "studied less often, though farther away")
+        helper.assertValueEqual(be.study!!.subject, id("growth/carrots"), "studied, though farther away")
+        run(helper, be, 200) { be.study == null }
+        be.tank.bred.fill(NaniteStack("Growth", 100), true)
+        waits(HiveStatus.ALL_STUDIED)
+        helper.assertValueEqual(be.core()!!.studied, mapOf(id("growth/wheat") to 1, id("growth/carrots") to 1), "each once")
         helper.succeed()
     }
 

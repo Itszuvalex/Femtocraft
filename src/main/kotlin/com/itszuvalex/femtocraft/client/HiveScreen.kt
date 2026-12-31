@@ -325,6 +325,9 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
         HiveStatus.NO_HOST -> Component.translatable("gui.femtocraft.hive.status.no_host")
         HiveStatus.NO_NANITES -> Component.translatable("gui.femtocraft.hive.status.no_nanites", menu.core()?.archetypeName ?: "", menu.subjectName)
         HiveStatus.NOTHING_NEW -> Component.translatable("gui.femtocraft.hive.status.nothing")
+        HiveStatus.ALL_STUDIED -> Component.translatable("gui.femtocraft.hive.status.all_studied")
+        HiveStatus.SAVING -> Component.translatable("gui.femtocraft.hive.status.saving",
+            menu.bred.filter { it.archetype == menu.core()?.archetype }.sumOf { it.amount }, HiveBlockEntity.KNOWN_RESERVE)
         HiveStatus.LOCKED -> Component.translatable("gui.femtocraft.hive.status.locked")
         HiveStatus.BLOCKED -> Component.translatable("gui.femtocraft.hive.status.blocked")
         HiveStatus.STUDY_OFF -> Component.translatable("gui.femtocraft.hive.status.study_off")
