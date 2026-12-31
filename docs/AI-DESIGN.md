@@ -28,6 +28,7 @@ table and the marks differ. To see one, search for its mark.
 | `computation` | FLOPS, power and heat of the two processors, mainframe heat, FLOPS per research point | Computers turning power into FLOPS (v3), and the processors' names and textures (the alpha) |
 | `autocrafter-costs` | FLOPS and power per craft, battery | The autocrafter itself, and its buffer of 4 crafts |
 | `lightning` | Power from a lightning strike | Lightning on the charging pole; its other numbers are the alpha's, except its bigger battery |
+| `power-arcs` | Arcs between charging poles: reach, how often, how long, 15 times the poles' own power, the horn on top and its name; the technology Climbing Arcs and its place in the tree (`tools/technologies.json`); that research is needed to place a horn, not to craft it | Arcs like a Jacob's ladder between two towers near each other, with a surge of power while they last; a topper or research as options |
 | `recipes` | The wrench, and every crafting recipe from the atmospheric charging base to the hive | The other recipes are v3's |
 | `flavour-text` | The line a new host reads, and other descriptions and messages written since the port | "WE ARE THE ARCHIVE" (Draft 1) |
 

@@ -66,6 +66,10 @@ object PowerContent {
     val ATMOSPHERIC_CAPACITOR = blockWithItem("atmospheric_charging_capacitor", ::AtmosphericChargingCapacitorBlock) { it.strength(1f).sound(SoundType.METAL).noOcclusion() }
 
     @JvmField
+    val ATMOSPHERIC_HORN = R.BLOCKS.registerBlock("atmospheric_arcing_horn", ::AtmosphericArcingHornBlock, UnaryOperator { it.strength(1f).sound(SoundType.METAL).noOcclusion() })
+        .also { b -> R.ITEMS.registerItem("atmospheric_arcing_horn", { ArcingHornItem(b.get(), it.useBlockDescriptionPrefix()) }) }
+
+    @JvmField
     val ATMOSPHERIC_BASE_BE = R.blockEntity("atmospheric_charging_base", ::AtmosphericChargingBaseBlockEntity, ATMOSPHERIC_BASE::get)
 
     @JvmField

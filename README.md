@@ -19,6 +19,7 @@ That clones [ItszuLib](https://github.com/Itszuvalex/ItszuLib) next to this chec
 | Command | What it does |
 |---|---|
 | `tools/dev.sh -b <branch>` | switch both repositories to a branch (`main` where one doesn't have it), then run the client |
+| `tools/dev.sh` | run the client, with ItszuLib switched to the branch this checkout is on if it has one by that name |
 | `tools/dev.sh build` | run any Gradle task instead of the client, e.g. `build` or `runGameTestServer` |
 | `tools/dev.sh --setup` | only set up: clone ItszuLib and allow direnv in both repositories |
 | `tools/itszulib-ref.sh <ref> runClient` | run against another ItszuLib branch, tag or commit without touching your ItszuLib checkout |

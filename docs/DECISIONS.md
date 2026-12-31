@@ -351,6 +351,15 @@ textures (`power/Atmospheric.kt`); the cryo-endothermal generator of D21 stays.
   wireless and wired networks; its screen shows the coils, the capacitor, power per tick and strikes taken.
 - Recipes are placeholders (iron, copper, redstone, a crystal battery). Natural lightning is not drawn to the pole
   (it is not a vanilla lightning rod).
+- **Arcs between poles** (maintainer's idea, 2026-12-31; details proposed). Two poles near each other sometimes have a
+  Jacob's ladder between them for a few seconds, with a surge of power, so that placing them together pays. As built
+  (`power/Arcing.kt`): both poles need an **Atmospheric Arcing Horn** on their capacitor, which a player can place only once
+  their team has researched **Climbing Arcs** (after Potentiality Harnessing; creative players always can). Horns within 6
+  blocks, with nothing solid between them, arc at random, about once a minute for a pair, twice as often in rain and four
+  times in a thunderstorm. An arc lasts 4.5 seconds, climbs from the bases to the horns three times, is harmless, and
+  gives each pole 15 times what it generates by itself on top, so tall poles gain most. A pole has one arc at a time:
+  a third pole adds more partners, not more surge per arc. Lightning lands on the horn. Arcs are not saved: one ends when its
+  chunk unloads. The pole that started an arc syncs it, and `client/ArcRenderer.kt` draws it.
 
 ## D23. Storage multiblocks: item vault, fluid reservoir, nanite vault — DECIDED (maintainer, 2026-10-03)
 
