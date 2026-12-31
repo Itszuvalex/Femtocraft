@@ -92,7 +92,7 @@ data class Talent @JvmOverloads constructor(
  * A number talents change: [base] plus what each counted talent adds ([Talents.stat]). A [TalentStat.Scope.HOST] stat
  * describes the host's body and counts every talent the host has unlocked, in any tree ([HostStats]); a
  * [TalentStat.Scope.LINK] stat describes what a machine makes of its nanites and counts the talents of whoever programs
- * them for it: the strain of the host feeding it ([HostStrains.linkStat]), later the hive it is linked to; a
+ * them for it: the strain of the host feeding it ([HostStrains.linkStat]), or the hive it is linked to ([com.itszuvalex.femtocraft.hive.HiveLinks]); a
  * [TalentStat.Scope.HIVE] stat describes a hive and counts its core's talents. Values never go below [min].
  *
  * @param percent Shown as a percentage of 1 (a multiplier) rather than a plain number.
@@ -142,8 +142,7 @@ object TalentStats {
     /** Research points an Archive gets for one Archive nanite. */
     @JvmField val RESEARCH_PER_NANITE = register(TalentStat(id("research_per_nanite"), TalentStat.Scope.LINK, 10.0, min = 1.0))
 
-    // Hives and links to them (DECISIONS D29). The Growth, Fauna, Industry and Energy trees change these; the hives and
-    // machines that read them come with plan milestone L1.
+    // Hives and links to them (DECISIONS D29). The Growth, Fauna, Industry and Energy trees change these.
 
     /** How fast a linked machine works. */
     @JvmField val WORK_SPEED = register(TalentStat(id("work_speed"), TalentStat.Scope.LINK, 1.0, min = 0.1, percent = true))

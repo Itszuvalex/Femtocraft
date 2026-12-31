@@ -28,5 +28,6 @@ object HiveContent {
         HiveCore.COMPONENT
         HiveCoreShellItem.FILL
         HiveRegistry.init()
+        HiveLinks.init()
     }
 }

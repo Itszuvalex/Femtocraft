@@ -18,7 +18,7 @@ import net.neoforged.neoforge.common.util.ValueIOSerializable
 /**
  * An amount of one archetype of nanites (saved as `arch` and `amount`): a plain shell. Nanites carry no strain, version
  * or talents of their own; what they do is decided by whoever programs them, the host feeding a machine
- * ([com.itszuvalex.femtocraft.host.HostStrains.linkStat]) and later the hive it is linked to (DECISIONS D28, D29).
+ * ([com.itszuvalex.femtocraft.host.HostStrains.linkStat]) or the hive it is linked to ([com.itszuvalex.femtocraft.hive.HiveLinks]) (DECISIONS D28, D29).
  * [NaniteRegistry] knows which archetypes exist.
  *
  * Older saves also hold `strain`, `v` and `talents`; they are ignored, and [NaniteTank.setContents] merges the stacks

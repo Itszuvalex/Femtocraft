@@ -231,6 +231,20 @@ class NaniteVaultState(onChanged: Runnable) : PackedState {
     }
 }
 
+/** A block's view of a tank that is elsewhere (its multiblock's), empty while [tank] is null. It is not saved here. */
+class DynamicNaniteTank(private val tank: () -> INaniteTank?) : INaniteTank {
+    private fun t(): INaniteTank = tank() ?: INaniteTank.EMPTY
+    override val capacity: Int get() = t().capacity
+    override val amount: Int get() = t().amount
+    override fun contents(): List<NaniteStack> = t().contents()
+    override fun canFill(stack: NaniteStack) = t().canFill(stack)
+    override fun canDrain(stack: NaniteStack) = t().canDrain(stack)
+    override fun fill(stack: NaniteStack, doFill: Boolean) = t().fill(stack, doFill)
+    override fun drain(stack: NaniteStack, doDrain: Boolean) = t().drain(stack, doDrain)
+    override fun serialize(output: ValueOutput) {}
+    override fun deserialize(input: ValueInput) {}
+}
+
 /**
  * [SidedNaniteStorageConfiguration] for a multiblock member: faces towards another block of the same structure
  * expose nothing and move nothing (the nanite counterpart of ItszuLib's `MultiblockSidedItemStorageConfiguration`).
@@ -359,18 +373,7 @@ class NaniteVaultBlockEntity(pos: BlockPos, state: BlockState) :
     FrameMachineBlockEntity<NaniteVaultState>(LogisticsContent.NANITE_VAULT_BE.get(), pos, state, { FrameMultiblocks.NANITE_VAULT }) {
     /** The vault's tank, through this block (empty while the structure is not loaded). */
     @JvmField
-    val tank: INaniteTank = object : INaniteTank {
-        private fun t(): INaniteTank = state()?.tank ?: INaniteTank.EMPTY
-        override val capacity: Int get() = t().capacity
-        override val amount: Int get() = t().amount
-        override fun contents(): List<NaniteStack> = t().contents()
-        override fun canFill(stack: NaniteStack) = t().canFill(stack)
-        override fun canDrain(stack: NaniteStack) = t().canDrain(stack)
-        override fun fill(stack: NaniteStack, doFill: Boolean) = t().fill(stack, doFill)
-        override fun drain(stack: NaniteStack, doDrain: Boolean) = t().drain(stack, doDrain)
-        override fun serialize(output: ValueOutput) {}
-        override fun deserialize(input: ValueInput) {}
-    }
+    val tank: INaniteTank = DynamicNaniteTank { state()?.tank }
 
     init {
         addFrameMachineFragments("block.femtocraft.nanite_vault") { id, inv -> NaniteVaultMenu(id, inv, this) }

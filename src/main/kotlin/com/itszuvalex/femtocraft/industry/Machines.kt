@@ -5,6 +5,15 @@ import com.itszuvalex.femtocraft.core.FemtoBlockEntity
 import com.itszuvalex.femtocraft.core.FemtoHorizontalEntityBlock
 import com.itszuvalex.femtocraft.core.FragData
 import com.itszuvalex.femtocraft.core.FragDerivedColor
+import com.itszuvalex.femtocraft.hive.FragHiveLinks
+import com.itszuvalex.femtocraft.hive.HiveMachine
+import com.itszuvalex.femtocraft.hive.NaniteBoost
+import com.itszuvalex.femtocraft.host.NaniteArchetypes
+import com.itszuvalex.femtocraft.nanite.FragNaniteAutoIO
+import com.itszuvalex.femtocraft.nanite.FragNaniteTank
+import com.itszuvalex.femtocraft.nanite.INaniteTank
+import com.itszuvalex.femtocraft.nanite.NaniteModules
+import com.itszuvalex.femtocraft.nanite.SidedNaniteStorageConfiguration
 import com.itszuvalex.femtocraft.power.FragPowerStorage
 import com.itszuvalex.femtocraft.power.FragWiredPowerLeafNode
 import com.itszuvalex.femtocraft.power.FragWirelessPowerLeafNode
@@ -42,6 +51,9 @@ import com.itszuvalex.itszulib.util.Task
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.network.chat.Component
+import net.minecraft.server.level.ServerLevel
+import net.minecraft.world.entity.LivingEntity
+import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.block.entity.BlockEntityType
 import net.minecraft.world.level.block.state.BlockBehaviour
@@ -65,7 +77,8 @@ fun machineItemFaces(face: Direction): String = when (face) {
  * `DemolisherModule`, `CrystalFurnaceModule`, `CrystalCrusherModule`, `CrystalLiquifierModule`): the result is worked
  * out when the task completes and kept until the output has room for all of it.
  *
- * Saves `Task` (progress, goal, ticks), `Processing` (the input being worked on), `Done` and the pending result.
+ * Saves `Task` (progress, goal, ticks), `Processing` (the input being worked on), `Speed` ([startSpeed]), `Done` and the pending
+ * result.
  */
 abstract class ProcessingMachineBlockEntity(type: BlockEntityType<*>, pos: BlockPos, state: BlockState, slots: Int) :
     FemtoBlockEntity(type, pos, state) {
@@ -85,6 +98,10 @@ abstract class ProcessingMachineBlockEntity(type: BlockEntityType<*>, pos: Block
 
     private var done = false
 
+    /** How fast the current job runs: 1 is the task's own time. It uses the same power in all. */
+    var speed = 1.0
+        private set
+
     abstract val battery: IBattery
 
     protected abstract fun canInsertSlot(index: Int, stack: ItemStack): Boolean
@@ -97,6 +114,9 @@ abstract class ProcessingMachineBlockEntity(type: BlockEntityType<*>, pos: Block
      * @return False to not start.
      */
     protected open fun payStartCost(stack: ItemStack): Boolean = true
+
+    /** Called as each job starts, once its costs are paid: how fast it will run ([speed]). */
+    protected open fun startSpeed(): Double = 1.0
 
     /**
      * Works out the result of [stack] and holds it until [pushResult] gets it all out.
@@ -123,11 +143,13 @@ abstract class ProcessingMachineBlockEntity(type: BlockEntityType<*>, pos: Block
             task.serialize(o.child(TASK_KEY))
             o.store(PROCESSING_KEY, ItemStack.OPTIONAL_CODEC, processing)
             o.putBoolean(DONE_KEY, done)
+            o.putDouble(SPEED_KEY, speed)
             saveResult(o)
         }, { _, i ->
             i.child(TASK_KEY).ifPresent(task::deserialize)
             processing = i.read(PROCESSING_KEY, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY)
             done = i.getBooleanOr(DONE_KEY, false)
+            speed = i.getDoubleOr(SPEED_KEY, 1.0)
             loadResult(i)
         }))
     }
@@ -138,12 +160,13 @@ abstract class ProcessingMachineBlockEntity(type: BlockEntityType<*>, pos: Block
             if (!item.isEmpty && hasRecipe(item) && payStartCost(item)) {
                 processing = input.split(0, 1).toMinecraft()
                 task.reset()
+                speed = startSpeed()
                 done = false
                 markDirty()
             }
             return
         }
-        if (task.contributeFrom(battery, 0.0, 0.0) > 0) markDirty()
+        if (task.contributeFrom(battery, speed - 1, 0.0) > 0) markDirty()
         if (!task.completed(0.0)) return
         if (!done) {
             if (!computeResult(processing)) {
@@ -173,6 +196,7 @@ abstract class ProcessingMachineBlockEntity(type: BlockEntityType<*>, pos: Block
         const val TASK_KEY = "Task"
         const val PROCESSING_KEY = "Processing"
         const val DONE_KEY = "Done"
+        const val SPEED_KEY = "Speed"
         const val PENDING_KEY = "Pending"
         const val LEAF_TRANSFER_RATE = 50.0
     }
@@ -228,11 +252,39 @@ abstract class ItemProcessingMachineBlockEntity(type: BlockEntityType<*>, pos: B
 }
 
 /**
- * Machines with their own battery, charged from a wireless parent or a wired conduit (nano furnace, demolisher).
+ * Machines with their own battery, charged from a wireless parent or a wired conduit (nano furnace, demolisher). Industry
+ * nanites make them faster ([NaniteBoost]), and the hive they are linked to more so.
  */
 abstract class PoweredItemMachineBlockEntity(type: BlockEntityType<*>, pos: BlockPos, state: BlockState) :
-    ItemProcessingMachineBlockEntity(type, pos, state, 2) {
+    ItemProcessingMachineBlockEntity(type, pos, state, 2), HiveMachine {
     override val battery: IBattery = PowerBattery(BATTERY_SIZE.toDouble()) { markDirty() }
+
+    @JvmField
+    val boost = NaniteBoost(NaniteArchetypes.INDUSTRY.id) { markDirty() }
+
+    @JvmField
+    val hiveLinks = FragHiveLinks(listOf(boost.archetype)) { boost.tank.amount > 0 }
+
+    override fun boost(): NaniteBoost = boost
+    override fun hiveLinks(): FragHiveLinks = hiveLinks
+
+    override fun startSpeed(): Double = boost.start(task.minTicks, hiveLinks, level as? ServerLevel, blockPos)
+
+    override fun onPlaced(placer: LivingEntity?, stack: ItemStack) {
+        if (isServer) (placer as? Player)?.let { hiveLinks.claim(it.uuid) }
+    }
+
+    protected fun addNaniteFragments() {
+        fragList.addFragment(FragSidedConfiguration(
+            "NaniteConfig",
+            SidedNaniteStorageConfiguration({ NANITES }, mapOf(NONE to INaniteTank.EMPTY, NANITES to boost.tank)) { HorizontalFacing.front(blockState) },
+            NaniteModules.NANITE_STORAGE_CONFIGURABLE,
+        ))
+        fragList.addFragment(FragNaniteTank(boost.tank, persist = false))
+        fragList.addTickableFragment(FragNaniteAutoIO())
+        fragList.addInternalFragment(FragData("Boost", FragData.LEVEL, { _, o -> boost.serialize(o) }, { _, i -> boost.deserialize(i) }))
+        fragList.addTickableFragment(hiveLinks)
+    }
 
     @JvmField
     val leaf = FragWirelessPowerLeafNode({ battery }, PowerStorageNodeType.CONSUMER, rate = { LEAF_TRANSFER_RATE })
@@ -246,6 +298,7 @@ abstract class PoweredItemMachineBlockEntity(type: BlockEntityType<*>, pos: Bloc
 
     companion object {
         const val BATTERY_SIZE = 5000
+        private const val NANITES = "Tank"
     }
 }
 
@@ -256,6 +309,7 @@ class NanoFurnaceBlockEntity(pos: BlockPos, state: BlockState) : PoweredItemMach
     init {
         addItemMachineFragments("block.femtocraft.nano_furnace")
         addPowerFragments()
+        addNaniteFragments()
     }
 
     override fun canInsertSlot(index: Int, stack: ItemStack): Boolean = index == 0 && hasRecipe(stack)
@@ -270,6 +324,7 @@ class DemolisherBlockEntity(pos: BlockPos, state: BlockState) : PoweredItemMachi
     init {
         addItemMachineFragments("block.femtocraft.demolisher")
         addPowerFragments()
+        addNaniteFragments()
     }
 
     override fun canInsertSlot(index: Int, stack: ItemStack): Boolean = index == 0 && hasRecipe(stack)

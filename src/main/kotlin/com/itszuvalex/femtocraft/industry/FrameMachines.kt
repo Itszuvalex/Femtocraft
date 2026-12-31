@@ -5,6 +5,17 @@ import com.itszuvalex.femtocraft.core.FemtoEntityBlock
 import com.itszuvalex.femtocraft.core.FragDerivedColor
 import com.itszuvalex.itszulib.core.DistributableBattery
 import com.itszuvalex.itszulib.core.DistributionAlgorithm
+import com.itszuvalex.femtocraft.hive.FragHiveLinks
+import com.itszuvalex.femtocraft.hive.HiveMachine
+import com.itszuvalex.femtocraft.hive.NaniteBoost
+import com.itszuvalex.femtocraft.host.NaniteArchetypes
+import com.itszuvalex.femtocraft.logistics.DynamicNaniteTank
+import com.itszuvalex.femtocraft.logistics.MultiblockSidedNaniteStorageConfiguration
+import com.itszuvalex.femtocraft.nanite.FragNaniteAutoIO
+import com.itszuvalex.femtocraft.nanite.FragNaniteTank
+import com.itszuvalex.femtocraft.nanite.INaniteTank
+import com.itszuvalex.femtocraft.nanite.NaniteModules
+import com.itszuvalex.femtocraft.nanite.SidedNaniteStorageConfiguration
 import com.itszuvalex.femtocraft.power.FragPowerStorage
 import com.itszuvalex.femtocraft.power.FragWirelessPowerLeafNode
 import com.itszuvalex.femtocraft.power.PowerCrystals
@@ -47,6 +58,7 @@ import com.itszuvalex.itszulib.util.Task
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.network.chat.Component
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.state.BlockBehaviour
@@ -61,7 +73,8 @@ import kotlin.random.Random
 
 /**
  * Shared state of a germination chamber, on its home block. Port of v3's `GerminationChamberState` and
- * `GerminationTask`: a 30k battery, a 10 000 mB tank, an input slot and three output slots, and the task.
+ * `GerminationTask`: a 30k battery, a 10 000 mB tank, an input slot and three output slots, and the task. Growth nanites make
+ * it faster ([NaniteBoost]); a faster seed also drinks less, as water is used by the tick.
  *
  * Differences from v3: rolled results wait in [pending] until they all fit (v3 kept them in the task and discarded them
  * when it started the next seed, so a full output lost the harvest); breaking the chamber drops its contents (v3 lost
@@ -91,9 +104,17 @@ class GerminationState(onChanged: Runnable) : IMultiblockState {
     var seed: ItemStack = ItemStack.EMPTY
 
     @JvmField
+    val boost = NaniteBoost(NaniteArchetypes.GROWTH.id, onChanged)
+
+    /** How fast the current seed grows: 1 is its recipe's own time. */
+    var speed = 1.0
+        private set
+
+    @JvmField
     val pending = ArrayList<ItemStack>()
 
-    fun tick(random: Random) {
+    /** @param startSpeed Asked as each seed is planted, with its recipe's ticks: how fast it grows ([speed]). */
+    fun tick(random: Random, startSpeed: (Int) -> Double = { 1.0 }) {
         if (pending.isNotEmpty()) {
             flush()
             return
@@ -104,6 +125,7 @@ class GerminationState(onChanged: Runnable) : IMultiblockState {
             task.reset()
             task.minTicks = recipe.ticks
             task.baseGoal = recipe.ticks.toDouble() * recipe.powerPerTick
+            speed = startSpeed(recipe.ticks)
             return
         }
         val recipe = GerminationRecipes.find(seed)
@@ -115,7 +137,7 @@ class GerminationState(onChanged: Runnable) : IMultiblockState {
         val water = IFluidStack.of(FluidStack(recipe.fluid, recipe.fluidPerTick))
         if (tank.drain(water, false).amount() < recipe.fluidPerTick) return
         tank.drain(water, true)
-        task.contributeFrom(battery, 0.0, 0.0)
+        task.contributeFrom(battery, speed - 1, 0.0)
         if (task.completed(0.0)) {
             pending += recipe.roll(random)
             seed = ItemStack.EMPTY
@@ -147,6 +169,8 @@ class GerminationState(onChanged: Runnable) : IMultiblockState {
         tank.serialize(output.child("Tank"))
         storage.serialize(output.child("Items"))
         task.serialize(output.child("Task"))
+        boost.serialize(output.child("Boost"))
+        output.putDouble("Speed", speed)
         output.store("Seed", ItemStack.OPTIONAL_CODEC, seed)
         output.store("Pending", ItemStack.OPTIONAL_CODEC.listOf(), pending.toList())
     }
@@ -156,6 +180,8 @@ class GerminationState(onChanged: Runnable) : IMultiblockState {
         input.child("Tank").ifPresent(tank::deserialize)
         input.child("Items").ifPresent(storage::deserialize)
         input.child("Task").ifPresent(task::deserialize)
+        input.child("Boost").ifPresent(boost::deserialize)
+        speed = input.getDoubleOr("Speed", 1.0)
         seed = input.read("Seed", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY)
         pending.clear()
         pending.addAll(input.read("Pending", ItemStack.OPTIONAL_CODEC.listOf()).orElse(listOf()))
@@ -216,7 +242,7 @@ abstract class FrameMachineBlockEntity<S : IMultiblockState>(
  * home block is a wireless power consumer.
  */
 class GerminationChamberBlockEntity(pos: BlockPos, state: BlockState) :
-    FrameMachineBlockEntity<GerminationState>(IndustryContent.GERMINATION_CHAMBER_BE.get(), pos, state, { FrameMultiblocks.GERMINATION_CHAMBER }) {
+    FrameMachineBlockEntity<GerminationState>(IndustryContent.GERMINATION_CHAMBER_BE.get(), pos, state, { FrameMultiblocks.GERMINATION_CHAMBER }), HiveMachine {
     @JvmField
     val storage: IItemStorage = DynamicIItemStorage { state()?.storage ?: IItemStorage.Empty }
 
@@ -228,6 +254,15 @@ class GerminationChamberBlockEntity(pos: BlockPos, state: BlockState) :
 
     @JvmField
     val leaf = FragWirelessPowerLeafNode({ battery }, PowerStorageNodeType.CONSUMER, rate = { GerminationState.LEAF_TRANSFER_RATE }, active = { isHome })
+
+    @JvmField
+    val nanites: INaniteTank = DynamicNaniteTank { state()?.boost?.tank }
+
+    /** The chamber's link is the home block's. */
+    private val links = FragHiveLinks(listOf(NaniteArchetypes.GROWTH.id), { isHome }) { nanites.amount > 0 }
+
+    override fun boost(): NaniteBoost? = state()?.boost
+    override fun hiveLinks(): FragHiveLinks? = homeEntity<GerminationChamberBlockEntity>()?.links
 
     init {
         addFrameMachineFragments("block.femtocraft.germination_chamber") { id, inv -> GerminationChamberMenu(id, inv, this) }
@@ -245,6 +280,15 @@ class GerminationChamberBlockEntity(pos: BlockPos, state: BlockState) :
                 mapOf(NONE to IFluidStorage.Empty, TANK to tank), { Direction.NORTH }),
             Modules.FLUID_STORAGE_CONFIGURABLE,
         ))
+        fragList.addFragment(FragSidedConfiguration<SidedNaniteStorageConfiguration>(
+            "NaniteConfig",
+            MultiblockSidedNaniteStorageConfiguration({ level?.let(ILevel::of) }, { blockPos }, part, NONE, { TANK },
+                mapOf(NONE to INaniteTank.EMPTY, TANK to nanites), { Direction.NORTH }),
+            NaniteModules.NANITE_STORAGE_CONFIGURABLE,
+        ))
+        fragList.addFragment(FragNaniteTank(nanites, persist = false))
+        fragList.addTickableFragment(FragNaniteAutoIO())
+        fragList.addTickableFragment(links)
         fragList.addItemStorage(FragItemStorage(storage, persist = false))
         fragList.addFluidStorage(FragFluidStorage(tank, persist = false))
         fragList.addTickableFragment(FragItemAutoIO())
@@ -255,7 +299,11 @@ class GerminationChamberBlockEntity(pos: BlockPos, state: BlockState) :
         fragList.addTickableFragment(object : FragMultiblockTickable(part) {
             override fun name(): String = "Germination"
             override fun serverStructureTick(level: ILevel, instance: MultiblockInstance) {
-                (instance.state as? GerminationState)?.tick(Random)
+                val state = instance.state as? GerminationState ?: return
+                state.tick(Random) { ticks ->
+                    val home = homeEntity<GerminationChamberBlockEntity>() ?: return@tick 1.0
+                    state.boost.start(ticks, home.links, level.toMinecraft() as? ServerLevel, home.blockPos)
+                }
             }
         })
     }

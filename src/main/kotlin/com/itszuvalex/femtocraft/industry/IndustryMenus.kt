@@ -1,6 +1,8 @@
 package com.itszuvalex.femtocraft.industry
 
 import com.itszuvalex.femtocraft.core.FemtoMenu
+import com.itszuvalex.femtocraft.hive.HiveMachine
+import com.itszuvalex.femtocraft.hive.MachineHives
 import com.itszuvalex.itszulib.api.adapters.IFluidStack
 import com.itszuvalex.itszulib.api.storage.IItemStorage
 import com.itszuvalex.itszulib.menu.MenuSyncs
@@ -18,6 +20,8 @@ class MachineMenu(containerId: Int, inventory: Inventory, be: ProcessingMachineB
 
     var progress = 0.0
     var tank: IFluidStack = IFluidStack.Empty
+
+    override val hives: MachineHives? = (be as? HiveMachine)?.let { MachineHives(this, it) }
 
     init {
         val storage = be?.inventory ?: IItemStorage.Empty
@@ -61,6 +65,8 @@ class GerminationChamberMenu(containerId: Int, inventory: Inventory, be: Germina
 
     var progress = 0.0
     var water = 0
+
+    override val hives: MachineHives? = be?.let { MachineHives(this, it) }
 
     init {
         val storage = be?.storage ?: IItemStorage.Empty

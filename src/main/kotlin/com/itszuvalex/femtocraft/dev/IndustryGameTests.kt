@@ -191,7 +191,7 @@ object IndustryGameTests {
         val player = helper.makeMockServerPlayerInLevel()
         val menu = com.itszuvalex.femtocraft.industry.MachineMenu(1, player.inventory, be)
         val side = menu.sideConfig!!
-        helper.assertValueEqual(side.modes.map { it.id.path }, listOf("item"), "panel modes")
+        helper.assertValueEqual(side.modes.map { it.id.path }, listOf("item", "nanite"), "panel modes")
         val face = Direction.UP
         fun act(backward: Boolean) = menu.dispatchAction(player, MenuCore.ACTION_SIDE_CONFIG, MenuSideConfig.data(face, 0, backward))
         helper.assertTrue(act(false), "handled")

@@ -26,10 +26,11 @@ abstract class FemtoScreen<M : AbstractContainerMenu>(menu: M, inventory: Invent
     override fun defaultTheme(): Identifier = THEME
 
     /**
-     * ItszuLib's (the side configuration tab), then the power tab for a block with power ([PowerTab]).
+     * ItszuLib's (the side configuration tab), then the power tab for a block with power ([PowerTab]) and the
+     * hive tab for a machine that can use a hive's nanites ([HiveTab]).
      */
     override fun defaultPanels(): List<SidePanel> =
-        super.defaultPanels() + listOfNotNull((menu as? FemtoMenu<*>)?.power?.let(PowerTab::panel))
+        super.defaultPanels() + listOfNotNull((menu as? FemtoMenu<*>)?.power?.let(PowerTab::panel), (menu as? FemtoMenu<*>)?.hives?.let { HiveTab.panel(menu, it) })
 
     override fun extractPanel(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
         super.extractPanel(graphics, mouseX, mouseY)
