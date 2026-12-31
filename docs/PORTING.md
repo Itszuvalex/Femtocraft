@@ -191,7 +191,7 @@ switch mode. Power meters are ItszuLib `EnergyGauge`s (`FemtoScreen.addPowerGaug
 `-Pshowcase=10` opens a crystal liquifier's screen, with its panel, between a conduit, a chest and blocks (checked
 headless; hovering, dragging and clicking were not, since the headless client has no mouse input). `-Pshowcase=13` opens the germination
 chamber's screen with the panel showing the whole structure, two members' faces configured (checked headless).
-`-Pshowcase=16` strikes an atmospheric charging pole with lightning every half second. `-Pshowcase=15` shows the cryo-endothermal charging base on two coils beside them. `-Pshowcase=14` builds a mainframe (two Micro Logic Cores, packed ice beside it) on computation conduits to an
+`-Pshowcase=61` shows an arc climbing between two horned charging poles (62 their screen, 63 by day). `-Pshowcase=16` strikes an atmospheric charging pole with lightning every half second. `-Pshowcase=15` shows the cryo-endothermal charging base on two coils beside them. `-Pshowcase=14` builds a mainframe (two Micro Logic Cores, packed ice beside it) on computation conduits to an
 Archive Interface and a logistics conduit, and opens its screen (checked headless).
 
 **Pass 8 (started): the frame's build preview and tint refresh.** While a frame structure builds, its home frame draws

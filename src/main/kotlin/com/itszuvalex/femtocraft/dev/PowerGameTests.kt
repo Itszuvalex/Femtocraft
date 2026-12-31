@@ -7,6 +7,9 @@ import com.itszuvalex.femtocraft.power.CrystalHeatExchangerBlockEntity
 import com.itszuvalex.femtocraft.power.CrystalMountBlockEntity
 import com.itszuvalex.femtocraft.power.CrystalStorageArrayBlockEntity
 import com.itszuvalex.femtocraft.power.PowerConduitBlockEntity
+import com.itszuvalex.femtocraft.power.ArcingHornItem
+import com.itszuvalex.femtocraft.power.Arcing
+import com.itszuvalex.femtocraft.power.AtmosphericChargingBaseBlockEntity
 import com.itszuvalex.femtocraft.power.PowerContent
 import com.itszuvalex.femtocraft.power.PowerCrystalData
 import com.itszuvalex.femtocraft.power.PowerCrystals
@@ -62,6 +65,9 @@ object PowerGameTests {
         DevGameTests.test("atmospheric_addons_need_support_and_air", 20, ::atmosphericSupport)
         DevGameTests.test("atmospheric_pole_takes_ten_coils_and_a_cap", 20, DevGameTests.TALL, ::atmosphericTenCoils)
         DevGameTests.test("atmospheric_lightning_strike_is_harmless_power", 20, ::atmosphericStrike)
+        DevGameTests.test("charging_poles_arc_for_a_surge", 150, ::polesArc)
+        DevGameTests.test("charging_pole_arc_needs_two_horns_in_reach", 40, DevGameTests.TALL, ::arcNeedsHorns)
+        DevGameTests.test("arcing_horn_needs_a_capacitor_and_research", 20, ::hornPlacement)
         DevGameTests.test("cryo_coils_charge_the_base_from_ice", 80, ::cryoCharges)
         DevGameTests.test("cryo_active_handler_freezes_water_lava_and_air", body = ::cryoActive)
         DevGameTests.test("cryo_coil_without_base_does_nothing", 60, ::cryoNoBase)
@@ -381,5 +387,83 @@ object PowerGameTests {
             helper.assertBlockPresent(PowerContent.ATMOSPHERIC_CAPACITOR.get(), ATMO_BASE.above(3))
             helper.succeed()
         }
+    }
+
+    /** A pole of one coil and a capacitor, with a horn on top if [horn]. */
+    private fun hornPole(helper: GameTestHelper, at: BlockPos, horn: Boolean = true): AtmosphericChargingBaseBlockEntity {
+        val base = helper.place<AtmosphericChargingBaseBlockEntity>(at, PowerContent.ATMOSPHERIC_BASE.get())
+        helper.setBlock(at.above(1), PowerContent.ATMOSPHERIC_COIL.get())
+        helper.setBlock(at.above(2), PowerContent.ATMOSPHERIC_CAPACITOR.get())
+        if (horn) helper.setBlock(at.above(3), PowerContent.ATMOSPHERIC_HORN.get())
+        return base
+    }
+
+    /** An arc gives both poles its surge while it burns, reaches clients through the pole that started it, and ends. */
+    private fun polesArc(helper: GameTestHelper) {
+        val a = hornPole(helper, BlockPos(1, 1, 4))
+        val b = hornPole(helper, BlockPos(6, 1, 4))
+        val level = helper.level
+        helper.assertValueEqual(a.findPartners(level), listOf(b), "in reach")
+        a.startArc(level, b)
+        helper.assertTrue(a.arc != null && a.arc === b.arc, "one arc for both")
+        helper.assertTrue(a.getUpdateTag(level.registryAccess()).toString().contains("Partner"), "shown to clients")
+        helper.runAfterDelay(20) {
+            for (pole in listOf(a, b)) helper.assertTrue(kotlin.math.abs(pole.powerPerTick - .12 * (1 + Arcing.SURGE)) < 1e-9, "surging: ${pole.powerPerTick}")
+        }
+        // By then the first arc is over; a second may have begun by chance.
+        helper.runAfterDelay(Arcing.DURATION + 5L) {
+            for (pole in listOf(a, b)) {
+                helper.assertTrue(pole.arc == null || pole.arcs > 1, "over")
+                helper.assertTrue(pole.battery.storage() >= .12 * Arcing.SURGE * (Arcing.DURATION - 5), "charged ${pole.battery.storage()}")
+            }
+            helper.succeed()
+        }
+    }
+
+    /** No partner without its horn or behind a block, and an arc ends as soon as a horn is gone. */
+    private fun arcNeedsHorns(helper: GameTestHelper) {
+        val a = hornPole(helper, BlockPos(1, 1, 4))
+        val b = hornPole(helper, BlockPos(6, 1, 4), horn = false)
+        val level = helper.level
+        helper.assertTrue(a.findPartners(level).isEmpty(), "the other has no horn")
+        helper.setBlock(BlockPos(6, 4, 4), PowerContent.ATMOSPHERIC_HORN.get())
+        helper.setBlock(BlockPos(4, 4, 4), net.minecraft.world.level.block.Blocks.STONE)
+        helper.assertTrue(a.findPartners(level).isEmpty(), "a block between the horns")
+        helper.setBlock(BlockPos(4, 4, 4), net.minecraft.world.level.block.Blocks.AIR)
+        // A pole a block taller is still in reach: its own horn is not in the way.
+        val taller = hornPole(helper, BlockPos(1, 2, 0))
+        helper.assertTrue(a in taller.findPartners(level) && taller in a.findPartners(level), "poles of different heights")
+        a.startArc(level, b)
+        helper.setBlock(BlockPos(6, 4, 4), net.minecraft.world.level.block.Blocks.AIR)
+        helper.runAfterDelay(3) {
+            helper.assertTrue(a.arc == null && b.arc == null, "ended with the horn")
+            helper.assertFalse(a.getUpdateTag(level.registryAccess()).toString().contains("Partner"), "gone for clients")
+            helper.succeed()
+        }
+    }
+
+    /** The horn stands only on a capacitor, and only goes up once the player's team has the research. */
+    private fun hornPlacement(helper: GameTestHelper) {
+        val level = helper.level
+        hornPole(helper, ATMO_BASE, horn = false)
+        val horn = PowerContent.ATMOSPHERIC_HORN.get().defaultBlockState()
+        val at = helper.absolutePos(ATMO_BASE.above(3))
+        helper.assertTrue(horn.canSurvive(level, at), "on the capacitor")
+        helper.setBlock(BlockPos(1, 1, 1), PowerContent.ATMOSPHERIC_BASE.get())
+        helper.assertFalse(horn.canSurvive(level, helper.absolutePos(BlockPos(1, 2, 1))), "not on a base")
+        helper.setBlock(BlockPos(1, 2, 1), PowerContent.ATMOSPHERIC_COIL.get())
+        helper.assertFalse(horn.canSurvive(level, helper.absolutePos(BlockPos(1, 3, 1))), "not on a coil")
+        val player = helper.makeMockServerPlayerInLevel()
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL)
+        val stack = net.minecraft.world.item.ItemStack(PowerContent.ATMOSPHERIC_HORN.get())
+        fun place() = (stack.item as ArcingHornItem).place(net.minecraft.world.item.context.BlockPlaceContext(level, player, net.minecraft.world.InteractionHand.MAIN_HAND, stack,
+            net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(at), net.minecraft.core.Direction.UP, at.below(), false)))
+        place()
+        helper.assertBlockNotPresent(PowerContent.ATMOSPHERIC_HORN.get(), ATMO_BASE.above(3))
+        val team = com.itszuvalex.itszulib.ItszuLib.TEAMS.state.teamOf(player.uuid)!!.id
+        com.itszuvalex.itszulib.research.TechTree.unlock(level.server, team, Arcing.TECHNOLOGY)
+        place()
+        helper.assertBlockPresent(PowerContent.ATMOSPHERIC_HORN.get(), ATMO_BASE.above(3))
+        helper.succeed()
     }
 }

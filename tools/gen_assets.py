@@ -166,6 +166,7 @@ def drop_count(name, item, lo, hi):
 #   ("charging_coil", side, top)      the alpha's charging coils (RenderChargingCoil): two 8-high segments, [side] on each
 #                                     segment's sides and a full-block [top] plane (coloured in its middle) at each end
 #   ("charging_capacitor",)           the alpha's capacitor (RenderChargingCapacitor): a 12-pixel body on a connector stub
+#   ("arcing_horn",)                  four horns leaning out from a stub, in the capacitor's and coil's textures
 #   ("windowed", side, top, bottom, particle)   cube_bottom_top with see-through (cutout) windows; [particle] also names
 #                                     the opaque texture a renderer draws behind the windows
 # drops: "self", "none", or a loot table dict
@@ -182,6 +183,7 @@ BLOCKS = {
     "atmospheric_charging_base": ("Atmospheric Charging Base", ("charging_base",), "self", "pickaxe"),
     "atmospheric_charging_coil": ("Atmospheric Charging Coil", ("charging_coil", "atmospheric_charging_coil", "atmospheric_charging_coil_top"), "self", "pickaxe"),
     "atmospheric_charging_capacitor": ("Atmospheric Charging Capacitor", ("charging_capacitor",), "self", "pickaxe"),
+    "atmospheric_arcing_horn": ("Atmospheric Arcing Horn", ("arcing_horn",), "self", "pickaxe"),
     "cryo_endothermal_charging_base": ("Cryo-Endothermal Charging Base", ("cube_all", "cryo_endothermal_charging_base"), "self", "pickaxe"),
     "cryo_endothermal_charging_coil": ("Cryo-Endothermal Charging Coil", ("charging_coil", "cryo_endothermal_charging_coil", "cryo_endothermal_charging_coil_top"), "self", "pickaxe"),
     # --- industry ---
@@ -572,6 +574,12 @@ LANG = {
     "gui.femtocraft.atmospheric.capped": "Capped by a capacitor",
     "gui.femtocraft.atmospheric.uncapped": "No capacitor on top",
     "gui.femtocraft.atmospheric.strikes": "Lightning strikes: %s",
+    # AI-DESIGN: flavour-text
+    "gui.femtocraft.atmospheric.horned": "Horned, poles in reach: %s",
+    "gui.femtocraft.atmospheric.strikes_arcs": "Strikes: %s, arcs: %s",
+    "message.femtocraft.arcing_horn.locked": "Your team has not researched %s",
+    "tooltip.femtocraft.arcing_horn.use": "On a capacitor: arcs with another horn within %s blocks",
+    "tooltip.femtocraft.arcing_horn.research": "Needs research: %s",
     "gui.femtocraft.cryo.generation": "Generating %s DE/t",
     "tooltip.femtocraft.hive_core_shell": "Archive nanites: %s / %s",
     "tooltip.femtocraft.hive_core_shell.use": "Put it in a hive: it draws on a nanite host nearby",
@@ -788,6 +796,7 @@ RECIPES = {
     "atmospheric_charging_base": shaped(["SCS", "IFI", "SRS"], {"S": f"{NS}:nanoweave_sheet", "C": f"{NS}:basic_circuit", "I": "minecraft:iron_ingot", "F": f"{NS}:frame", "R": f"{NS}:energy_regulator"}, f"{NS}:atmospheric_charging_base"),
     "atmospheric_charging_coil": shaped([" I ", "CRC", " I "], {"I": "minecraft:iron_ingot", "C": "minecraft:copper_ingot", "R": "minecraft:redstone"}, f"{NS}:atmospheric_charging_coil", 2),
     "atmospheric_charging_capacitor": shaped(["CRC", "RBR", "CRC"], {"C": "minecraft:copper_ingot", "R": "minecraft:redstone", "B": f"{NS}:crystal_battery"}, f"{NS}:atmospheric_charging_capacitor"),
+    "atmospheric_arcing_horn": shaped(["C C", "CRC", " I "], {"C": "minecraft:copper_ingot", "R": f"{NS}:energy_regulator", "I": "minecraft:iron_ingot"}, f"{NS}:atmospheric_arcing_horn"),
     "cryo_endothermal_charging_base": shaped(["SBS", "CFC", "SRS"], {"S": f"{NS}:nanoweave_sheet", "B": f"{NS}:crystal_battery", "C": f"{NS}:basic_circuit", "F": f"{NS}:frame", "R": f"{NS}:energy_regulator"}, f"{NS}:cryo_endothermal_charging_base"),
     "cryo_endothermal_charging_coil": shaped([" I ", "RCR", " I "], {"I": "minecraft:packed_ice", "R": f"{NS}:riftiron_ingot_devoid", "C": f"{NS}:nano_channel"}, f"{NS}:cryo_endothermal_charging_coil", 2),
     "computation_conduit_crystal": shaped(["SSS", "RCR", "SSS"], {"S": f"{NS}:nanoweave_sheet", "R": f"{NS}:redstonereplacement_dust", "C": f"{NS}:basic_circuit"}, f"{NS}:computation_conduit_crystal", 6),
@@ -1020,8 +1029,31 @@ def charging_capacitor():
             "elements": [{"from": [2, 2, 2], "to": [14, 14, 14], "faces": body}, {"from": [4, 0, 4], "to": [12, 2, 12], "faces": stub}]}
 
 
+def arcing_horn():
+    """
+    The arcing horn: a stub on the capacitor, and four rods that lean outwards towards where another pole may stand,
+    each two boxes stepping out, with a knob at the end. Drawn in the capacitor's and coil's textures.
+    """
+    p = "atmospheric_charging_capacitor"
+    faces = ["north", "south", "east", "west", "up", "down"]
+    def part(box, texture, uv):
+        return {"from": box[:3], "to": box[3:], "faces": {d: {"texture": texture, "uv": uv} for d in faces}}
+    els = [part([5, 0, 5, 11, 3, 11], "#stub", [4, 12, 12, 16])]
+    def turned(x0, y0, z0, x1, y1, z1):
+        """The box on the north side, and turned to the other three."""
+        return [[x0, y0, z0, x1, y1, z1], [16 - z1, y0, x0, 16 - z0, y1, x1], [16 - x1, y0, 16 - z1, 16 - x0, y1, 16 - z0], [z0, y0, 16 - x1, z1, y1, 16 - x0]]
+    for box, texture, uv in [((7, 2, 4.5, 9, 7, 6.5), "#rod", [6, 4, 10, 14]), ((7, 6, 3, 9, 11, 5), "#rod", [6, 4, 10, 14]),
+                             ((6.5, 11, 2, 9.5, 14, 5), "#knob", [5, 5, 11, 11])]:
+        els += [part(b, texture, uv) for b in turned(*box)]
+    return {"parent": "minecraft:block/block", "render_type": "minecraft:cutout",
+            "textures": {"particle": tex(f"{p}_top"), "stub": tex(f"{p}_connector"), "rod": tex("atmospheric_charging_coil"), "knob": tex(f"{p}_top")},
+            "elements": els}
+
+
 def block_model(name, kind):
     k = kind[0]
+    if k == "arcing_horn":
+        return arcing_horn()
     if k == "charging_base":
         return charging_base()
     if k == "charging_coil":
@@ -1148,8 +1180,8 @@ def configurator_item():
 
 # Femtocraft's tech tree, `femtocraft:archive`. Placeholder content: the 1.7.10 alpha's technologies
 # (tools/technologies.json: names, short descriptions, levels, prerequisites), costed and drawn by level. The
-# hive technologies (<archetype>_hives) let Archive cores found that archetype (host/NaniteArchetypes.kt); the rest gate
-# nothing yet, and their unlocks are to be re-pointed at v3 machines.
+# hive technologies (<archetype>_hives) let Archive cores found that archetype (host/NaniteArchetypes.kt),
+# guided_swarms and climbing_arcs (power/Arcing.kt) gate what they name; the rest gate nothing yet, and their unlocks are to be re-pointed at v3 machines.
 TECH_TREE = f"{NS}:archive"
 # AI-DESIGN: technology-costs
 TECH_LEVELS = {
