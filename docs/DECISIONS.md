@@ -237,7 +237,8 @@ shared queue that Archives take items from), they chose the shared focus, and th
 - **Choosing.** In the Archive's screen and in the Codex, clicking a technology queues it after its missing
   prerequisites; right-clicking takes it (and queued technologies that need it) off. Both edit the player's own
   team's queue (`ArchiveResearch`). The tree shows queue places as badges and the focus with a white frame; below it
-  the focus with its progress and what follows.
+  the focus with its progress, then the queue as a row of icons (maintainer, 2026-12-31): a click on one drops it, as
+  in the tree, and "Clear" drops all of Femtocraft's tree. Clicks that change the queue make the button sound.
 - **Claiming.** An Archive belongs to the first player to use it and researches for that player's current team, so
   it follows them between teams (`ArchiveState.owner`). Access (`ArchiveBlockEntity.canAccess`: unclaimed, or claimed
   by a teammate) decides first contact; anyone can still open its screen, which edits only their own team's queue.
