@@ -873,16 +873,22 @@ object FemtoRenderers {
         return (color ?: FemtoTints.MACHINE_DEFAULT) or OPAQUE
     }
 
+    /** The colour [state]'s lights have when it is placed, for a picture of one that is not in the world. */
+    private fun firstLightsColor(state: net.minecraft.world.level.block.state.BlockState): Int = when {
+        state.`is`(PowerContent.MICRO_CUBE.get()) -> com.itszuvalex.femtocraft.power.MicroCubeBlockEntity.COLOR
+        state.`is`(PowerContent.NANO_CUBE.get()) -> com.itszuvalex.femtocraft.power.NanoCubeBlockEntity.COLOR
+        else -> FemtoTints.MACHINE_DEFAULT
+    }
+
     /**
-     * Screens' 3D block scenes (the side configuration panel) draw block models only: give them the lit machines'
+     * Screens' 3D block scenes (the side configuration panel) and pictures of multiblocks) draw block models only: give them the lit machines'
      * colour layer, in the colour of the moment.
      */
     fun registerSceneExtras() {
         for (type in litMachines()) for (block in type.validBlocks) {
             com.itszuvalex.itszulib.client.scene.BlockSceneBlock.registerExtra(block) { level, pos, state ->
-                val be = level.getBlockEntity(pos) ?: return@registerExtra null
                 val part = lightsPart(state)?.let(ObjParts::get) ?: return@registerExtra null
-                com.itszuvalex.itszulib.client.scene.BlockSceneExtra(listOf(part), intArrayOf(lightsColor(be, 0f)))
+                com.itszuvalex.itszulib.client.scene.BlockSceneExtra(listOf(part), intArrayOf(level.getBlockEntity(pos)?.let { lightsColor(it, 0f) } ?: firstLightsColor(state)))
             }
         }
     }

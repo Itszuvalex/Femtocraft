@@ -8,6 +8,7 @@ import com.itszuvalex.itszulib.menu.MenuActionPayload
 import net.neoforged.neoforge.client.network.ClientPacketDistributor
 import com.itszuvalex.femtocraft.industry.FocusingChamberMenu
 import com.itszuvalex.femtocraft.industry.FrameMenu
+import com.itszuvalex.femtocraft.industry.FrameMultiblock
 import com.itszuvalex.femtocraft.industry.FrameSelectionMenu
 import com.itszuvalex.femtocraft.industry.FrameState
 import com.itszuvalex.femtocraft.industry.GerminationChamberMenu
@@ -15,6 +16,8 @@ import com.itszuvalex.femtocraft.industry.GerminationState
 import com.itszuvalex.femtocraft.industry.MachineMenu
 import com.itszuvalex.itszulib.client.ScreenHelpers
 import net.minecraft.client.gui.GuiGraphicsExtractor
+import com.itszuvalex.itszulib.client.screen.SelectorEntry
+import com.itszuvalex.itszulib.client.screen.SelectorList
 import com.itszuvalex.itszulib.client.screen.ThemedButton
 import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.player.Inventory
@@ -80,24 +83,38 @@ class FrameScreen(menu: FrameMenu, inventory: Inventory, title: Component) : Fem
 }
 
 /**
- * One button per multiblock the frame can build (v3's `GuiMultiblockSelection`).
+ * The multiblocks a frame can build (v3's `GuiMultiblockSelection`), in a scrolling list: a button each, with a small view
+ * of the machine, its size and how many frames it takes. The chosen one is
+ * tinted.
  */
-class FrameSelectionScreen(menu: FrameSelectionMenu, inventory: Inventory, title: Component) : FemtoScreen<FrameSelectionMenu>(menu, inventory, title) {
-    override fun init() {
-        super.init()
-        menu.options.forEachIndexed { i, multi ->
-            val needs = listOf(Component.translatable("tooltip.femtocraft.frame.needs"), Component.translatable("tooltip.femtocraft.frame.needs.frames", multi.numFrames)) +
-                multi.required().map { Component.translatable("tooltip.femtocraft.frame.needs.item", it.count, it.hoverName) }
-            addRenderableWidget(ThemedButton(
-                leftPos + 8, topPos + 20 + i * 22, imageWidth - 16, 20, multi.displayName,
-                { minecraft!!.gameMode!!.handleInventoryButtonClick(menu.containerId, i) },
-                needs.reduce { a, b -> a.copy().append("\n").append(b) },
-            ))
-        }
+class FrameSelectionScreen(menu: FrameSelectionMenu, inventory: Inventory, title: Component) : FemtoScreen<FrameSelectionMenu>(menu, inventory, title, width = 204) {
+    override fun addComponents() {
+        addComponent(SelectorList(imageWidth - 16, ROW_HEIGHT, ROWS, menu.options.map(::entry), { menu.selected }, ::select), 8, 20)
+    }
+
+    private fun entry(multi: FrameMultiblock): SelectorEntry {
+        val needs = listOf(Component.translatable("tooltip.femtocraft.frame.needs"), Component.translatable("tooltip.femtocraft.frame.needs.frames", multi.numFrames)) +
+            multi.required().map { Component.translatable("tooltip.femtocraft.frame.needs.item", it.count, it.hoverName) }
+        val (x, y, z) = multi.size
+        return SelectorEntry(
+            multi.displayName, Component.translatable("gui.femtocraft.multiblock_selection.size", x, y, z, multi.numFrames),
+            needs.reduce { a, b -> a.copy().append("\n").append(b) }, MultiblockPicture(multi)::draw,
+        )
+    }
+
+    private fun select(index: Int) {
+        // On this side too, so the list shows it at once: the held frame is not synced while this menu is open.
+        menu.clickMenuButton(minecraft!!.player!!, index)
+        minecraft!!.gameMode!!.handleInventoryButtonClick(menu.containerId, index)
     }
 
     override fun extractLabels(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
         graphics.text(font, title, titleLabelX, titleLabelY, TEXT, false)
+    }
+
+    companion object {
+        private const val ROWS = 4
+        private const val ROW_HEIGHT = 34
     }
 }
 

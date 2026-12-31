@@ -658,6 +658,7 @@ LANG = {
     "tooltip.femtocraft.configurator.fluid": "Fluids",
     "tooltip.femtocraft.configurator.nanite": "Nanites",
     "gui.femtocraft.multiblock_selection": "Select Multiblock",
+    "gui.femtocraft.multiblock_selection.size": "%s×%s×%s, %s frames",
     "gui.femtocraft.constructing": "Constructing...",
     "gui.femtocraft.nanite.fill": "Fill",
     "gui.femtocraft.nanite.drain": "Drain",
