@@ -12,6 +12,7 @@ import com.itszuvalex.femtocraft.host.NaniteArchetypes
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.math.Axis
 import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.Font
 import net.minecraft.client.renderer.SubmitNodeCollector
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider
@@ -25,7 +26,9 @@ import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.client.renderer.texture.TextureAtlasSprite
 import net.minecraft.core.Direction
 import net.minecraft.data.AtlasIds
+import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
+import net.minecraft.util.FormattedCharSequence
 import net.minecraft.util.Mth
 import net.minecraft.world.item.ItemDisplayContext
 import net.minecraft.world.item.ItemStack
@@ -38,7 +41,7 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent
 object ArtsRenderers {
     fun register(event: EntityRenderersEvent.RegisterRenderers) {
         event.registerBlockEntityRenderer(ArtsContent.BASIN_BE.get()) { BasinRenderer() }
-        event.registerBlockEntityRenderer(ArtsContent.VESSEL_BE.get()) { VesselRenderer() }
+        event.registerBlockEntityRenderer(ArtsContent.VESSEL_BE.get()) { VesselRenderer(it) }
         event.registerBlockEntityRenderer(ArtsContent.STAND_BE.get()) { FloatingItemRenderer(it, .95f, CatalystStandBlockEntity::stack) }
         event.registerBlockEntityRenderer(ArtsContent.TABLE_BE.get()) { FloatingItemRenderer(it, 1.2f, IntegrationTableBlockEntity::shown) }
         event.registerBlockEntityRenderer(ArtsContent.BENCH_BE.get()) { BenchRenderer(it) }
@@ -50,7 +53,7 @@ object ArtsRenderers {
     private fun sprite(): TextureAtlasSprite = Minecraft.getInstance().atlasManager.getAtlasOrThrow(AtlasIds.BLOCKS).getSprite(WATER)
 
     /** A box of tinted liquid; [color] is ARGB. */
-    class CloudState : BlockEntityRenderState() {
+    open class CloudState : BlockEntityRenderState() {
         var sprite: TextureAtlasSprite? = null
         var box: AABB? = null
         var color = 0
@@ -94,15 +97,37 @@ object ArtsRenderers {
         return channel(16) or channel(8) or channel(0)
     }
 
-    class VesselRenderer : BlockEntityRenderer<VesselBlockEntity, CloudState> {
-        override fun createRenderState() = CloudState()
+    class VesselState : CloudState() {
+        /** What its screens show; empty for nothing. */
+        val icon = ItemStackRenderState()
+        var amount: FormattedCharSequence = FormattedCharSequence.EMPTY
+        var amountWidth = 0
+        var amountColor = 0
+        var screens = false
+    }
 
-        override fun extractRenderState(be: VesselBlockEntity, state: CloudState, partialTicks: Float, cameraPosition: Vec3, breakProgress: ModelFeatureRenderer.CrumblingOverlay?) {
+    /** The cloud in a vessel, and on the screen on each of its sides the icon and amount of what it holds or is meant for. */
+    class VesselRenderer(context: BlockEntityRendererProvider.Context) : BlockEntityRenderer<VesselBlockEntity, VesselState> {
+        private val resolver: ItemModelResolver = context.itemModelResolver()
+
+        override fun createRenderState() = VesselState()
+
+        override fun extractRenderState(be: VesselBlockEntity, state: VesselState, partialTicks: Float, cameraPosition: Vec3, breakProgress: ModelFeatureRenderer.CrumblingOverlay?) {
             super.extractRenderState(be, state, partialTicks, cameraPosition, breakProgress)
             val level = be.level ?: return
             val kind = be.tank.kind
             state.box = null
+            state.screens = kind != null && cameraPosition.distanceToSqr(be.blockPos.center) < SCREEN_RANGE * SCREEN_RANGE
             if (kind == null) return
+            if (state.screens) {
+                val font = Minecraft.getInstance().font
+                val text = Component.literal(be.tank.amount.toString())
+                val icon = Microstructures.REGISTRY.of(level.registryAccess())[kind]?.iconStack() ?: ItemStack.EMPTY
+                resolver.updateForTopItem(state.icon, icon, ItemDisplayContext.GUI, level, null, 0)
+                state.amount = text.visualOrderText
+                state.amountWidth = font.width(text)
+                state.amountColor = if (be.tank.amount > 0) -1 else 0xFF808080.toInt()
+            }
             state.sprite = sprite()
             state.color = Microstructures.REGISTRY.of(level.registryAccess()).color(kind) or (0xC0 shl 24)
             val inside = VesselBlock.INSIDE
@@ -113,7 +138,36 @@ object ArtsRenderers {
             state.light = BRIGHT
         }
 
-        override fun submit(state: CloudState, poseStack: PoseStack, collector: SubmitNodeCollector, camera: CameraRenderState) = submitCloud(state, poseStack, collector)
+        override fun submit(state: VesselState, poseStack: PoseStack, collector: SubmitNodeCollector, camera: CameraRenderState) {
+            submitCloud(state, poseStack, collector)
+            if (!state.screens) return
+            for (side in 0..3) {
+                poseStack.pushPose()
+                poseStack.translate(.5f, SCREEN_MIDDLE, .5f)
+                poseStack.mulPose(Axis.YP.rotationDegrees(90f * side))
+                poseStack.translate(0f, 0f, SCREEN_FACE)
+                poseStack.pushPose()
+                poseStack.translate(-1.7f / 16, 0f, 0f)
+                poseStack.scale(ICON, ICON, .001f)
+                state.icon.submit(poseStack, collector, BRIGHT, OverlayTexture.NO_OVERLAY, 0)
+                poseStack.popPose()
+                poseStack.translate(1.6f / 16, 0f, .001f)
+                poseStack.scale(LETTER, -LETTER, LETTER)
+                collector.submitText(poseStack, -state.amountWidth / 2f, -3.5f, state.amount, false, Font.DisplayMode.NORMAL, BRIGHT, state.amountColor, 0, 0)
+                poseStack.popPose()
+            }
+        }
+
+        private companion object {
+            /** Blocks from which the screens are drawn. */
+            const val SCREEN_RANGE = 24.0
+            const val SCREEN_MIDDLE = 3.25f / 16
+            const val SCREEN_FACE = 4.4f / 16 + .002f
+            const val ICON = 2.8f / 16
+
+            /** The size of a letter's pixel. */
+            const val LETTER = .25f / 16
+        }
     }
 
     class ItemState : BlockEntityRenderState() {

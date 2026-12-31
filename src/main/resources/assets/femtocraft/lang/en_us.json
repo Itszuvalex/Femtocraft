@@ -481,7 +481,6 @@
   "message.femtocraft.vessel.for": "Empty, for %s. Sneak and use it to clear that",
   "message.femtocraft.vessel.holds": "%s: %s / %s",
   "message.femtocraft.vessel.labelled": "This vessel is for %s",
-  "message.femtocraft.vessel.not_empty": "It is not empty",
   "microstructure.femtocraft.capillaries": "Capillaries",
   "microstructure.femtocraft.capillaries.desc": "Channels too fine to see, that draw water uphill.",
   "microstructure.femtocraft.collagen_weave": "Collagen Weave",

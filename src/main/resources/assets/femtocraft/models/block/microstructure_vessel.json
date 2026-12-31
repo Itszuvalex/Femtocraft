@@ -4,7 +4,8 @@
   "textures": {
     "particle": "minecraft:block/glass",
     "side": "minecraft:block/glass",
-    "lid": "femtocraft:block/blocknanoweave"
+    "lid": "femtocraft:block/blocknanoweave",
+    "screen": "minecraft:block/black_concrete"
   },
   "elements": [
     {
@@ -68,6 +69,134 @@
         },
         "down": {
           "texture": "#lid"
+        }
+      }
+    },
+    {
+      "from": [
+        4.5,
+        1.5,
+        3.6
+      ],
+      "to": [
+        11.5,
+        5,
+        4
+      ],
+      "faces": {
+        "north": {
+          "texture": "#screen"
+        },
+        "south": {
+          "texture": "#screen"
+        },
+        "east": {
+          "texture": "#screen"
+        },
+        "west": {
+          "texture": "#screen"
+        },
+        "up": {
+          "texture": "#screen"
+        },
+        "down": {
+          "texture": "#screen"
+        }
+      }
+    },
+    {
+      "from": [
+        4.5,
+        1.5,
+        12
+      ],
+      "to": [
+        11.5,
+        5,
+        12.4
+      ],
+      "faces": {
+        "north": {
+          "texture": "#screen"
+        },
+        "south": {
+          "texture": "#screen"
+        },
+        "east": {
+          "texture": "#screen"
+        },
+        "west": {
+          "texture": "#screen"
+        },
+        "up": {
+          "texture": "#screen"
+        },
+        "down": {
+          "texture": "#screen"
+        }
+      }
+    },
+    {
+      "from": [
+        3.6,
+        1.5,
+        4.5
+      ],
+      "to": [
+        4,
+        5,
+        11.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#screen"
+        },
+        "south": {
+          "texture": "#screen"
+        },
+        "east": {
+          "texture": "#screen"
+        },
+        "west": {
+          "texture": "#screen"
+        },
+        "up": {
+          "texture": "#screen"
+        },
+        "down": {
+          "texture": "#screen"
+        }
+      }
+    },
+    {
+      "from": [
+        12,
+        1.5,
+        4.5
+      ],
+      "to": [
+        12.4,
+        5,
+        11.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#screen"
+        },
+        "south": {
+          "texture": "#screen"
+        },
+        "east": {
+          "texture": "#screen"
+        },
+        "west": {
+          "texture": "#screen"
+        },
+        "up": {
+          "texture": "#screen"
+        },
+        "down": {
+          "texture": "#screen"
         }
       }
     }

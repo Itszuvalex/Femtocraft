@@ -207,8 +207,11 @@ BLOCKS = {
         *[(box, {"up": "rim", "*": "side"}) for box in ([0, 3, 0, 16, 16, 2], [0, 3, 14, 16, 16, 16], [0, 3, 2, 2, 16, 14], [14, 3, 2, 16, 16, 14])],
         ([2, 3, 2, 14, 4, 14], {"*": "inside"}),
         *[([x, 0, z, x + 4, 3, z + 4], {"*": "side"}) for x in (0, 12) for z in (0, 12)]]), "self", "pickaxe"),
-    "microstructure_vessel": ("Microstructure Vessel", ("boxes", {"side": "minecraft:block/glass", "lid": tex("blocknanoweave")}, [
-        ([4, 0, 4, 12, 12, 12], {"*": "side"}), ([5, 12, 5, 11, 14, 11], {"*": "lid"})]), "self", None),
+    "microstructure_vessel": ("Microstructure Vessel", ("boxes", {"side": "minecraft:block/glass", "lid": tex("blocknanoweave"), "screen": "minecraft:block/black_concrete"}, [
+        ([4, 0, 4, 12, 12, 12], {"*": "side"}), ([5, 12, 5, 11, 14, 11], {"*": "lid"}),
+        # A screen on each side (ArtsRenderers.VesselRenderer writes on them).
+        ([4.5, 1.5, 3.6, 11.5, 5, 4], {"*": "screen"}), ([4.5, 1.5, 12, 11.5, 5, 12.4], {"*": "screen"}),
+        ([3.6, 1.5, 4.5, 4, 5, 11.5], {"*": "screen"}), ([12, 1.5, 4.5, 12.4, 5, 11.5], {"*": "screen"})]), "self", None),
     "catalyst_stand": ("Catalyst Stand", ("boxes", {"side": tex("blocknanoweave"), "pot": "minecraft:block/terracotta", "top": "minecraft:block/amethyst_block"}, [
         ([4, 0, 4, 12, 2, 12], {"*": "pot"}), ([6, 2, 6, 10, 10, 10], {"*": "side"}), ([4, 10, 4, 12, 12, 12], {"*": "pot"}), ([6, 12, 6, 10, 12.5, 10], {"*": "top"})]), "self", "pickaxe"),
     "integration_table": ("Integration Table", ("boxes", {"side": tex("blocknanoweave"), "base": tex("substrate"), "top": "minecraft:block/crafting_table_top", "gem": "minecraft:block/amethyst_block"}, [
@@ -446,7 +449,6 @@ LANG = {
     "message.femtocraft.basin.empty": "Nanites wait in it. Throw something in that your hives have studied",
     "message.femtocraft.basin.holds": "Holds %s (of %s)",
     "message.femtocraft.vessel.labelled": "This vessel is for %s",
-    "message.femtocraft.vessel.not_empty": "It is not empty",
     "message.femtocraft.vessel.holds": "%s: %s / %s",
     "message.femtocraft.vessel.cleared": "This vessel takes anything again",
     "message.femtocraft.vessel.for": "Empty, for %s. Sneak and use it to clear that",

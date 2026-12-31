@@ -79,11 +79,9 @@ class VesselBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(Art
         val level = level as? ServerLevel ?: return InteractionResult.SUCCESS
         val kind = Dissolutions.REGISTRY.of(level.registryAccess()).index.forItem(stack)?.entry?.microstructures?.entries
             ?.sortedWith(compareBy({ -it.value }, { it.key }))?.firstOrNull()?.key ?: return InteractionResult.PASS
-        val microstructures = Microstructures.REGISTRY.of(level.registryAccess())
-        player.sendOverlayMessage(
-            if (tank.label(kind)) Component.translatable("message.femtocraft.vessel.labelled", microstructures.displayName(kind))
-            else Component.translatable("message.femtocraft.vessel.not_empty"),
-        )
+        // One that holds something says what.
+        if (!tank.label(kind)) return onUse(player)
+        player.sendOverlayMessage(Component.translatable("message.femtocraft.vessel.labelled", Microstructures.REGISTRY.of(level.registryAccess()).displayName(kind)))
         return InteractionResult.SUCCESS
     }
 
