@@ -64,6 +64,7 @@ object ArtsContent {
         CapillaryBucketItem.FLUID
         Weaves.init()
         Lattices.init()
+        BenchHands.init()
         Conversions.init()
         modBus.addListener { event: RegisterCapabilitiesEvent ->
             event.registerItem(Capabilities.Fluid.ITEM, { _, access -> ItemAccessFluidHandler(access, CapillaryBucketItem.FLUID.get(), CapillaryBucketItem.CAPACITY) }, CAPILLARY_BUCKET.get())

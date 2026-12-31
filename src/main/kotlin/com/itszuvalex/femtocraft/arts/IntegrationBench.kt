@@ -2,6 +2,8 @@ package com.itszuvalex.femtocraft.arts
 
 import com.itszuvalex.femtocraft.core.FemtoEntityBlock
 import com.itszuvalex.femtocraft.core.FemtoMenu
+import com.itszuvalex.femtocraft.archive.NaniteHost
+import com.itszuvalex.femtocraft.core.FemtoParticles
 import com.itszuvalex.femtocraft.core.FragData
 import com.itszuvalex.femtocraft.industry.FrameMachineBlockEntity
 import com.itszuvalex.femtocraft.industry.FrameMultiblock
@@ -11,10 +13,8 @@ import com.itszuvalex.itszulib.api.adapters.ILevel
 import com.itszuvalex.itszulib.api.multiblock.IMultiblockState
 import com.itszuvalex.itszulib.api.storage.ItemStorageArray
 import com.itszuvalex.itszulib.api.utility.NBTSerializationScope
-import com.itszuvalex.itszulib.menu.MenuSync
 import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
-import net.minecraft.network.codec.ByteBufCodecs
 import net.minecraft.resources.Identifier
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.sounds.SoundEvents
@@ -32,6 +32,7 @@ import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.block.state.StateDefinition
 import net.minecraft.world.level.storage.ValueInput
 import net.minecraft.world.level.storage.ValueOutput
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.Vec3
 import net.minecraft.world.phys.shapes.CollisionContext
@@ -67,14 +68,26 @@ class IntegrationBenchBlockEntity(pos: BlockPos, state: BlockState) :
     var shown: ItemStack = ItemStack.EMPTY
         private set
 
+    /** On the home block, both sides, while the item is open: what there is around the bench to pay with. */
+    var available: Materials = Materials.NONE
+        private set
+
     init {
         addFrameMachineFragments("block.femtocraft.integration_bench") { id, inv -> LatticeMenu(id, inv, this) }
         fragList.addInternalFragment(FragData("Shown", setOf(NBTSerializationScope.DESCRIPTION),
-            { _, o -> if (isHome) o.store("Item", ItemStack.OPTIONAL_CODEC, state()?.slot?.get(0)?.toMinecraft() ?: ItemStack.EMPTY) },
-            { _, i -> shown = i.read("Item", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY) }))
+            { _, o ->
+                if (isHome) {
+                    o.store("Item", ItemStack.OPTIONAL_CODEC, state()?.slot?.get(0)?.toMinecraft() ?: ItemStack.EMPTY)
+                    if (available != Materials.NONE) o.store("Available", Materials.CODEC, available)
+                }
+            },
+            { _, i ->
+                shown = i.read("Item", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY)
+                available = i.read("Available", Materials.CODEC).orElse(Materials.NONE)
+            }))
     }
 
-    private fun home(): IntegrationBenchBlockEntity? = homeEntity<IntegrationBenchBlockEntity>()
+    fun home(): IntegrationBenchBlockEntity? = homeEntity<IntegrationBenchBlockEntity>()
 
     /** What lies on the bench. Do not change it: [set] a copy. */
     fun stack(): ItemStack = if (level?.isClientSide == true) home()?.shown ?: ItemStack.EMPTY else state()?.slot?.get(0)?.toMinecraft() ?: ItemStack.EMPTY
@@ -82,7 +95,32 @@ class IntegrationBenchBlockEntity(pos: BlockPos, state: BlockState) :
     /** Puts [stack] on the bench in place of what is there. */
     fun set(stack: ItemStack) {
         state()?.slot?.setSlot(0, IItemStack.of(stack))
-        home()?.markDirtyAndSync()
+        home()?.let {
+            it.look()
+            it.markDirtyAndSync()
+        }
+    }
+
+    /** Looks at what is around, on the home block. @return Whether that changed. */
+    private fun look(): Boolean {
+        val now = if (Lattices.state(stack()).open) supply().available else Materials.NONE
+        return (now != available).also { available = now }
+    }
+
+    override fun serverTick() {
+        if (isHome && level!!.gameTime % LOOK_TICKS == 0L && look()) markDirtyAndSync()
+    }
+
+    /** Motes around an open item, more and hotter with heat that nothing holds. */
+    override fun clientTick() {
+        val level = level ?: return
+        val state = Lattices.state(shown)
+        if (!isHome || !state.open) return
+        val hot = Lattices.of(shown)?.unheld(state, Strain.HEAT) ?: 0
+        val random = level.random
+        val around = AABB.ofSize(center(), .7, .6, .7)
+        if (random.nextInt(12) == 0) FemtoParticles.show(level, FemtoParticles.orbiting(random, around), NaniteHost.ARCHIVE_COLOR)
+        if (hot > 0 && random.nextInt(16) < hot) FemtoParticles.show(level, FemtoParticles.orbiting(random, around), Strain.HEAT.color and 0xFFFFFF)
     }
 
     /** Where the item floats. */
@@ -123,6 +161,7 @@ class IntegrationBenchBlockEntity(pos: BlockPos, state: BlockState) :
         // AI-DESIGN: arts-lattice
         /** How far from its edges ports and vessels may be, in blocks. */
         const val REACH = 4
+        private const val LOOK_TICKS = 20
     }
 }
 
@@ -171,23 +210,8 @@ class IntegrationBenchBlock(properties: BlockBehaviour.Properties) : FemtoEntity
 /** The screen of the item on a bench. Leaving it leaves the item open. */
 class LatticeMenu(containerId: Int, inventory: Inventory, be: IntegrationBenchBlockEntity?) :
     FemtoMenu<IntegrationBenchBlockEntity>(ArtsContent.LATTICE_MENU.get(), containerId, inventory, be) {
-    /** What there is around the bench to pay with; looked up once a second, and after each change. */
-    var available = Materials.NONE
-        private set
-    private var lookAt = 0L
-
-    init {
-        addSync(MenuSync({ look() }, { available = it }, ByteBufCodecs.fromCodecWithRegistries(Materials.CODEC)))
-    }
-
-    private fun look(): Materials {
-        val now = blockEntity?.level?.gameTime ?: return Materials.NONE
-        if (now >= lookAt) {
-            lookAt = now + LOOK_TICKS
-            available = blockEntity.supply().available
-        }
-        return available
-    }
+    /** What there is around the bench to pay with. */
+    val available: Materials get() = blockEntity?.home()?.available ?: Materials.NONE
 
     fun stack(): ItemStack = blockEntity?.stack() ?: ItemStack.EMPTY
 
@@ -196,7 +220,6 @@ class LatticeMenu(containerId: Int, inventory: Inventory, be: IntegrationBenchBl
     override fun handleAction(player: Player, action: Int, data: Int): Boolean {
         val bench = blockEntity ?: return false
         if (player !is ServerPlayer) return false
-        lookAt = 0
         return when (action) {
             ACTION_ADD -> Lattices.of(stack())?.nodes?.keys?.elementAtOrNull(data)?.let { bench.add(player, it) != Added.NOT_POSSIBLE } == true
             ACTION_CLOSE -> bench.close(player).also { if (it) bench.take(player) }
@@ -214,6 +237,5 @@ class LatticeMenu(containerId: Int, inventory: Inventory, be: IntegrationBenchBl
 
         /** Hands the item to the player as it is, open. */
         const val ACTION_TAKE = 2
-        private const val LOOK_TICKS = 20
     }
 }

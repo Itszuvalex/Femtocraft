@@ -151,7 +151,8 @@ object DevShowcase {
     private val ARTS_VIEWS = listOf(
         // 70: nanite arts (D30): an integration under way; 71: the basin close up, with something it dissolves and
         // something the team does not know; 72: the table's screen during the run; 73: with the next one ready, showing its risk;
-        // 74: an integration bench with an open pickaxe; 75: its screen; 76: a wall of drawers with its port
+        // 74: an integration bench with an open pickaxe; 75: its screen; 76: a wall of drawers with its port;
+        // 77: the open pickaxe's inside floating over the bench, one node looked at
         Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
         Vec3(1.2, 2.2, -30.6) to Vec3(.5, 0.6, -32.5),
         Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
@@ -159,6 +160,7 @@ object DevShowcase {
         Vec3(11.8, 3.0, -34.2) to Vec3(9.5, 0.9, -38.5),
         Vec3(11.8, 3.0, -34.2) to Vec3(9.5, 0.9, -38.5),
         Vec3(-1.2, 2.2, -34.6) to Vec3(-.8, 1.3, -39.5),
+        Vec3(9.5, 1.7, -35.4) to Vec3(9.5, 2.74, -38.5),
     )
 
     private fun camera(view: Int): Pair<Vec3, Vec3>? = VIEWS.getOrNull(view) ?: ARTS_VIEWS.getOrNull(view - ARTS_VIEW)
@@ -817,7 +819,7 @@ object DevShowcase {
             drop(net.minecraft.world.item.Items.COBBLESTONE, 3)
         }
         val bench = at(8, 0, -40)
-        if (view in ARTS_VIEW + 4..ARTS_VIEW + 5 && t == 1) {
+        if ((view in ARTS_VIEW + 4..ARTS_VIEW + 5 || view == ARTS_VIEW + 7) && t == 1) {
             p.closeContainer()
             FrameMultiblocks.INTEGRATION_BENCH.formAt(level, bench)
             val west = com.itszuvalex.itszulib.core.HorizontalFacing.FACING to net.minecraft.core.Direction.WEST
@@ -834,8 +836,10 @@ object DevShowcase {
                 be.open(p)
             }
         }
-        if (view == ARTS_VIEW + 5 && t == MENU_DELAY) (level.getBlockEntity(bench) as? com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity)?.let { be ->
+        if ((view == ARTS_VIEW + 5 || view == ARTS_VIEW + 7) && t == MENU_DELAY - 20) (level.getBlockEntity(bench) as? com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity)?.let { be ->
             for (node in listOf("copper_veins", "aligned_grain", "swift_edge")) be.add(p, id(node))
+        }
+        if (view == ARTS_VIEW + 5 && t == MENU_DELAY) (level.getBlockEntity(bench) as? com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity)?.let { be ->
             be.getModule(com.itszuvalex.itszulib.api.Modules.MENU, null)?.let { p.openMenu(it, it.menuPos()) }
         }
         if (view in ARTS_VIEW + 2..ARTS_VIEW + 3 && t == MENU_DELAY) table()?.let { be ->

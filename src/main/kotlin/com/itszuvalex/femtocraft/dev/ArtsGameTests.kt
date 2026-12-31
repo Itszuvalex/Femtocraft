@@ -22,6 +22,9 @@ import com.itszuvalex.femtocraft.arts.NaniteBasinBlockEntity
 import com.itszuvalex.femtocraft.arts.SelfMendingWeave
 import com.itszuvalex.femtocraft.arts.TableStatus
 import com.itszuvalex.femtocraft.arts.VesselBlockEntity
+import com.itszuvalex.femtocraft.arts.BenchAction
+import com.itszuvalex.femtocraft.arts.BenchHands
+import com.itszuvalex.femtocraft.arts.BenchPayload
 import com.itszuvalex.femtocraft.arts.DrawersBlock
 import com.itszuvalex.femtocraft.arts.FragDrawers
 import com.itszuvalex.femtocraft.logistics.LogisticsContent
@@ -102,6 +105,7 @@ object ArtsGameTests {
         DevGameTests.test("pickaxe_is_opened_worked_on_and_closed", body = ::lattice)
         DevGameTests.test("rushing_a_lattice_leaves_flaws_then_shatters_it", body = ::rushes)
         DevGameTests.test("bench_draws_on_ports", body = ::benchDraws)
+        DevGameTests.test("bench_is_worked_by_hand_in_reach", body = ::benchByHand)
         DevGameTests.test("self_mending_item_repairs_itself", body = ::mends)
         DevGameTests.test("capillary_bucket_fills_and_pours", body = ::bucket)
         DevGameTests.test("wary_lantern_warns_of_monsters", body = ::lantern)
@@ -674,6 +678,32 @@ object ArtsGameTests {
             helper.place<NaniteRepositoryBlockEntity>(at, LogisticsContent.NANITE_REPOSITORY.get()).also { it.naniteTank.fill(NaniteStack(archetype, 50), true) }
         }
         return drawers to tanks
+    }
+
+    /** What clicks in the world ask for, which the server checks again. */
+    private fun benchByHand(helper: GameTestHelper) {
+        val (player, team) = host(helper)
+        TechTree.unlock(helper.level.server, team, ARTS)
+        val bench = bench(helper, ItemStack(Items.IRON_PICKAXE))
+        stockBench(helper)
+        val home = helper.absolutePos(BENCH)
+        val veins = id("copper_veins")
+        fun act(action: BenchAction, node: Identifier = BenchPayload.NO_NODE) = BenchHands.act(player, home, action, node)
+        helper.assertFalse(act(BenchAction.ADD, veins), "not while it is closed")
+        val near = player.position()
+        player.snapTo(near.add(0.0, 0.0, 12.0))
+        helper.assertFalse(act(BenchAction.OPEN), "out of reach")
+        player.snapTo(near)
+        helper.assertTrue(act(BenchAction.OPEN) && Lattices.state(bench.stack()).open, "it opens")
+        helper.assertValueEqual(bench.home()!!.available.nanites["Industry"] ?: 0, 50, "what clients are told there is")
+        helper.assertFalse(act(BenchAction.ADD, id("nonsense")), "unknown node")
+        helper.assertTrue(act(BenchAction.ADD, veins), "a node goes in")
+        settle(bench)
+        helper.assertTrue(act(BenchAction.CLOSE), "it closes")
+        helper.assertTrue(bench.stack().isEmpty && Lattices.state(player.mainHandItem).nodes == listOf(veins), "into the hand")
+        helper.assertFalse(act(BenchAction.TAKE), "nothing left")
+        leave(helper, player)
+        helper.succeed()
     }
 
     private fun benchDraws(helper: GameTestHelper) {

@@ -3,13 +3,9 @@ package com.itszuvalex.femtocraft.client
 import com.itszuvalex.femtocraft.archive.NaniteHost
 import com.itszuvalex.femtocraft.arts.Lattice
 import com.itszuvalex.femtocraft.arts.LatticeMenu
-import com.itszuvalex.femtocraft.arts.LatticeNode
 import com.itszuvalex.femtocraft.arts.LatticeState
 import com.itszuvalex.femtocraft.arts.Lattices
-import com.itszuvalex.femtocraft.arts.Microstructures
 import com.itszuvalex.femtocraft.arts.Strain
-import com.itszuvalex.femtocraft.arts.Weaves
-import com.itszuvalex.femtocraft.host.NaniteArchetypes
 import com.itszuvalex.itszulib.client.screen.ButtonAccents
 import com.itszuvalex.itszulib.client.screen.ButtonComponent
 import com.itszuvalex.itszulib.client.screen.NodeLook
@@ -18,7 +14,6 @@ import com.itszuvalex.itszulib.client.screen.NodeTreeModel
 import com.itszuvalex.itszulib.client.screen.NodeTreeView
 import com.itszuvalex.itszulib.client.screen.ScreenStyle
 import com.itszuvalex.itszulib.menu.MenuActionPayload
-import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.chat.Component
@@ -75,38 +70,9 @@ class LatticeScreen(menu: LatticeMenu, inventory: Inventory, title: Component) :
                 return NodeLook(ItemStack(BuiltInRegistries.ITEM.getValue(node.icon)), look)
             }
 
-            override fun tooltip(id: Identifier): List<Component> {
-                val node = lattice.nodes[id] ?: return emptyList()
-                return listOf(node.displayName) + effects(node) + costs(node) + when {
-                    id in state.nodes -> listOf(Component.translatable("gui.femtocraft.lattice.in").withStyle(ChatFormatting.GREEN))
-                    else -> node.needs.filter { it !in state.nodes }.map { Component.translatable("gui.femtocraft.lattice.needs", lattice.nodes[it]?.displayName ?: it.toString()).withStyle(ChatFormatting.RED) }
-                }
-            }
+            override fun tooltip(id: Identifier): List<Component> = LatticeLooks.describe(lattice, state, id, menu.available)
         }
     }
-
-    /** What [node] does: its ability, the strain it brings and the strain it holds. */
-    private fun effects(node: LatticeNode): List<Component> = buildList {
-        node.weave?.let(Weaves::get)?.let { add(it.description.copy().withStyle(ChatFormatting.AQUA)) }
-        for ((kind, n) in node.strain) add(Component.translatable("gui.femtocraft.lattice.strain", n, kind.displayName).withStyle(ChatFormatting.GOLD))
-        for ((kind, n) in node.holds) add(Component.translatable("gui.femtocraft.lattice.holds", n, kind.displayName).withStyle(ChatFormatting.GREEN))
-    }
-
-    private class Cost(val icon: ItemStack, val name: Component, val color: Int, val have: Int, val need: Int) {
-        val amount: Component get() = Component.literal("$have/$need").withStyle(if (have >= need) ChatFormatting.WHITE else ChatFormatting.RED)
-    }
-
-    private fun costsOf(node: LatticeNode): List<Cost> {
-        val kinds = minecraft.level?.registryAccess()?.let(Microstructures.REGISTRY::of) ?: return emptyList()
-        return node.cost.microstructures.map { (kind, n) -> Cost(kinds[kind]?.iconStack() ?: ItemStack.EMPTY, kinds.displayName(kind), kinds.color(kind), menu.available.microstructures[kind] ?: 0, n) } +
-            node.cost.nanites.map { (id, n) ->
-                val archetype = NaniteArchetypes.byId(id)
-                val color = archetype?.color ?: 0xFFFFFF
-                Cost(ItemStack.EMPTY, Component.translatable("gui.femtocraft.table.nanites", archetype?.displayName ?: Component.literal(id)).withColor(color), color, menu.available.nanites[id] ?: 0, n)
-            }
-    }
-
-    private fun costs(node: LatticeNode): List<Component> = costsOf(node).map { it.name.copy().append(" ").append(it.amount) }
 
     override fun extractContents(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
         val lattice = lattice() ?: return
@@ -118,10 +84,10 @@ class LatticeScreen(menu: LatticeMenu, inventory: Inventory, title: Component) :
         if (node == null) font.split(Component.translatable("gui.femtocraft.lattice.pick"), WIDTH - 64).take(3).forEachIndexed { i, line -> graphics.text(font, line, leftPos + 8, topPos + DETAILS_Y + 10 * i, TEXT, false) }
         else {
             text(graphics, node.displayName, 8, DETAILS_Y)
-            effects(node).take(2).forEachIndexed { i, line -> text(graphics, line, 8, DETAILS_Y + 10 + 10 * i) }
-            effects(node).drop(2).forEachIndexed { i, line -> text(graphics, line, 100, DETAILS_Y + 20 + 10 * i) }
+            LatticeLooks.effects(node).take(2).forEachIndexed { i, line -> text(graphics, line, 8, DETAILS_Y + 10 + 10 * i) }
+            LatticeLooks.effects(node).drop(2).forEachIndexed { i, line -> text(graphics, line, 100, DETAILS_Y + 20 + 10 * i) }
             var x = 8
-            for (cost in costsOf(node)) {
+            for (cost in LatticeLooks.costs(node, menu.available)) {
                 if (cost.icon.isEmpty) {
                     text(graphics, cost.name, x, COSTS_Y + 4)
                     x += font.width(cost.name) + 4
@@ -138,7 +104,7 @@ class LatticeScreen(menu: LatticeMenu, inventory: Inventory, title: Component) :
             val y = GAUGES_Y + 14 * i
             val strain = lattice.strain(state, kind)
             val holds = lattice.holds(state, kind)
-            text(graphics, Component.translatable("gui.femtocraft.lattice.gauge", kind.displayName, strain, holds).withStyle(if (strain > holds) ChatFormatting.RED else ChatFormatting.WHITE), 8, y)
+            text(graphics, LatticeLooks.strain(lattice, state, kind), 8, y)
             // A cell for each point: lit is strain, framed is held, and red is what nothing holds.
             for (n in 0 until maxOf(strain, holds)) {
                 val x = leftPos + 104 + 8 * n
@@ -151,8 +117,7 @@ class LatticeScreen(menu: LatticeMenu, inventory: Inventory, title: Component) :
         val settling = Lattice.settling(state, now())
         progress(graphics, 8, BUTTON_Y + 11, WIDTH - 16 - 70, 3, (state.settled - now()).coerceAtLeast(0).toDouble() / (Lattice.SETTLE * Lattice.SHATTERS_AT),
             if (settling >= Lattice.SHATTERS_AT) UNHELD else Strain.HEAT.color)
-        val status = if (settling == 0) "calm" else if (settling < Lattice.SHATTERS_AT) "settling" else "breaking"
-        val line = font.split(Component.translatable("gui.femtocraft.lattice.$status").withStyle(if (settling == 0) ChatFormatting.GREEN else if (settling < Lattice.SHATTERS_AT) ChatFormatting.YELLOW else ChatFormatting.RED), WIDTH - 16 - 68)
+        val line = font.split(LatticeLooks.settling(settling), WIDTH - 16 - 68)
         line.firstOrNull()?.let { graphics.text(font, it, leftPos + 8, topPos + BUTTON_Y, TEXT, false) }
     }
 

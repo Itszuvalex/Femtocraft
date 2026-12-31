@@ -237,7 +237,7 @@ object ArtsRenderers {
         }
     }
 
-    class ItemState : BlockEntityRenderState() {
+    open class ItemState : BlockEntityRenderState() {
         val item = ItemStackRenderState()
         var time = 0f
         var working = false
@@ -269,11 +269,29 @@ object ArtsRenderers {
         }
     }
 
-    /** The item over the middle of a bench, large; drawn by the home block, at the bench's corner. */
+    class BenchRenderState : ItemState() {
+        val lattice = WorldLattice.State()
+    }
+
+    /** The item over the middle of a bench, large, and its inside for those who see it; drawn by the home block, at the bench's corner. */
     class BenchRenderer(context: BlockEntityRendererProvider.Context) :
         FloatingItemRenderer<IntegrationBenchBlockEntity>(context, 1.35f, IntegrationBenchBlockEntity::shown, middle = 1.5f, scale = 2f) {
+        private val resolver: ItemModelResolver = context.itemModelResolver()
+
+        override fun createRenderState() = BenchRenderState()
+
+        override fun extractRenderState(be: IntegrationBenchBlockEntity, state: ItemState, partialTicks: Float, cameraPosition: Vec3, breakProgress: ModelFeatureRenderer.CrumblingOverlay?) {
+            super.extractRenderState(be, state, partialTicks, cameraPosition, breakProgress)
+            if (state is BenchRenderState) WorldLattice.extract(be, state.lattice, partialTicks, cameraPosition, resolver)
+        }
+
+        override fun submit(state: ItemState, poseStack: PoseStack, collector: SubmitNodeCollector, camera: CameraRenderState) {
+            super.submit(state, poseStack, collector, camera)
+            if (state is BenchRenderState) WorldLattice.submit(state.lattice, poseStack, collector)
+        }
+
         override fun shouldRenderOffScreen(): Boolean = true
 
-        override fun getRenderBoundingBox(be: IntegrationBenchBlockEntity): AABB = AABB(be.blockPos).expandTowards(2.0, 2.0, 2.0)
+        override fun getRenderBoundingBox(be: IntegrationBenchBlockEntity): AABB = AABB(be.blockPos).expandTowards(2.0, 3.0, 2.0).inflate(1.0, 0.0, 1.0)
     }
 }

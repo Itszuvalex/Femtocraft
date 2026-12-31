@@ -911,6 +911,12 @@ Built for that (`arts/Supplies.kt`): every node costs microstructures and nanite
 Nanite Ports within 4 blocks of the bench (`Supply`). A nanite port reaches the nanite tanks and hives that touch it. What hosts carry does not
 count, but each node also takes one Archive nanite of the player who adds it. Free in creative mode.
 
+- The puzzle shows in the world, not only on a screen; for now to every nanite host, later to those with changed eyes.
+
+Built for that (`client/WorldLattice`, `arts/BenchHands`): the open item's nodes float over the bench on a pane that turns to each viewer. Looking at
+a node tells about it, using it adds it; using the item opens it, sneaking closes and takes it. The server checks each click again. The client setting
+`inWorldIndicators` turns it off, and the screen stays: using the bench itself while the item is open shows it.
+
 - Next: an item must not stay open for free. Looking is fine, but holding it open drains something (power, heat); progress and
   additions to the table let weaker items be held open, while later items have a time limit.
 
