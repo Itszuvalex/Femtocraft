@@ -44,7 +44,7 @@ class ArtsTest {
     @Test
     fun Instability_IsSteadiedToNothing() {
         assertEquals(20, Integrations.instability(Stability(base = 20)))
-        assertEquals(20 + 2 * Integrations.PER_VESSEL + Integrations.PER_CATALYST + Integrations.PER_WEAVE, Integrations.instability(Stability(20, 2, 1, 1)))
+        assertEquals(20 + Integrations.PER_CATALYST + Integrations.PER_WEAVE, Integrations.instability(Stability(20, 1, 1)))
         assertEquals(20 - 3 * Integrations.PER_CRYSTAL - Integrations.PER_HIVE, Integrations.instability(Stability(20, crystals = 3, hives = 1)))
         assertEquals(0, Integrations.instability(Stability(20, crystals = 100)))
         assertEquals(100 - Integrations.MAX_CRYSTALS * Integrations.PER_CRYSTAL, Integrations.instability(Stability(100, crystals = 100)), "only so many crystals help")

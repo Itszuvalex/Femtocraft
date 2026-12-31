@@ -170,9 +170,6 @@ class IntegrationTableBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlock
 
         fun amount(kind: Identifier): Int = slots.sumOf { if (it.owner.isRemoved) 0 else it.tank[kind] }
 
-        /** The kinds in vessels, which disturb the work if they are not needed; drawers keep theirs shut away. */
-        fun loose(): Set<Identifier> = slots.filter { it.owner is VesselBlockEntity && !it.owner.isRemoved && it.tank.amount > 0 }.mapNotNullTo(HashSet()) { it.tank.kind }
-
         fun drain(kind: Identifier, amount: Int) {
             var left = amount
             for (slot in slots) if (left > 0 && !slot.owner.isRemoved) left -= slot.tank.drain(kind, left)
@@ -305,7 +302,6 @@ class IntegrationTableBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlock
 
     fun stability(integration: Integration): Stability = Stability(
         integration.instability,
-        surroundings.loose().count { it !in integration.microstructures },
         surroundings.offered().withIndex().count { (i, item) -> !item.isEmpty && i !in matched(integration) },
         Weaves.of(stack()).size, surroundings.crystals, surroundings.hives.count { it.core()?.isUnfounded == false },
     )

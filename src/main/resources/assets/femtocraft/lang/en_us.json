@@ -335,7 +335,6 @@
   "gui.femtocraft.table.risk.hives": "Your hives nearby: -%s (%s of %s)",
   "gui.femtocraft.table.risk.none": "Steady: it cannot fail",
   "gui.femtocraft.table.risk.title": "Instability: %s%%",
-  "gui.femtocraft.table.risk.vessels": "Other microstructures in vessels nearby: +%s",
   "gui.femtocraft.table.risk.weaves": "What is woven into the item already: +%s",
   "gui.femtocraft.table.start": "Start",
   "gui.femtocraft.table.start.tip": "The table spends what it needs as it goes, and waits when something runs short",

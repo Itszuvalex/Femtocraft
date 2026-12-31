@@ -46,7 +46,6 @@ object IntegrationLooks {
             if (n > 0) add(Component.translatable("gui.femtocraft.table.risk.$name", n, *more).withStyle(if (more.isEmpty()) ChatFormatting.GOLD else ChatFormatting.GREEN))
         }
         line("base", stability.base)
-        line("vessels", stability.vessels * Integrations.PER_VESSEL)
         line("catalysts", stability.catalysts * Integrations.PER_CATALYST)
         line("weaves", stability.weaves * Integrations.PER_WEAVE)
         val crystals = minOf(stability.crystals, Integrations.MAX_CRYSTALS)

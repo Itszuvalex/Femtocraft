@@ -100,20 +100,19 @@ data class Integration(
  * How steady a table is, in percent of the chance that an integration there slips. Each part is shown to players.
  *
  * @param base The integration's own.
- * @param vessels Kinds of microstructure in vessels nearby that it has no use for.
  * @param catalysts Things on stands nearby that it has no use for.
  * @param weaves Weaves the item has already.
  * @param crystals Steadying blocks nearby ([ArtsContent.STEADIES]).
  * @param hives Founded hives of the team nearby.
  */
-data class Stability(val base: Int = 0, val vessels: Int = 0, val catalysts: Int = 0, val weaves: Int = 0, val crystals: Int = 0, val hives: Int = 0) {
+data class Stability(val base: Int = 0, val catalysts: Int = 0, val weaves: Int = 0, val crystals: Int = 0, val hives: Int = 0) {
     val instability: Int get() = Integrations.instability(this)
 
     companion object {
         @JvmField
         val CODEC: Codec<Stability> = RecordCodecBuilder.create { i ->
             i.group(
-                Codec.INT.fieldOf("base").forGetter(Stability::base), Codec.INT.fieldOf("vessels").forGetter(Stability::vessels),
+                Codec.INT.fieldOf("base").forGetter(Stability::base),
                 Codec.INT.fieldOf("catalysts").forGetter(Stability::catalysts), Codec.INT.fieldOf("weaves").forGetter(Stability::weaves),
                 Codec.INT.fieldOf("crystals").forGetter(Stability::crystals), Codec.INT.fieldOf("hives").forGetter(Stability::hives),
             ).apply(i, ::Stability)
@@ -148,7 +147,6 @@ class Integrations(val all: Map<Identifier, Integration>) {
 
     companion object {
         // AI-DESIGN: arts-risk
-        const val PER_VESSEL = 2
         const val PER_CATALYST = 5
         const val PER_WEAVE = 5
         const val PER_CRYSTAL = 3
@@ -165,7 +163,7 @@ class Integrations(val all: Map<Identifier, Integration>) {
         })
 
         /** How likely an integration is to slip in all, in percent: 0 for a steady one. */
-        fun instability(s: Stability): Int = (s.base + s.vessels * PER_VESSEL + s.catalysts * PER_CATALYST + s.weaves * PER_WEAVE -
+        fun instability(s: Stability): Int = (s.base + s.catalysts * PER_CATALYST + s.weaves * PER_WEAVE -
             minOf(s.crystals, MAX_CRYSTALS) * PER_CRYSTAL - minOf(s.hives, MAX_HIVES) * PER_HIVE).coerceIn(0, 100)
 
         /** The chance to slip at the end of one of [phases] phases, for a chance of [instability] percent over them all. */

@@ -323,20 +323,22 @@ object ArtsGameTests {
         helper.succeed()
     }
 
-    /** Two ports to one wall count what it holds once, and kinds shut away in drawers do not add risk. */
+    /** Two ports to one wall count what it holds once, and microstructures it has no use for, in the wall or a vessel, add no risk. */
     private fun integratesFromDrawers(helper: GameTestHelper) {
         val (player, _) = host(helper)
         val table = table(helper, player, "capillary_bucket", ItemStack(Items.BUCKET))
         val needs = integration(helper, "capillary_bucket").microstructures
-        val before = table.view.stability.vessels
+        val before = table.view.stability
         needs.keys.forEachIndexed { i, _ -> helper.setBlock(BlockPos(6 + i % 3, 2 + i / 3, 2), Blocks.AIR) }
         val wall = helper.place<DrawersBlockEntity>(BlockPos(7, 4, 4), ArtsContent.DRAWERS.get())
         for (z in listOf(3, 5)) helper.setBlock(BlockPos(7, 4, z), ArtsContent.DRAWER_PORT.get())
         needs.entries.forEachIndexed { i, (kind, n) -> wall.tanks[i].fill(kind, n) }
-        wall.tanks[3].fill(Microstructures.REGISTRY.of(helper.level.registryAccess()).all.keys.first { it !in needs }, 9)
+        val useless = Microstructures.REGISTRY.of(helper.level.registryAccess()).all.keys.first { it !in needs }
+        wall.tanks[3].fill(useless, 9)
+        helper.place<VesselBlockEntity>(BlockPos(6, 2, 2), ArtsContent.VESSEL.get()).tank.fill(useless, 9)
         table.look(helper.level)
         helper.assertValueEqual(table.view.microstructures, needs, "what the wall has, counted once")
-        helper.assertValueEqual(table.view.stability.vessels, before, "drawers add no risk")
+        helper.assertValueEqual(table.view.stability, before, "risk with useless kinds nearby")
         leave(helper, player)
         helper.succeed()
     }

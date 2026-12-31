@@ -529,7 +529,6 @@ LANG = {
     "gui.femtocraft.table.risk": "%s%% to fail, %s%% to lose the item",
     "gui.femtocraft.table.risk.title": "Instability: %s%%",
     "gui.femtocraft.table.risk.base": "The integration itself: +%s",
-    "gui.femtocraft.table.risk.vessels": "Other microstructures in vessels nearby: +%s",
     "gui.femtocraft.table.risk.catalysts": "Other things on stands nearby: +%s",
     "gui.femtocraft.table.risk.weaves": "What is woven into the item already: +%s",
     "gui.femtocraft.table.risk.crystals": "Crystal clusters nearby: -%s (%s of %s)",

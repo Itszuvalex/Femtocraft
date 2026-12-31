@@ -880,7 +880,7 @@ Built (plan milestones A1 to A3; numbers, names and items are placeholders, AI-D
   hive's nearby, and pours into vessels within 3 blocks.
 - **Vessels** hold one kind and keep it when broken; an item clicked onto an empty one labels it.
 - **Integration table**: takes catalysts from stands within 3 blocks, microstructures from vessels within 4, wireless power, and
-  nanites from hosts and hives. Risk = the recipe's own, plus foreign vessels and catalysts and weaves the item already
+  nanites from hosts and hives. Risk = the recipe's own, plus useless catalysts on stands and weaves the item already
   has, minus steadying blocks and founded hives (`Integrations.instability`); it is spread over the phases so that the whole run
   has exactly the risk shown.
 - **Results**: Capillary Bucket (16 buckets), Wary Lantern (lights and signals near monsters), a half-filled hive core
@@ -903,7 +903,7 @@ Rework under way (maintainer, 2026-12-31): the table is "too on-the-nose for tha
 
 Built for that (`arts/Drawers.kt`): Microstructure Drawers (two by two slots of 64) and the Drawer Port; `MicrostructureStore` is what
 basins and tables see. Merging goes by touch, whichever way blocks face (`DrawerWalls`); only the look needs the same front.
-Kinds in drawers do not add to an integration's risk as loose vessels do (proposed). Vessels stay until the drawers have been played.
+Microstructures an integration has no use for never add to its risk, in drawers or vessels (maintainer, 2026-12-31). Vessels stay until the drawers have been played.
 
 First draft built (`Lattices`, AI-DESIGN `arts-lattice`): one hand-placed tree for every pickaxe, on the screen of the
 integration bench (`IntegrationBench.kt`, nine frames; anyone can put an item on it or take it off, also while it is open). Abilities add heat and
