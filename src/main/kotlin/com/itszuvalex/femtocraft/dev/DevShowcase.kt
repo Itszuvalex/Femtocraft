@@ -132,6 +132,10 @@ object DevShowcase {
         Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
         Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
         Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
+        // 61: an arc climbing between two charging poles (D22), at night; 62: one of their screens; 63: the horns by day
+        Vec3(23.0, 4.0, -13.0) to Vec3(23.0, 3.0, -20.0),
+        Vec3(23.0, 4.0, -13.0) to Vec3(23.0, 3.0, -20.0),
+        Vec3(22.5, 7.0, -17.0) to Vec3(21.0, 4.9, -19.8),
     )
 
     private const val ITEMS_VIEW = 22
@@ -175,6 +179,7 @@ object DevShowcase {
     const val EATING_VIEW = 55
     const val CHOOSING_VIEW = 58
     const val LINKS_VIEW = 56
+    const val ARCS_VIEW = 61
 
     /** The colour tab (D32) and machines with their lights set. */
     const val LIGHTS_VIEW = 38
@@ -302,7 +307,7 @@ object DevShowcase {
         // The lightning view strikes the atmospheric pole every half second (harmless bolts on the capacitor's top).
         if (view == LIGHTNING_VIEW && (ticks - BUILD_AT) % 10 == 5) {
             (level.getBlockEntity(BASE.offset(POLE)) as? com.itszuvalex.femtocraft.power.AtmosphericChargingBaseBlockEntity)?.let { pole ->
-                pole.capacitorPos()?.let { pole.strike(level, it) }
+                pole.tipPos()?.let { pole.strike(level, it) }
             }
         }
         currentView = view
@@ -310,6 +315,7 @@ object DevShowcase {
         if (view >= ITEMS_VIEW) extraViews(p, level, view, viewTicks)
         if (view >= AUTOCRAFTER_VIEW) autocrafterViews(p, level, view, viewTicks)
         if (view >= HIVES_VIEW) hiveViews(p, level, view, viewTicks)
+        if (view >= ARCS_VIEW) arcViews(p, level, view, viewTicks)
         if ((ticks - BUILD_AT) % VIEW_TICKS != 0) return
         if (view >= VIEWS.size) {
             if (view == VIEWS.size) Femtocraft.LOGGER.info("SHOWCASE done")
@@ -616,6 +622,30 @@ object DevShowcase {
             furnace.inventory.setSlot(0, IItemStack.of(net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.RAW_IRON, 32)))
             furnace.hiveLinks.look()
         }
+    }
+
+    /** Two horned poles of different heights, five blocks apart, arcing all the time. */
+    private fun arcViews(p: ServerPlayer, level: ServerLevel, view: Int, t: Int) {
+        val poles = listOf(BASE.offset(20, 0, -20) to 3, BASE.offset(25, 0, -20) to 4)
+        if (view == ARCS_VIEW && t == 1) {
+            p.closeContainer()
+            level.server.commands.performPrefixedCommand(level.server.createCommandSourceStack(), "time set midnight")
+            for ((at, coils) in poles) {
+                for (y in 0..8) level.setBlockAndUpdate(at.above(y), Blocks.AIR.defaultBlockState())
+                level.setBlockAndUpdate(at.below(), Blocks.SMOOTH_STONE.defaultBlockState())
+                level.setBlockAndUpdate(at, PowerContent.ATMOSPHERIC_BASE.get().defaultBlockState())
+                for (y in 1..coils) level.setBlockAndUpdate(at.above(y), PowerContent.ATMOSPHERIC_COIL.get().defaultBlockState())
+                level.setBlockAndUpdate(at.above(coils + 1), PowerContent.ATMOSPHERIC_CAPACITOR.get().defaultBlockState())
+                level.setBlockAndUpdate(at.above(coils + 2), PowerContent.ATMOSPHERIC_HORN.get().defaultBlockState())
+            }
+        }
+        if (view == ARCS_VIEW + 2 && t == 1) {
+            p.closeContainer()
+            level.server.commands.performPrefixedCommand(level.server.createCommandSourceStack(), "time set noon")
+        }
+        val (a, b) = poles.map { level.getBlockEntity(it.first) as? com.itszuvalex.femtocraft.power.AtmosphericChargingBaseBlockEntity }
+        if (t > 20 && a != null && b != null && a.arc == null && b.arc == null) a.startArc(level, b)
+        if (view == ARCS_VIEW + 1 && t == MENU_DELAY) a?.getModule(com.itszuvalex.itszulib.api.Modules.MENU, null)?.let { p.openMenu(it, it.menuPos()) }
     }
 
     private fun host(p: ServerPlayer, level: ServerLevel) {

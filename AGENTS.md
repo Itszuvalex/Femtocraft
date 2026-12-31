@@ -171,7 +171,8 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   The alpha's cryo-endothermal generator (`power/Cryo.kt`, DECISIONS D21): coils stacked under a charging base draw
   power from ice and snow beside them and freeze water, lava and air nearby for bursts (`CryogenRegistry` handlers).
   The alpha's atmospheric charging pole (`power/Atmospheric.kt`, D22): coils and a capacitor stacked on a base, more
-  in rain and storms, and harmless (visual-only) lightning strikes on the capacitor during thunderstorms for bursts. Batteries are ItszuLib `IBattery`s; power crystals keep their battery in the
+  in rain and storms, and harmless (visual-only) lightning strikes on the capacitor during thunderstorms for bursts. Two poles topped with arcing horns
+  (`power/Arcing.kt`; placing one needs the technology `Arcing.TECHNOLOGY`) have arcs between them now and then, a surge for both. Batteries are ItszuLib `IBattery`s; power crystals keep their battery in the
   `femtocraft:power_crystal` component.
 - **Machines**: `ProcessingMachineBlockEntity` holds an `ItemStorageArray` behind ItszuLib sided configuration, item
   auto IO, a battery and a `Task`; subclasses supply the recipe and the start cost (power, crystal power, nanites).

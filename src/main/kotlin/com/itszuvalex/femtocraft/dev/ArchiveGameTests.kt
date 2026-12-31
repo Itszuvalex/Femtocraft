@@ -66,7 +66,7 @@ object ArchiveGameTests {
 
     private fun treeLoads(helper: GameTestHelper) {
         val techs = TechTree.of(helper.level.registryAccess())
-        helper.assertValueEqual(techs.inTree(ArchiveContent.TREE).size, 63, "technologies")
+        helper.assertValueEqual(techs.inTree(ArchiveContent.TREE).size, 64, "technologies")
         helper.assertValueEqual(techs.problems(), emptyList<String>(), "problems")
         helper.assertTrue(techs.state(tech("macroscopic_structures"), Research.EMPTY) == TechnologyState.RESEARCHED, "root unlocked by default")
         helper.assertTrue(techs.state(METALLURGY, Research.EMPTY) == TechnologyState.AVAILABLE, "first technologies available")
