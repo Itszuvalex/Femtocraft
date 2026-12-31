@@ -23,13 +23,14 @@ table and the marks differ. To see one, search for its mark.
 | `core-eating` | What eating a core gives back | Eating a core to recycle it |
 | `host-body` | How many Archive nanites a host keeps, how fast they grow back, the hunger | The player as host of tier 0 nanites |
 | `archive-research` | The Archive's research speed, points per nanite, reach | One research focus per team |
-| `multiblock-costs` | What the Archive, item vault, fluid reservoir and nanite vault cost to build | Their being frame multiblocks (the germination chamber's cost is v3's) |
+| `multiblock-costs` | What the Archive, item vault, fluid reservoir, nanite vault and Nano Cube cost to build | Their being frame multiblocks (the germination chamber's cost is v3's) |
 | `vault-sizes` | How much the three storage multiblocks hold | |
 | `computation` | FLOPS, power and heat of the two processors, mainframe heat, FLOPS per research point | Computers turning power into FLOPS (v3), and the processors' names and textures (the alpha) |
 | `autocrafter-costs` | FLOPS and power per craft, battery | The autocrafter itself, and its buffer of 4 crafts |
 | `lightning` | Power from a lightning strike | Lightning on the charging pole; its other numbers are the alpha's, except its bigger battery |
 | `power-arcs` | Arcs between charging poles: reach, how often, how long, 15 times the poles' own power, the horn on top and its name; the technology Climbing Arcs and its place in the tree (`tools/technologies.json`); that research is needed to place a horn, not to craft it | Arcs like a Jacob's ladder between two towers near each other, with a surge of power while they last; a topper or research as options |
-| `recipes` | The wrench, and every crafting recipe from the atmospheric charging base to the hive | The other recipes are v3's |
+| `power-cubes` | How much the Micro Cube and Nano Cube hold, and how much they take or give a tick | The two cubes (the alpha's, with smaller capacities), and what the Nano Cube is built like |
+| `recipes` | The wrench, and every crafting recipe from the atmospheric charging base to the hive, with the crystal power conduit and the Micro Cube (in the alpha's pattern) | The other recipes are v3's |
 | `flavour-text` | The line a new host reads, and other descriptions and messages written since the port | "WE ARE THE ARCHIVE" (Draft 1) |
 
 ## Not sure

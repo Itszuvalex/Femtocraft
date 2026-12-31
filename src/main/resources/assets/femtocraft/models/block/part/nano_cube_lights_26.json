@@ -1,0 +1,87 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "femtocraft:block/nano_cube_port",
+    "nano_cube_bot_right_lights": "femtocraft:block/nano_cube_bot_right_lights",
+    "nano_cube_top_left_lights": "femtocraft:block/nano_cube_top_left_lights",
+    "nano_cube_top_right_lights": "femtocraft:block/nano_cube_top_right_lights"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        15.99
+      ],
+      "to": [
+        16,
+        16,
+        15.99
+      ],
+      "shade": false,
+      "faces": {
+        "south": {
+          "texture": "#nano_cube_top_right_lights",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        15.99,
+        0,
+        0
+      ],
+      "to": [
+        15.99,
+        16,
+        16
+      ],
+      "shade": false,
+      "faces": {
+        "east": {
+          "texture": "#nano_cube_top_left_lights",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        15.99,
+        0
+      ],
+      "to": [
+        16,
+        15.99,
+        16
+      ],
+      "shade": false,
+      "faces": {
+        "up": {
+          "texture": "#nano_cube_bot_right_lights",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "tintindex": 0
+        }
+      }
+    }
+  ]
+}

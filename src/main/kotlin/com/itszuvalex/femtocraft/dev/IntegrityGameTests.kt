@@ -8,6 +8,7 @@ import com.itszuvalex.itszulib.research.TechTree
 import com.itszuvalex.itszulib.research.Technology
 import com.itszuvalex.femtocraft.nanite.FragNaniteTank
 import com.itszuvalex.femtocraft.nanite.NaniteRegistry
+import com.itszuvalex.femtocraft.power.FragPowerStorage
 import com.itszuvalex.itszulib.core.BlockEntityCore
 import com.itszuvalex.itszulib.core.BreakBehavior
 import com.itszuvalex.itszulib.verify.BlockEntityContents
@@ -27,6 +28,7 @@ import net.minecraft.gametest.framework.GameTestHelper
 object IntegrityGameTests {
     fun register() {
         BlockEntityContents.register(NaniteContentsProbe)
+        BlockEntityContents.register(PowerContentsProbe)
         DevGameTests.test("content_has_its_assets_and_data", body = ::content)
         DevGameTests.test("technologies_are_sound", body = ::technologies)
         DevGameTests.test("machine_recipes_are_usable", body = ::machineRecipes)
@@ -96,6 +98,18 @@ object IntegrityGameTests {
         helper.assertValueEqual(problems, emptyList<String>(), "recipe problems")
         helper.succeed()
     }
+}
+
+/** Power in a block entity's batteries, for ItszuLib's content checks: filled halfway, measured in whole units. */
+object PowerContentsProbe : BlockEntityContents.Probe {
+    private fun batteries(be: BlockEntityCore, behaviors: Set<BreakBehavior>) =
+        be.contentFragments().filter { it.breakBehavior in behaviors }.filterIsInstance<FragPowerStorage>().filter { it.persist }.map { it.battery() }
+
+    override fun fill(be: BlockEntityCore, behaviors: Set<BreakBehavior>): Boolean =
+        batteries(be, behaviors).onEach { it.setStorage(it.maxStorage() / 2) }.isNotEmpty()
+
+    override fun tally(be: BlockEntityCore, behaviors: Set<BreakBehavior>): BlockEntityContents.Tally =
+        BlockEntityContents.Tally(mapOf("power" to batteries(be, behaviors).sumOf { Math.round(it.storage()) }).filterValues { it != 0L })
 }
 
 /**

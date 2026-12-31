@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SSS",
+    "DRD",
+    "SSS"
+  ],
+  "key": {
+    "S": "femtocraft:nanoweave_sheet",
+    "D": "femtocraft:crackling_dust",
+    "R": "femtocraft:energy_regulator"
+  },
+  "result": {
+    "id": "femtocraft:power_conduit_crystal",
+    "count": 6
+  }
+}

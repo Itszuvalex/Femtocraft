@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "BTB",
+    "TBT",
+    "BTB"
+  ],
+  "key": {
+    "B": "femtocraft:crystal_battery",
+    "T": "femtocraft:riftiron_ingot_devoid"
+  },
+  "result": {
+    "id": "femtocraft:micro_cube",
+    "count": 1
+  }
+}

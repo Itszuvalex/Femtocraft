@@ -1,9 +1,14 @@
 package com.itszuvalex.femtocraft.power
 
 import com.itszuvalex.femtocraft.FemtoRegistries
+import com.itszuvalex.femtocraft.core.FemtoBlockEntity
+import com.itszuvalex.femtocraft.industry.FrameMultiblocks
+import com.itszuvalex.femtocraft.industry.PackedMultiblockItem
+import com.itszuvalex.itszulib.core.ContentBlockItem
 import net.minecraft.world.level.block.SoundType
 import net.minecraft.world.level.block.state.BlockBehaviour
 import net.neoforged.neoforge.registries.DeferredBlock
+import net.neoforged.neoforge.registries.DeferredItem
 import java.util.function.UnaryOperator
 
 /**
@@ -98,6 +103,27 @@ object PowerContent {
 
     @JvmField
     val CRYSTAL_MACHINE_MENU = R.blockMenu<CrystalMachineBlockEntity, CrystalMachineMenu>("crystal_machine", ::CrystalMachineMenu)
+
+    // Wired power storage (DECISIONS D33): the Micro Cube keeps its power on its item, and the Nano Cube is built from
+    // frames or placed by its packed item.
+    @JvmField
+    val MICRO_CUBE = R.BLOCKS.registerBlock("micro_cube", ::MicroCubeBlock, UnaryOperator { machine(it).noOcclusion() })
+        .also { b -> R.ITEMS.registerItem("micro_cube", { ContentBlockItem(b.get(), it.useBlockDescriptionPrefix()) }) }
+
+    @JvmField
+    val NANO_CUBE = R.BLOCKS.registerBlock("nano_cube", ::NanoCubeBlock, UnaryOperator { machine(it).noOcclusion() })
+
+    @JvmField
+    val NANO_CUBE_ITEM: DeferredItem<PackedMultiblockItem> = R.ITEMS.registerItem("nano_cube", { PackedMultiblockItem({ FrameMultiblocks.NANO_CUBE }, it) }, UnaryOperator { it.stacksTo(16) })
+
+    @JvmField
+    val MICRO_CUBE_BE = R.blockEntity("micro_cube", ::MicroCubeBlockEntity, MICRO_CUBE::get)
+
+    @JvmField
+    val NANO_CUBE_BE = R.blockEntity("nano_cube", ::NanoCubeBlockEntity, NANO_CUBE::get)
+
+    @JvmField
+    val POWER_CUBE_MENU = R.blockMenu<FemtoBlockEntity, PowerCubeMenu>("power_cube", ::PowerCubeMenu)
 
     fun init() {
         PowerModules.init()

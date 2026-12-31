@@ -12,14 +12,19 @@ import com.itszuvalex.itszulib.api.adapters.IModule
 import com.itszuvalex.itszulib.api.utility.Loc4
 import com.itszuvalex.itszulib.api.utility.NBTSerializationScope
 import com.itszuvalex.itszulib.core.BlockEntityFragmentCollection
+import com.itszuvalex.itszulib.core.BreakBehavior
+import com.itszuvalex.itszulib.core.IBreakContents
 import com.itszuvalex.itszulib.core.frag.BlockEntityFragment
 import com.itszuvalex.itszulib.util.FaceBitSet
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
+import net.minecraft.network.chat.Component
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.storage.ValueInput
 import net.minecraft.world.level.storage.ValueOutput
+import java.util.Locale
+import kotlin.math.roundToLong
 
 private fun scopeLevelOrDescription(scope: NBTSerializationScope) =
     scope == NBTSerializationScope.LEVEL || scope == NBTSerializationScope.DESCRIPTION
@@ -48,13 +53,28 @@ abstract class LocatedFragment<T : Any> : BlockEntityFragment<T>() {
 /**
  * Exposes [battery] through [PowerModules.POWER_STORAGE] and, if [persist], saves it (key `Battery`, LEVEL scope).
  * Port of v3's `ModulePowerStorage`.
+ *
+ * @param breakBehavior [BreakBehavior.KEEP] keeps the power on the broken block's item; [BreakBehavior.DISCARD] loses it.
  */
-class FragPowerStorage @JvmOverloads constructor(private val battery: () -> IBattery, private val persist: Boolean = true) :
-    BlockEntityFragment<IBattery>() {
+class FragPowerStorage @JvmOverloads constructor(
+    val battery: () -> IBattery,
+    val persist: Boolean = true,
+    override val breakBehavior: BreakBehavior = BreakBehavior.DISCARD,
+) : BlockEntityFragment<IBattery>(), IBreakContents {
+    init {
+        require(breakBehavior != BreakBehavior.DROP) { "Power cannot be dropped; use KEEP or DISCARD" }
+    }
+
+    override fun isContentEmpty(): Boolean = battery().storage() <= 0.0
+
+    override fun describe(): List<Component> = listOf(describePower(battery()))
+
     override fun name(): String = "PowerStorage"
     override fun module(): IModule<IBattery> = PowerModules.POWER_STORAGE
     override fun faceToModuleMapper(be: IBlockEntity): (Direction?) -> IBattery? = { battery() }
-    override fun handlesScope(scope: NBTSerializationScope): Boolean = persist && scope == NBTSerializationScope.LEVEL
+    override fun handlesScope(scope: NBTSerializationScope): Boolean =
+        persist && (scope == NBTSerializationScope.LEVEL || (scope == NBTSerializationScope.ITEM && breakBehavior == BreakBehavior.KEEP))
+
     override fun serializeTo(scope: NBTSerializationScope, output: ValueOutput) = battery().serialize(output.child(BATTERY_KEY))
     override fun deserialize(input: ValueInput, scope: NBTSerializationScope) {
         input.child(BATTERY_KEY).ifPresent { battery().deserialize(it) }
@@ -62,6 +82,13 @@ class FragPowerStorage @JvmOverloads constructor(private val battery: () -> IBat
 
     companion object {
         const val BATTERY_KEY = "Battery"
+
+        /** "Power: 1,200 / 50,000", for tooltips. */
+        @JvmStatic
+        fun describePower(battery: IBattery): Component =
+            Component.translatable("tooltip.femtocraft.contents.power", amount(battery.storage()), amount(battery.maxStorage()))
+
+        private fun amount(power: Double): String = "%,d".format(Locale.ROOT, power.roundToLong())
     }
 }
 

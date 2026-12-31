@@ -25,6 +25,23 @@ class CrystalMachineScreen(menu: CrystalMachineMenu, inventory: Inventory, title
     }
 }
 
+/** A Micro or Nano Cube: what it holds, and how much it takes or gives a tick. */
+class PowerCubeScreen(menu: com.itszuvalex.femtocraft.power.PowerCubeMenu, inventory: Inventory, title: Component) :
+    FemtoScreen<com.itszuvalex.femtocraft.power.PowerCubeMenu>(menu, inventory, title) {
+    override fun addComponents() {
+        fun label(text: () -> Component) = com.itszuvalex.itszulib.client.screen.Label(text, fixedWidth = 140)
+        addComponent(com.itszuvalex.itszulib.client.screen.Row(listOf(
+            powerGauge { menu.battery },
+            com.itszuvalex.itszulib.client.screen.Column(listOf(
+                label { Component.translatable("gui.femtocraft.power_cube.stored", fmt0(menu.battery.stored), fmt0(menu.battery.capacity)) },
+                label { Component.translatable("gui.femtocraft.power_cube.rate", fmt0(menu.transferRate)) },
+            ), gap = 5),
+        ), gap = 8), 8, 18)
+    }
+
+    private fun fmt0(power: Double) = "%,d".format(java.util.Locale.ROOT, Math.round(power))
+}
+
 /**
  * The cryo-endothermal charging base: its battery, how many coils feed it and their average output.
  */
