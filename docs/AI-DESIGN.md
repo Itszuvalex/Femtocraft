@@ -10,7 +10,7 @@ table and the marks differ. To see one, search for its mark.
 |---|---|---|
 | `technology-costs` | Research points per technology level, and the icons | The technologies: names, descriptions, levels and prerequisites are the 1.7.10 alpha's |
 | `technology-items` | Items to hand in and rewards of three technologies | |
-| `hive-technologies` | The four technologies that unlock hives (Growth, Fauna, Industry, Energy; in `tools/technologies.json`) and where they sit in the tree | That specializations may be locked behind research |
+| `hive-technologies` | The four technologies that unlock hives (Growth, Fauna, Industry, Energy; in `tools/technologies.json`), Guided Swarms, and where they sit in the tree | That specializations may be locked behind research, and that a later technology lets players choose what a swarm brings |
 | `archive-talents` | Every talent of the Archive tree: name, text, effect, cost, order and either/or pairs | That hosts have a talent tree, paid with points from research |
 | `talent-stats` | The stats talents can change, and their values without talents (such as 4 machines a hive and a range of 16 blocks) | A hive supports a limited number of machines, with no falloff over distance |
 | `hive-talents` | Every talent of the Growth, Fauna, Industry and Energy trees, including the four taught by rare subjects | That trees need aspects, and that a few rare subjects teach a talent |

@@ -1,0 +1,9 @@
+{
+  "tree": "femtocraft:archive",
+  "prerequisites": [
+    "femtocraft:growth_hives",
+    "femtocraft:pattern_recognition"
+  ],
+  "cost": 400,
+  "icon": "femtocraft:nanoweave_sheet"
+}

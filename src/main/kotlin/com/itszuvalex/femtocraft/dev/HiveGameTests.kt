@@ -46,6 +46,7 @@ import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.entity.ExperienceOrb
 import net.minecraft.world.entity.player.Player
+import net.minecraft.world.inventory.ContainerInput
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.GameType
@@ -90,6 +91,8 @@ object HiveGameTests {
         DevGameTests.test("another_teams_hive_is_closed", body = ::closed)
         DevGameTests.test("hive_swarms_and_the_other_core_is_caught", body = ::swarms)
         DevGameTests.test("hive_without_affordable_talents_stays_calm", body = ::calm)
+        DevGameTests.test("guided_swarm_brings_the_chosen_talent", body = ::chooses)
+        DevGameTests.test("full_hive_keeps_its_core", body = ::keepsCore)
         DevGameTests.test("swarming_hive_goes_on_with_its_study", body = ::swarmsMidStudy)
         DevGameTests.test("pushed_out_core_dies_unless_a_hive_takes_it", body = ::expires)
         DevGameTests.test("swarm_is_caught_by_hosts_and_drops_when_broken", body = ::catches)
@@ -388,7 +391,9 @@ object HiveGameTests {
         helper.assertTrue(be.hungry, "hungry")
         helper.assertTrue(!be.food.canInsert(0, IItemStack.of(ItemStack(Items.WHEAT))), "it does not eat plants")
         be.food.setSlot(0, IItemStack.of(ItemStack(Items.BEEF, 1)))
-        repeat(41) { be.step(helper.level) }
+        repeat(10) { be.step(helper.level) }
+        helper.assertTrue(kotlin.math.abs(be.breeding - .5) < 1e-6 && be.tank.bred.amount == 0, "halfway to the first nanite, but ${be.breeding}")
+        repeat(31) { be.step(helper.level) }
         helper.assertValueEqual(be.tank.bred.contents(), listOf(NaniteStack("Fauna", 2)), "Regrowth breeds twice as fast: 2 in 200 ticks")
         helper.assertTrue(be.food.get(0).isEmpty() && !be.hungry, "one meal lasts three nanites")
         repeat(60) { be.step(helper.level) }
@@ -691,6 +696,80 @@ object HiveGameTests {
         be.slot.setSlot(0, IItemStack.of(HiveCore.stack(HiveCore.fresh())))
         repeat(10) { be.step(helper.level) }
         helper.assertTrue(be.swarm == null, "an Archive core never swarms")
+        helper.succeed()
+    }
+
+    private fun chooses(helper: GameTestHelper) {
+        val (player, team) = player(helper, "hive_chooses")
+        val level = helper.level
+        val old = core("Growth")
+        val be = hive(helper, player, old)
+        val menu = HiveMenu(1, player.inventory, be)
+        fun click(talent: Identifier) = menu.handleAction(player, HiveMenu.ACTION_CHOOSE, HiveMenu.key(talent))
+        know(helper, team, *HiveSubjects.REGISTRY.of(level.registryAccess()).all.keys.filter { it.path.startsWith("growth/") }.map { it.path }.toTypedArray())
+        be.step(level)
+        val talents = Talents.of(level.registryAccess())
+        val choices = Swarms.choices(old, Discoveries.aspects(TeamKnowledge.of(player), HiveSubjects.REGISTRY.of(level.registryAccess())), talents)
+        helper.assertTrue(be.swarm != null && choices.size > 1, "restless, with several to choose from: $choices")
+        click(choices.last())
+        helper.assertTrue(be.swarm!!.chosen == null, "not without the research")
+        TechTree.unlock(level.server, team, Swarms.GUIDED)
+        val taught = talents.inArchetype("Growth").entries.first { it.value.taught }.key
+        click(taught)
+        helper.assertTrue(be.swarm!!.chosen == null, "nothing the swarm could not bring")
+        // Each in turn, so that chance cannot pass for the choice.
+        for (choice in choices) {
+            be.slot.setSlot(0, IItemStack.of(HiveCore.stack(old.copy(id = UUID.randomUUID()))))
+            be.step(level)
+            click(choice)
+            helper.assertValueEqual(be.swarm!!.chosen!!, choice, "chosen")
+            click(choice)
+            helper.assertTrue(be.swarm!!.chosen == null, "a second click leaves it to chance")
+            click(choice)
+            val saved = be.saveWithFullMetadata(level.registryAccess())
+            val loaded = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(be.blockPos, be.blockState, saved, level.registryAccess()) as HiveBlockEntity
+            helper.assertValueEqual(loaded.swarm!!, be.swarm!!, "saved")
+            be.hastenSwarm(level)
+            be.step(level)
+            val out = be.loose!!.pos
+            val new = listOf(be.core()!!, swarmAt(helper, out)!!.core()!!).maxBy { it.generation }
+            helper.assertValueEqual(new.talents, listOf(choice), "the swarm brings it")
+            level.removeBlock(out, false)
+            be.step(level)
+        }
+        helper.succeed()
+    }
+
+    private fun keepsCore(helper: GameTestHelper) {
+        val (player, _) = player(helper, "hive_keeps_core")
+        val level = helper.level
+        val inside = core("Growth")
+        val other = core("Fauna")
+        val be = hive(helper, player, inside)
+        val at = be.blockPos
+        player.setItemInHand(InteractionHand.MAIN_HAND, HiveCore.stack(other))
+        fun use() = level.getBlockState(at).useItemOn(player.mainHandItem, level, player, InteractionHand.MAIN_HAND, BlockHitResult(at.center, Direction.UP, at, false))
+        helper.assertTrue(use().consumesAction(), "the hive takes the click, so the core is not eaten")
+        helper.assertTrue(player.mainHandItem.doesSneakBypassUse(level, at, player), "a sneaking player's too")
+        helper.assertTrue(!player.mainHandItem.doesSneakBypassUse(level, at.below(), player), "but only a hive")
+        helper.assertValueEqual(be.core()!!, inside, "it keeps its core")
+        helper.assertValueEqual(HiveCore.of(player.mainHandItem)!!, other, "and the player theirs")
+        // Nor do they swap on the screen, with either button or a hotbar key.
+        val menu = HiveMenu(1, player.inventory, be)
+        menu.setCarried(HiveCore.stack(other))
+        for (button in 0..1) {
+            menu.clicked(0, button, ContainerInput.PICKUP, player)
+            helper.assertValueEqual(be.core()!!, inside, "not by a click on the screen")
+        }
+        helper.assertValueEqual(HiveCore.of(menu.carried)!!, other, "still carried")
+        menu.setCarried(ItemStack.EMPTY)
+        menu.clicked(0, player.inventory.selectedSlot, ContainerInput.SWAP, player)
+        helper.assertValueEqual(be.core()!!, inside, "nor by a hotbar key")
+        menu.clicked(0, 0, ContainerInput.PICKUP, player)
+        helper.assertValueEqual(HiveCore.of(menu.carried)!!, inside, "it can still be taken out")
+        menu.setCarried(ItemStack.EMPTY)
+        helper.assertTrue(use().consumesAction(), "and an empty hive")
+        helper.assertValueEqual(be.core()!!, other, "takes the other")
         helper.succeed()
     }
 

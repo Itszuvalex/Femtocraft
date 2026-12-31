@@ -1,5 +1,6 @@
 package com.itszuvalex.femtocraft.hive
 
+import com.itszuvalex.femtocraft.Femtocraft
 import com.itszuvalex.femtocraft.host.Talent
 import com.itszuvalex.femtocraft.host.TalentStats
 import com.itszuvalex.femtocraft.host.Talents
@@ -16,6 +17,11 @@ object Swarms {
     /** A hive that can swarm does so after between these many ticks (2 to 10 minutes), times [TalentStats.SWARM_WINDOW]. */
     const val MIN_WAIT = 2 * 60 * 20
     const val MAX_WAIT = 10 * 60 * 20
+
+    /** The technology that lets a team choose which talent a swarm brings ([HiveBlockEntity.choose]). */
+    // AI-DESIGN: hive-technologies
+    @JvmField
+    val GUIDED: Identifier = Identifier.fromNamespaceAndPath(Femtocraft.ID, "guided_swarms")
 
     /** Ticks a pushed-out core lives without a hive (20 minutes). */
     const val LOOSE_TICKS = 20 * 60 * 20

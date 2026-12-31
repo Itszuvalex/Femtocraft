@@ -244,7 +244,8 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   game time: compare it, never count ticks; a hive clears it (`settle`). `hastenSwarm` makes a restless hive swarm at once
   (tests, showcase); in play, `/tick sprint 10m` skips the wait. Eating a core (`HiveCoreItem`, warning in
   `client/CoreEatingOverlay`) may only give back what went into that very core (`eatenNanites`, `eatenExperience`), so that
-  free swarm copies are no farm.
+  free swarm copies are no farm. `HiveBlockEntity.choose` sets what the coming swarm brings (technology `Swarms.GUIDED`); the
+  hive screen pulses what it could bring (`NodeLook.glow`, `TalentTrees.SWARM`).
 - **Hive links** (DECISIONS D29): `HiveLinks` (store `hive_links.dat`, pure rules in `LinkBook`) holds at most one hive per machine
   and archetype. A hive supports `LINK_CAPACITY` machines within `LINK_RANGE`, those that linked first; it is read from
   `HiveRegistry`, so links work while its chunk is unloaded and follow its core at once. A machine carries `FragHiveLinks` (owner, looks

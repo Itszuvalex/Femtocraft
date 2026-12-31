@@ -738,8 +738,20 @@ Built (plan milestone M3, swarming; every number is a first guess, not confirmed
   3 seconds, with a warning on the screen that this destroys it; letting go keeps it. It leaves the empty shell, and gives
   back only what went into that core, so breeding cores to eat them gains nothing: 25 of the 50 Archive nanites if a host
   filled its shell (none for a swarm's copy), and 3 experience for each subject it studied itself, not those it was born
-  with. Feeding a core to another hive is left for a later upgrade.
-- Not built: triggering, preventing, choosing and collecting swarms, and seeing the odds (M4).
+  with. Feeding a core to another hive is left for a later upgrade. It sounds and looks like eating any food.
+- **Seeing and choosing** (the maintainer's requests, 2026-12-31). While a hive is restless, its screen pulses around the
+  rim of the talent tree and around each talent the swarm could bring. A later technology, Guided Swarms, lets the team
+  click one of them (yellow then, as everywhere) so that the swarm brings that one and no other; a second click leaves it
+  to chance again. Which core stays is still chance. Where the technology sits (after Growth Hives and Pattern
+  Recognition), its level and its text are an AI's first guess.
+- **A bigger tree** (the maintainer's request, 2026-12-31). A button in the corner of the hive screen's tree lets the tree
+  fill the screen; the same button puts it back.
+- **Breeding bar** (the maintainer's request, 2026-12-31). Under the hive's count of nanites a bar in their colour fills until
+  the next one is bred; it stops where it is while the hive is hungry, full or not feeding.
+- **Handling cores** (the maintainer's requests). A core's icon shows its version where a stack's count would be. A hive
+  takes a core only while it is empty: with one inside, a click with another core opens the screen, and the two do not swap
+  there either.
+- Not built: triggering, preventing and collecting swarms, choosing who stays, and seeing the odds (M4).
 
 Built (plan milestone L1, machines linked to hives; every number is a first guess, not confirmed by the maintainer):
 

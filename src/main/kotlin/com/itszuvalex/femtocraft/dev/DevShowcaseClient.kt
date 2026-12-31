@@ -15,6 +15,7 @@ object DevShowcaseClient {
     private var asked = false
     private var scrolled = false
     private var cancelled = false
+    private var expanded = false
 
     /**
      * From view 22, a screenshot (`run/screenshots/showcase_view_<n>.png`) a few seconds into each view, once the menu is
@@ -39,6 +40,13 @@ object DevShowcaseClient {
             scrolled = true
             val screen = mc.screen as? com.itszuvalex.itszulib.client.screen.ComponentScreen<*>
             (screen?.openPanel?.component as? com.itszuvalex.itszulib.client.screen.ChannelPanel)?.scrollTo(7)
+        }
+        // Clicks the tree's expand button.
+        if (view == DevShowcase.CHOOSING_VIEW + 2 && DevShowcase.viewTicks >= 60 && !expanded) (mc.screen as? com.itszuvalex.itszulib.client.screen.ComponentScreen<*>)?.let { screen ->
+            expanded = true
+            val tree = screen.activeComponents().filterIsInstance<com.itszuvalex.itszulib.client.screen.NodeTreeView>().firstOrNull() ?: return@let
+            val corner = com.itszuvalex.itszulib.client.screen.NodeTreeView.EXPAND_INSET + 5.0
+            screen.mouseClicked(net.minecraft.client.input.MouseButtonEvent(tree.x + tree.width - corner, tree.y + corner, net.minecraft.client.input.MouseButtonInfo(0, 0)), false)
         }
         if (DevShowcase.viewTicks >= 200 && shotFor != view) {
             shotFor = view

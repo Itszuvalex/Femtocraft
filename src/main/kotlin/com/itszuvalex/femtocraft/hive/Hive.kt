@@ -151,12 +151,16 @@ data class HiveStudy(val subject: Identifier, val target: HiveTarget, val core: 
     }
 }
 
-/** The hive's core [core] can swarm, and will at game time [at]. */
-data class HiveSwarm(val core: UUID, val at: Long) {
+/** The hive's core [core] can swarm, and will at game time [at]. It will bring [chosen], if players chose a talent ([HiveBlockEntity.choose]). */
+data class HiveSwarm(val core: UUID, val at: Long, val chosen: Identifier? = null) {
     companion object {
         @JvmField
         val CODEC: Codec<HiveSwarm> = RecordCodecBuilder.create { i ->
-            i.group(UUIDUtil.CODEC.fieldOf("core").forGetter(HiveSwarm::core), Codec.LONG.fieldOf("at").forGetter(HiveSwarm::at)).apply(i, ::HiveSwarm)
+            i.group(
+                UUIDUtil.CODEC.fieldOf("core").forGetter(HiveSwarm::core),
+                Codec.LONG.fieldOf("at").forGetter(HiveSwarm::at),
+                Identifier.CODEC.optionalFieldOf("chosen").forGetter { Optional.ofNullable(it.chosen) },
+            ).apply(i) { core, at, chosen -> HiveSwarm(core, at, chosen.orElse(null)) }
         }
     }
 }
@@ -280,7 +284,9 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
     var feeds = true
         private set
 
-    private var breeding = 0.0
+    /** How far along the next nanite is, 0 to 1: it waits there while the hive is hungry, full or told not to feed. */
+    var breeding = 0.0
+        private set
     private val sweep = AreaSweep(TalentStats.STUDY_RADIUS.base.toInt(), AreaSweep.Shape.SPHERE)
 
     private class Candidate(val subject: Identifier, val target: HiveTarget, val interest: Interest, val times: Int, val distance: Double) {
@@ -548,6 +554,30 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
         markDirty()
     }
 
+    /** What the coming swarm could bring; nothing while the hive is not restless. Server side. */
+    private fun swarmChoices(): List<Identifier> {
+        val core = core()?.takeIf { swarm?.core == it.id } ?: return emptyList()
+        val access = level?.registryAccess() ?: return emptyList()
+        val team = team()?.let(ItszuLib.TEAMS.state::team) ?: return emptyList()
+        return Swarms.choices(core, Discoveries.aspects(team.get(Knowledge.TYPE), HiveSubjects.REGISTRY.of(access)), Talents.of(access))
+    }
+
+    /**
+     * Makes the coming swarm bring [talent] rather than one by chance, or leaves it to chance again if that was chosen
+     * already. Only what the swarm could bring anyway, and only once the hive's team has researched [Swarms.GUIDED].
+     *
+     * @return Whether it was accepted.
+     */
+    fun choose(talent: Identifier): Boolean {
+        val ready = swarm ?: return false
+        val access = level?.registryAccess() ?: return false
+        val research = team()?.let(ItszuLib.TEAMS.state::team)?.get(Research.TYPE) ?: return false
+        if (!TechTree.of(access).isResearched(Swarms.GUIDED, research) || talent !in swarmChoices()) return false
+        swarm = ready.copy(chosen = talent.takeIf { it != ready.chosen })
+        markDirty()
+        return true
+    }
+
     /** Makes a restless hive swarm on its next step rather than when it would. @return Whether it is restless. */
     fun hastenSwarm(level: ServerLevel): Boolean {
         swarm = swarm?.copy(at = level.gameTime) ?: return false
@@ -652,17 +682,17 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
                 swarm = HiveSwarm(core.id, level.gameTime + Swarms.wait(core, talents, level.random))
                 markDirty()
                 tell(Component.translatable("message.femtocraft.hive.restless", kindOf(core), blockPos.toShortString()))
-            } else if (level.gameTime >= ready.at) release(core, choices)
+            } else if (level.gameTime >= ready.at) release(core, choices, ready.chosen?.takeIf { it in choices })
         }
 
         /** Whether the core pushed out last is dead or caught. */
         private fun gone(loose: LooseCore): Boolean = level.gameTime >= loose.expiresAt ||
             (level.isLoaded(loose.pos) && (level.getBlockEntity(loose.pos) as? SwarmClusterBlockEntity)?.core()?.id != loose.core)
 
-        private fun release(core: HiveCore, choices: List<Identifier>) {
+        private fun release(core: HiveCore, choices: List<Identifier>, chosen: Identifier?) {
             val random = level.random
             val shares = Swarms.shares(around.filterKeys { it !in skipped && subjects[it]?.isStudiedBy(core.archetype) == true }.mapValues { it.value.toDouble() }, subjects)
-            val talent = Swarms.pick(Swarms.weights(core, choices, shares, subjects, talents), random) ?: return
+            val talent = chosen ?: Swarms.pick(Swarms.weights(core, choices, shares, subjects, talents), random) ?: return
             val copy = Swarms.copy(core, talent, random)
             val takesOver = random.nextDouble() < Swarms.takeover(core, copy, shares, talents)
             if (takesOver) {
@@ -963,13 +993,14 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
 }
 
 /** The slot a hive's core sits in. */
+/** Takes a core or a shell only while it is empty: a click with another one must not swap them, on the screen either. */
 private class CoreSlot(onChanged: Runnable) : ItemStorageArray(1, onChanged) {
-    override fun canInsert(index: Int, stack: IItemStack): Boolean = HiveBlockEntity.seats(stack.toMinecraft())
+    override fun canInsert(index: Int, stack: IItemStack): Boolean = get(index).isEmpty() && HiveBlockEntity.seats(stack.toMinecraft())
     override fun maxStackSize(index: Int): Int = 1
 }
 
 /**
- * The hive's block. Using it with a core or a core shell puts it in; otherwise it opens the hive's screen. Either claims an
+ * The hive's block. Using it with a core or a core shell puts it in if the hive is empty; otherwise it opens the hive's screen. Either claims an
  * unclaimed hive ([HiveBlockEntity.claim]); another team's hive does neither.
  */
 class HiveBlock(p: BlockBehaviour.Properties) : FemtoEntityBlock<HiveBlockEntity>(p, { HiveContent.HIVE_BE.get() }) {
@@ -1005,7 +1036,7 @@ class HiveBlock(p: BlockBehaviour.Properties) : FemtoEntityBlock<HiveBlockEntity
 /**
  * The hive's menu: the core's slot, what the hive is doing, what it eats, and its nanites. [ACTION_TAKE] takes up to [MOVED]
  * of the nanites it has bred; [ACTION_SKIP], [ACTION_UNSKIP] and [ACTION_KIND] choose what it leaves alone,
- * [ACTION_STUDIES] and [ACTION_FEEDS] whether it studies and feeds at all. The core's talents come with its stack, and the team's aspects are synced to its members already.
+ * [ACTION_CHOOSE] what its next swarm brings, [ACTION_STUDIES] and [ACTION_FEEDS] whether it studies and feeds at all. The core's talents come with its stack, and the team's aspects are synced to its members already.
  */
 class HiveMenu(containerId: Int, inventory: Inventory, be: HiveBlockEntity?) :
     FemtoMenu<HiveBlockEntity>(HiveContent.HIVE_MENU.get(), containerId, inventory, be) {
@@ -1030,8 +1061,16 @@ class HiveMenu(containerId: Int, inventory: Inventory, be: HiveBlockEntity?) :
     var restless = false
         private set
 
+    /** The talent players chose for the coming swarm, or null for one by chance. */
+    var chosen: Identifier? = null
+        private set
+
     /** Seconds for which the core pushed out last can still be caught; -1 if there is none. */
     var looseSeconds = -1
+        private set
+
+    /** How far along the next nanite is, 0 to 1. */
+    var breeding = 0.0
         private set
 
     /** The host whose Archive nanites the core is using; empty for none. */
@@ -1055,10 +1094,12 @@ class HiveMenu(containerId: Int, inventory: Inventory, be: HiveBlockEntity?) :
         addSync(MenuSyncs.int({ (be?.status ?: HiveStatus.EMPTY).ordinal }, { status = HiveStatus.entries.getOrElse(it) { HiveStatus.EMPTY } }))
         addSync(MenuSync({ be?.subjectName ?: Component.empty() }, { subjectName = it }, ComponentSerialization.STREAM_CODEC))
         addSync(MenuSyncs.double({ be?.progress() ?: 0.0 }, { progress = it }))
+        addSync(MenuSyncs.double({ be?.breeding ?: 0.0 }, { breeding = it }))
         addSync(MenuSyncs.int({ if (be?.hungry == true) 1 else 0 }, { hungry = it != 0 }))
         addSync(MenuSyncs.int({ if (be?.studies != false) 1 else 0 }, { studies = it != 0 }))
         addSync(MenuSyncs.int({ if (be?.feeds != false) 1 else 0 }, { feeds = it != 0 }))
         addSync(MenuSyncs.int({ if (be?.swarm != null) 1 else 0 }, { restless = it != 0 }))
+        addSync(MenuSync({ Optional.ofNullable(be?.swarm?.chosen) }, { chosen = it.orElse(null) }, ByteBufCodecs.optional(Identifier.STREAM_CODEC).cast()))
         addSync(MenuSyncs.int({ be?.looseTicks()?.let { it / 20 } ?: -1 }, { looseSeconds = it }))
         addSync(MenuSync({ be?.feederName() ?: Component.empty() }, { feeder = it }, ComponentSerialization.STREAM_CODEC))
         addSync(MenuSync({ be?.tank?.bred?.contents() ?: emptyList() }, { bred = it }, NaniteMachineMenu.LIST))
@@ -1122,6 +1163,7 @@ class HiveMenu(containerId: Int, inventory: Inventory, be: HiveBlockEntity?) :
             ACTION_KIND -> NaniteArchetypes.ALL.getOrNull(data)?.let { be.toggleKind(it.id) }
             ACTION_STUDIES -> be.toggleStudies()
             ACTION_FEEDS -> be.toggleFeeds()
+            ACTION_CHOOSE -> be.core()?.let { core -> Talents.of(player.level().registryAccess()).inArchetype(core.archetype).keys.firstOrNull { key(it) == data } }?.let(be::choose)
             else -> return false
         }
         return true
@@ -1166,7 +1208,10 @@ class HiveMenu(containerId: Int, inventory: Inventory, be: HiveBlockEntity?) :
         const val ACTION_STUDIES = 4
         const val ACTION_FEEDS = 5
 
-        /** A subject as the number a menu action carries. */
+        /** Choose the talent with the [key] in the action's data for the coming swarm ([HiveBlockEntity.choose]). */
+        const val ACTION_CHOOSE = 6
+
+        /** A subject or talent as the number a menu action carries. */
         fun key(subject: Identifier): Int = subject.toString().hashCode()
         const val MOVED = 10
         const val SLOT_X = 9
