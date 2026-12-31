@@ -223,6 +223,9 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   are not spent), one per `exclusive_group`; `taught` talents come only from rare subjects (`Talents.learn`). `HIVE`
   stats describe the hive. Try it with `/itszulib knowledge learn <player> femtocraft:subject femtocraft:growth/wheat` and the
   host screen's Growth tab. Yellow node frames are only for what a click chooses (`TalentTrees.key`). `HiveSubjects.problems` also reports talents no set of subjects could afford.
+- **Other mods' content in hives** ([docs/COMPAT.md](docs/COMPAT.md)): data only, through the `femtocraft:hive_study/<archetype>` block and
+  entity type tags, `c:` tags, or entries in another namespace. Prefer shared tags to lists of ids in the tables, and keep
+  COMPAT.md true when the formats change.
 - **Hives** (DECISIONS D29): a `HiveBlockEntity` holds a hive core (`HiveCore`, data component `femtocraft:hive_core`; a hive
   core shell put in a hive becomes one) and belongs to the first player to use it. Every 5 ticks (`step`) it sweeps its
   surroundings (`AreaSweep`), studies the subject `Hives.interest` ranks best, and breeds its archetype's nanites from
