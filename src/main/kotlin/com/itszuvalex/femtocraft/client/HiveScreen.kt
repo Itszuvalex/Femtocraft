@@ -6,6 +6,7 @@ import com.itszuvalex.femtocraft.hive.HiveBlockEntity
 import com.itszuvalex.femtocraft.hive.HiveCore
 import com.itszuvalex.femtocraft.hive.HiveCoreItem
 import com.itszuvalex.femtocraft.hive.HiveCoreShellItem
+import com.itszuvalex.femtocraft.hive.HiveLinks
 import com.itszuvalex.femtocraft.hive.HiveMenu
 import com.itszuvalex.femtocraft.hive.HiveStatus
 import com.itszuvalex.femtocraft.hive.HiveSubjects
@@ -17,6 +18,7 @@ import com.itszuvalex.femtocraft.host.Talent
 import com.itszuvalex.femtocraft.host.TalentStat
 import com.itszuvalex.femtocraft.host.TalentStats
 import com.itszuvalex.femtocraft.host.Talents
+import com.itszuvalex.femtocraft.industry.IndustryContent
 import com.itszuvalex.itszulib.client.screen.ButtonAccents
 import com.itszuvalex.itszulib.client.screen.ButtonComponent
 import com.itszuvalex.itszulib.client.screen.Column
@@ -137,9 +139,17 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
         addPanel(SidePanel(Component.translatable("gui.femtocraft.hive.skipped.tab"), Component.translatable("gui.femtocraft.hive.skipped.title"),
             TitledPanel(Component.translatable("gui.femtocraft.hive.skipped.title"), SkippedPanel({ menu.skipped }) { send(HiveMenu.ACTION_UNSKIP, HiveMenu.key(it)) }),
             icon = ItemStack(Items.BARRIER), accent = ButtonAccents.INFO))
+        val machines = Component.translatable("gui.femtocraft.hive.machines.title")
+        addPanel(SidePanel(Component.translatable("gui.femtocraft.hive.machines.tab"), machines, TitledPanel(machines, Column(listOf(
+            StatRow(Component.translatable("gui.femtocraft.hive.machines.supported"), {
+                val capacity = founded()?.let { HiveLinks.capacity(it, talents()) } ?: 0
+                Component.literal("${menu.machines.count { it.supported }} / $capacity")
+            }, PANEL_W),
+            MachinesPanel { menu.machines },
+        ), gap = 4)), icon = ItemStack(IndustryContent.NANO_FURNACE.get()), accent = ButtonAccents.INFO))
         addPanel(SidePanel(Component.translatable("gui.femtocraft.hive.stats.tab"), Component.translatable("gui.femtocraft.hive.stats.title"),
             TitledPanel(Component.translatable("gui.femtocraft.hive.stats.title"), Column(
-                TalentStats.all.filter { it.scope == TalentStat.Scope.HIVE }.map { stat ->
+                (listOf(TalentStats.WORK_SPEED, TalentStats.NANITE_COST) + TalentStats.all.filter { it.scope == TalentStat.Scope.HIVE }).map { stat ->
                     StatRow(stat.displayName, { Component.literal(stat.format(talents().stat(stat, menu.core()?.talents.orEmpty()))) }, PANEL_W)
                 }, gap = 3)),
             icon = ItemStack(Items.SPYGLASS), accent = ButtonAccents.INFO))
@@ -413,6 +423,40 @@ class SkippedPanel(private val skipped: () -> Map<Identifier, Component>, privat
 
     private companion object {
         const val ROWS = 12
+    }
+}
+
+/** The machines linked to a hive, oldest link first, in muted text those it does not support now. */
+class MachinesPanel(private val machines: () -> List<HiveMenu.LinkedMachine>) : ScreenComponent(HiveScreen.PANEL_W, ROWS * 2 * LINE) {
+    private var first = 0
+
+    override fun extract(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, host: ComponentHost) {
+        val font = host.hostFont
+        val all = machines()
+        if (all.isEmpty()) {
+            font.split(Component.translatable("gui.femtocraft.hive.machines.empty"), width).forEachIndexed { i, part ->
+                graphics.text(font, part, x, y + i * LINE, ScreenStyle.TEXT_MUTED, false)
+            }
+            return
+        }
+        first = first.coerceIn(0, maxOf(0, all.size - ROWS))
+        all.drop(first).take(ROWS).forEachIndexed { i, machine ->
+            val ly = y + i * 2 * LINE
+            graphics.text(font, machine.name, x, ly, if (machine.supported) ScreenStyle.TEXT else ScreenStyle.TEXT_MUTED, false)
+            graphics.text(font, machine.pos.toShortString(), x + 6, ly + LINE - 1, ScreenStyle.TEXT_MUTED, false)
+            if (!machine.supported && contains(mouseX.toDouble(), mouseY.toDouble()) && mouseY in ly until ly + 2 * LINE)
+                graphics.setTooltipForNextFrame(font, font.split(Component.translatable("gui.femtocraft.hive.machines.unsupported"), 180), mouseX, mouseY)
+        }
+    }
+
+    override fun mouseScrolled(mouseX: Double, mouseY: Double, scrollX: Double, scrollY: Double): Boolean {
+        if (!contains(mouseX, mouseY)) return false
+        first -= Math.signum(scrollY).toInt()
+        return true
+    }
+
+    private companion object {
+        const val ROWS = 6
     }
 }
 

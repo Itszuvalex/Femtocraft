@@ -125,6 +125,9 @@ object DevShowcase {
         Vec3(2.6, 1.9, -16.8) to Vec3(1.6, 0.5, -19.5),
         // 55: eating a hive core, with the warning (out of reach of the hives, which would take the click)
         Vec3(2.6, 1.9, -14.5) to Vec3(1.6, 1.4, -19.5),
+        // 56: a Nano Furnace's hive tab, linked to an Industry hive; 57: that hive's linked machines
+        Vec3(5.0, 3.2, -11.0) to Vec3(5.0, 0.3, -16.5),
+        Vec3(5.0, 3.2, -11.0) to Vec3(5.0, 0.3, -16.5),
     )
 
     private const val ITEMS_VIEW = 22
@@ -166,6 +169,7 @@ object DevShowcase {
 
     /** The client holds use for the end of it ([DevShowcaseClient]). */
     const val EATING_VIEW = 55
+    const val LINKS_VIEW = 56
 
     /** The colour tab (D32) and machines with their lights set. */
     const val LIGHTS_VIEW = 38
@@ -556,11 +560,42 @@ object DevShowcase {
             swarming?.hastenSwarm(level)
         }
         if (view == HIVES_VIEW + 12 && t == MENU_DELAY) open(hive(1))
+        if (view == LINKS_VIEW && t == 1) linkedMachines(p, level)
+        if (view == LINKS_VIEW && t == MENU_DELAY) open(BASE.offset(2, 0, -16))
+        if (view == LINKS_VIEW + 1 && t == 1) p.closeContainer()
+        if (view == LINKS_VIEW + 1 && t == MENU_DELAY) open(BASE.offset(5, 0, -17))
         if (view == EATING_VIEW && t == 1) {
             p.closeContainer()
             p.setGameMode(GameType.SURVIVAL)
             com.itszuvalex.femtocraft.archive.NaniteHost.contact(p)
             p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, com.itszuvalex.femtocraft.hive.HiveCore.stack(com.itszuvalex.femtocraft.hive.HiveCore(java.util.UUID(1, 4), "Growth", listOf(id("growth/quick_harvest")), 1)))
+        }
+    }
+
+    /** Two Industry hives, one of them with talents, and five furnaces with nanites around it. */
+    private fun linkedMachines(p: ServerPlayer, level: ServerLevel) {
+        fun id(path: String) = net.minecraft.resources.Identifier.fromNamespaceAndPath(Femtocraft.ID, path)
+        p.closeContainer()
+        for ((at, talents) in listOf(BASE.offset(5, 0, -17) to listOf("industry/hot_forge", "industry/true_bearings"), BASE.offset(12, 0, -16) to emptyList())) {
+            level.setBlockAndUpdate(at, com.itszuvalex.femtocraft.hive.HiveContent.HIVE.get().defaultBlockState())
+            val hive = level.getBlockEntity(at) as? com.itszuvalex.femtocraft.hive.HiveBlockEntity ?: continue
+            hive.claim(p.uuid)
+            hive.seat(com.itszuvalex.femtocraft.hive.HiveCore.stack(com.itszuvalex.femtocraft.hive.HiveCore(java.util.UUID.randomUUID(), "Industry", talents.map(::id), talents.size)))
+            hive.step(level)
+        }
+        com.itszuvalex.femtocraft.nanite.PlayerNanites.tank(p).let {
+            it.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Industry", 14), true)
+            com.itszuvalex.femtocraft.nanite.PlayerNanites.save(p, it)
+        }
+        for (x in listOf(2, 3, 7, 8, 10)) {
+            val at = BASE.offset(x, 0, -16)
+            level.setBlockAndUpdate(at, com.itszuvalex.femtocraft.industry.IndustryContent.NANO_FURNACE.get().defaultBlockState())
+            val furnace = level.getBlockEntity(at) as? com.itszuvalex.femtocraft.industry.NanoFurnaceBlockEntity ?: continue
+            furnace.hiveLinks.claim(p.uuid)
+            furnace.boost.tank.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Industry", 12), true)
+            furnace.battery.setStorage(4000.0)
+            furnace.inventory.setSlot(0, IItemStack.of(net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.RAW_IRON, 32)))
+            furnace.hiveLinks.look()
         }
     }
 

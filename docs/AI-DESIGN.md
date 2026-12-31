@@ -12,13 +12,14 @@ table and the marks differ. To see one, search for its mark.
 | `technology-items` | Items to hand in and rewards of three technologies | |
 | `hive-technologies` | The four technologies that unlock hives (Growth, Fauna, Industry, Energy; in `tools/technologies.json`) and where they sit in the tree | That specializations may be locked behind research |
 | `archive-talents` | Every talent of the Archive tree: name, text, effect, cost, order and either/or pairs | That hosts have a talent tree, paid with points from research |
-| `talent-stats` | The stats talents can change, and their values without talents | A hive supports a limited number of machines, with no falloff over distance |
+| `talent-stats` | The stats talents can change, and their values without talents (such as 4 machines a hive and a range of 16 blocks) | A hive supports a limited number of machines, with no falloff over distance |
 | `hive-talents` | Every talent of the Growth, Fauna, Industry and Energy trees, including the four taught by rare subjects | That trees need aspects, and that a few rare subjects teach a talent |
 | `aspects` | The 18 aspects: names, colours, icons, text | The idea, and Growth, Harvest, Arid and Thorn as examples |
 | `hive-subjects` | What hives can study, which aspects each gives, what founds a hive | What each kind looks for (plants, animals, ores and machines, power sources) |
 | `hive-foods` | What hives eat and how many nanites it makes | That a founded hive lives on matching material |
 | `hive-numbers` | Hive speeds, distances, reserves, and 50 nanites for a core | Archive nanites are only the seed |
 | `swarm-numbers` | Waiting times, odds, how long a pushed-out core lives, experience | How swarming works, and that it gives experience |
+| `machine-links` | 125% work speed with nanites, one nanite a minute of work, the 50-nanite tank in a machine, linking to the nearest hive by itself, first linked first served | The optional boost in the nano furnace, demolisher and germination chamber |
 | `core-eating` | What eating a core gives back | Eating a core to recycle it |
 | `host-body` | How many Archive nanites a host keeps, how fast they grow back, the hunger | The player as host of tier 0 nanites |
 | `archive-research` | The Archive's research speed, points per nanite, reach | One research focus per team |

@@ -738,6 +738,24 @@ Built (plan milestone M3, swarming; every number is a first guess, not confirmed
   with. Feeding a core to another hive is left for a later upgrade.
 - Not built: triggering, preventing, choosing and collecting swarms, and seeing the odds (M4).
 
+Built (plan milestone L1, machines linked to hives; every number is a first guess, not confirmed by the maintainer):
+
+- **What uses hive nanites** (maintainer, 2026-12-30: "Optional boost in three machines"; before this no machine used any).
+  The Nano Furnace and the Demolisher take Industry nanites and the Germination Chamber Growth ones. They work without
+  them as they always did. With them a job runs at 125% speed for the same power, and a nanite lasts for 60 seconds of
+  the machine's usual work. The linked hive's talents multiply the speed and lower the cost.
+- **One link per kind of nanite**, no falloff, and 4 machines a hive before talents, within 16 blocks. The machines that linked
+  first are the ones supported: when a swarm or another core lowers the limit, the last ones go without, and get it back
+  once there is room.
+- **Automatic, or chosen** (first proposed by the coordinator, not yet confirmed by the maintainer). A machine that holds nanites links to
+  the nearest hive of its team with room, keeps that link while it works, and looks for another when it does not. A
+  machine without nanites takes no place. Its Hive tab lists the hives in range to pick one, or none, and a choice is never undone
+  by the machine. The hive's screen lists its machines.
+- **Whose machine.** It links for the team of whoever placed it, or first opened its screen for a machine placed before
+  this or built from frames. Only that team's hives count.
+- **Seeing it.** As a job starts, a few motes fly from the hive to the machine.
+- Not built: crystals extending range (A4), and uses for Fauna and Energy nanites.
+
 Open: whether a full tree costs more than every aspect a team can discover, so a strain can never take everything
 (or whether this-or-that forks alone keep builds distinct); whether trees are direct or this-or-that, and whether a
 choice opens a different set of further talents (branches) or only decides that level (rows), proposed both, a few
@@ -748,7 +766,7 @@ agitated cloud and sound, and a line on the hive's screen); whether hives also a
 hive speeding up the crops it knows); whether a pushed-out core's timer runs in the inventory (proposed: yes, with a
 vessel item that pauses it); who may catch another team's swarm; whether cores record their generation and parent
 (the core could keep D5's `major.minor` version for this, now that stacks no longer carry it); whether a machine may
-link to another team's hive, and what a core holding talents beyond its team's aspects gives linked machines; what founds Utility and Military (their subjects are less obvious than plants or animals); which technologies
+link to another team's hive (L1: no), and what a core holding talents beyond its team's aspects gives linked machines; what founds Utility and Military (their subjects are less obvious than plants or animals); which technologies
 unlock which specializations; and what a study costs and how long it takes.
 
 ## D30. Nanite arts: conversion, the lattice, dissolution, vessels, constructs, integration — OPEN (proposal, maintainer, 2026-10-09)
