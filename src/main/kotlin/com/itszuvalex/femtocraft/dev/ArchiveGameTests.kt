@@ -268,14 +268,20 @@ object ArchiveGameTests {
         val access = helper.level.registryAccess()
         fun queue() = ItszuLib.TEAMS.state.team(team)!![Research.TYPE].queue
         val menu = ArchiveMenu(1, player.inventory, be)
+        // What the screens go by to click: only a click that changes the queue sounds.
+        fun changes(action: Int) = ArchiveResearch.changesQueue(TechTree.of(access), ItszuLib.TEAMS.state.team(team)!![Research.TYPE], action, MACHINING)
         helper.assertFalse(menu.handleAction(player, ArchiveResearch.ACTION_QUEUE, -1), "nothing refused")
+        helper.assertTrue(changes(ArchiveResearch.ACTION_QUEUE) && !changes(ArchiveResearch.ACTION_UNQUEUE), "can be queued, not unqueued")
         helper.assertTrue(menu.handleAction(player, ArchiveResearch.ACTION_QUEUE, ArchiveResearch.networkId(access, MACHINING)), "queued")
         val path = TechTree.of(access).pathTo(MACHINING, Research.EMPTY)
         helper.assertTrue(path.size > 1 && queue() == path, "queued after its prerequisites: ${queue()}")
+        helper.assertTrue(!changes(ArchiveResearch.ACTION_QUEUE) && changes(ArchiveResearch.ACTION_UNQUEUE), "can be unqueued, not queued again")
         // The Codex edits the same queue, from anywhere.
         val codex = CodexMenu(2, player.inventory)
         helper.assertTrue(codex.handleAction(player, ArchiveResearch.ACTION_UNQUEUE, ArchiveResearch.networkId(access, MACHINING)), "unqueued from the Codex")
         helper.assertTrue(queue() == path.dropLast(1), "only it left the queue")
+        helper.assertTrue(menu.handleAction(player, ArchiveResearch.ACTION_CLEAR, 0) && queue().isEmpty(), "cleared")
+        helper.assertFalse(menu.handleAction(player, ArchiveResearch.ACTION_CLEAR, 0), "nothing left to clear")
         helper.assertTrue(ArchiveResearch.byNetworkId(access, ArchiveResearch.networkId(access, METALLURGY)) == METALLURGY, "network id round trip")
         helper.succeed()
     }

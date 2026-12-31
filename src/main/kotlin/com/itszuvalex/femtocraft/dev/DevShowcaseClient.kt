@@ -17,6 +17,7 @@ object DevShowcaseClient {
     private var scrolled = false
     private var cancelled = false
     private var expanded = false
+    private var picked = false
 
     /**
      * From view 22, a screenshot (`run/screenshots/showcase_view_<n>.png`) a few seconds into each view, once the menu is
@@ -41,6 +42,21 @@ object DevShowcaseClient {
             scrolled = true
             val screen = mc.screen as? com.itszuvalex.itszulib.client.screen.ComponentScreen<*>
             (screen?.openPanel?.component as? com.itszuvalex.itszulib.client.screen.ChannelPanel)?.scrollTo(7)
+        }
+        // A notch of the wheel, then the scrollbar dragged to its end, then a click on the last button.
+        if (view == DevShowcase.SELECTION_VIEW + 1 && DevShowcase.viewTicks >= 60 && !picked) (mc.screen as? com.itszuvalex.itszulib.client.screen.ComponentScreen<*>)?.let { screen ->
+            val list = screen.activeComponents().filterIsInstance<com.itszuvalex.itszulib.client.screen.SelectorList>().firstOrNull() ?: return@let
+            picked = true
+            fun at(x: Double, y: Double) = net.minecraft.client.input.MouseButtonEvent(x, y, net.minecraft.client.input.MouseButtonInfo(0, 0))
+            val middle = list.x + list.width / 2.0
+            screen.mouseScrolled(middle, list.y + 5.0, 0.0, -1.0)
+            val wheel = list.scroll
+            val bar = list.x + list.width - 2.0
+            screen.mouseClicked(at(bar, list.y + list.height / 2.0), false)
+            screen.mouseDragged(at(bar, list.y + list.height * 2.0), 0.0, list.height * 1.5)
+            screen.mouseReleased(at(bar, list.y + list.height * 2.0))
+            com.itszuvalex.femtocraft.Femtocraft.LOGGER.info("SHOWCASE selector: scrolled to {} by the wheel, {} by the scrollbar", wheel, list.scroll)
+            screen.mouseClicked(at(middle, list.y + list.height - 10.0), false)
         }
         // Clicks the tree's expand button.
         if (view == DevShowcase.CHOOSING_VIEW + 2 && DevShowcase.viewTicks >= 60 && !expanded) (mc.screen as? com.itszuvalex.itszulib.client.screen.ComponentScreen<*>)?.let { screen ->

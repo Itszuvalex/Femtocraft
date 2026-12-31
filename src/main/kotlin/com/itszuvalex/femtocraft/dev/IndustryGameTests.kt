@@ -88,6 +88,7 @@ object IndustryGameTests {
         DevGameTests.test("germination_results_reach_range_top", body = ::germinationRanges)
         DevGameTests.test("germination_chamber_teardown_drops_contents", body = ::germinationTeardown)
         DevGameTests.test("focusing_chamber_charges_large_crystal", body = ::focusingChamber)
+        DevGameTests.test("frame_selection_menu", body = ::frameSelection)
         DevGameTests.test("shift_device_finds_destination", body = ::shiftDestination)
         DevGameTests.test("shift_device_passes_water_and_cobwebs", body = ::shiftThroughPathable)
         DevGameTests.test("shift_device_passes_walls_into_lava", body = ::shiftPassesWallsIntoLava)
@@ -447,6 +448,24 @@ object IndustryGameTests {
         val (_, dest) = shiftFrom(helper, Vec3(0.5, 2.0, 4.5), -90f, 0f)
         // Body half-width 0.3 against the wall at x = 5: the furthest 1/16 step is 4.1875 blocks.
         helper.assertTrue(near(dest, Vec3(4.6875, 2.0, 4.5)), "stops just short of the wall, got $dest")
+        helper.succeed()
+    }
+
+    /**
+     * The selection menu starts on the held frame's multiblock, and a click puts another on the frame; other clicks change
+     * nothing.
+     */
+    private fun frameSelection(helper: GameTestHelper) {
+        val player = helper.makeMockPlayer(GameType.SURVIVAL)
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack(IndustryContent.FRAME_ITEM.get()))
+        val menu = com.itszuvalex.femtocraft.industry.FrameSelectionMenu(1, player.inventory)
+        helper.assertValueEqual(menu.selected, -1, "nothing chosen on a new frame")
+        val last = menu.options.lastIndex
+        helper.assertTrue(menu.clickMenuButton(player, last), "the last one can be chosen")
+        helper.assertValueEqual(menu.selected, last, "and shows as chosen")
+        helper.assertValueEqual(FrameItem.selection(player.mainHandItem).orEmpty(), menu.options[last].id, "on the frame")
+        helper.assertFalse(menu.clickMenuButton(player, last + 1), "there is nothing past the end")
+        helper.assertValueEqual(menu.selected, last, "the choice stays")
         helper.succeed()
     }
 

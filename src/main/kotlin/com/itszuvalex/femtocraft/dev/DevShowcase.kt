@@ -3,6 +3,7 @@ package com.itszuvalex.femtocraft.dev
 import com.itszuvalex.femtocraft.Femtocraft
 import com.itszuvalex.femtocraft.industry.FrameItem
 import com.itszuvalex.femtocraft.industry.FrameMultiblocks
+import com.itszuvalex.femtocraft.industry.IndustryContent
 import com.itszuvalex.femtocraft.logistics.LogisticsContent
 import com.itszuvalex.femtocraft.power.CrystalMountBlockEntity
 import com.itszuvalex.femtocraft.power.PowerContent
@@ -155,6 +156,9 @@ object DevShowcase {
         Vec3(38.0, 2.8, -34.2) to Vec3(38.0, 1.3, -37.0),
         Vec3(38.0, 4.5, -30.5) to Vec3(38.0, 0.8, -37.0),
         Vec3(37.5, 1.6, -18.2) to Vec3(37.5, 1.5, -16.0),
+        // 77: choosing what a frame builds; 78: the list scrolled to its end and the last one clicked
+        Vec3(9.0, 4.5, -9.0) to Vec3(9.0, 1.0, 2.0),
+        Vec3(9.0, 4.5, -9.0) to Vec3(9.0, 1.0, 2.0),
     )
 
     /** Views apart from the others, by number, so that adding to [VIEWS] does not move them. */
@@ -228,6 +232,9 @@ object DevShowcase {
 
     /** The first view of the power gates. */
     const val GATES_VIEW = 73
+
+    /** The frame's multiblock selection, then scrolled down. */
+    const val SELECTION_VIEW = 77
 
     /** The colour tab (D32) and machines with their lights set. */
     const val LIGHTS_VIEW = 38
@@ -366,7 +373,13 @@ object DevShowcase {
         if (view >= HIVES_VIEW) hiveViews(p, level, view, viewTicks)
         if (view >= ARCS_VIEW) arcViews(p, level, view, viewTicks)
         if (view in PLACING_VIEW until CUBES_VIEW && viewTicks == 1) placingViews(p, level, view)
-        if (view in GATES_VIEW until VIEWS.size) gateViews(p, level, view, viewTicks)
+        if (view in GATES_VIEW until SELECTION_VIEW) gateViews(p, level, view, viewTicks)
+        if (view in SELECTION_VIEW until VIEWS.size && viewTicks == 1) {
+            p.closeContainer()
+            p.setGameMode(GameType.SPECTATOR)
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, FrameItem.withSelection(net.minecraft.world.item.ItemStack(IndustryContent.FRAME_ITEM.get()), FrameMultiblocks.GERMINATION_CHAMBER.id))
+        }
+        if (view in SELECTION_VIEW until VIEWS.size && viewTicks == MENU_DELAY) FrameItem.openSelection(p)
         if (view in CUBES_VIEW until GATES_VIEW) cubeViews(p, level, view, viewTicks)
         if ((ticks - BUILD_AT) % VIEW_TICKS != 0) return
         if (camera(view) == null) {
