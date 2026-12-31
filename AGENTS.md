@@ -21,8 +21,9 @@ logistics and cybermaterial "rifts" in the world. It is built on the ItszuLib li
 ## Build and run
 
 ```bash
-tools/dev.sh [-b <branch>] [gradle args]  # clone ItszuLib if missing, switch both repos, enter the dev shell if
-                                # needed, run the client or the given tasks (Windows: tools\dev.ps1)
+tools/dev.sh [-b <branch>] [gradle args]  # clone ItszuLib if missing, switch both repos (without -b: ItszuLib to
+                                # this checkout's branch, if it has it), enter the dev shell if needed, run the client
+                                # or the given tasks (Windows: tools\dev.ps1)
 ./gradlew build                 # compile ItszuLib + Femtocraft, unit tests, jar (build/libs/femtocraft-<version>.jar)
 ./gradlew test                  # JUnit unit tests only
 ./gradlew runGameTestServer     # in-game tests; exits non-zero if a required test fails

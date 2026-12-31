@@ -9,7 +9,8 @@
 #
 # Clones ItszuLib next to this checkout if it is missing. With -b, both repositories are fetched, switched and
 # fast-forwarded; one that has no such branch goes to main. It stops before changing anything if either has
-# uncommitted changes. On NixOS, or when there is no Java but Nix is installed, Gradle runs in the dev shell
+# uncommitted changes. Without -b, ItszuLib alone is switched to the branch this checkout is on, if it has one by that
+# name; otherwise, or with uncommitted changes in it, it stays as it is. On NixOS, or when there is no Java but Nix is installed, Gradle runs in the dev shell
 # (flake.nix), which brings both JDKs; inside that shell already (direnv, nix develop) it runs directly.
 #
 # To keep your ItszuLib checkout as it is and only build against another ref, see tools/itszulib-ref.sh.
@@ -57,6 +58,28 @@ switch_both() { # <branch>
   done
 }
 
+# Without -b: puts ItszuLib on this checkout's branch if it has one by that name. Never stops the run.
+match_itszulib() {
+  local branch current
+  branch="$(git -C "$root" symbolic-ref --quiet --short HEAD)" || return 0
+  current="$(git -C "$itszulib" symbolic-ref --quiet --short HEAD)" || current="a detached commit"
+  [ "$branch" != "$current" ] || return 0
+  git -C "$itszulib" fetch --quiet origin || say "could not fetch ItszuLib; looking at the branches it has"
+  if ! has_branch "$itszulib" "$branch"; then
+    say "ItszuLib has no branch $branch; staying on $current"
+  elif [ -n "$(git -C "$itszulib" status --porcelain --untracked-files=no)" ]; then
+    say "ItszuLib has a branch $branch, but also uncommitted changes; staying on $current"
+  elif ! git -C "$itszulib" switch --quiet "$branch"; then
+    say "could not switch ItszuLib to $branch; staying on $current"
+  else
+    if git -C "$itszulib" show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+      git -C "$itszulib" merge --quiet --ff-only "origin/$branch" ||
+        say "could not update $branch to origin's (see above); using it as it is"
+    fi
+    say "ItszuLib switched from $current to $branch, to match this checkout"
+  fi
+}
+
 allow_direnv() {
   if ! has direnv; then
     say "direnv is not installed; that is fine, tools/dev.sh loads the environment itself"
@@ -98,7 +121,7 @@ main() {
 
   has git || die "git is not installed"
   clone_itszulib
-  [ -z "$branch" ] || switch_both "$branch"
+  if [ -n "$branch" ]; then switch_both "$branch"; else match_itszulib; fi
   if [ "$setup" = yes ]; then
     allow_direnv
     say "ready: tools/dev.sh runs the client"

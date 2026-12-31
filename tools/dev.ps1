@@ -7,6 +7,9 @@
 #   tools\dev.ps1 build                 any Gradle tasks and arguments instead
 #   tools\dev.ps1 --setup [-b <branch>] clone and switch, but run nothing
 #
+# Without -b, ItszuLib alone is switched to the branch this checkout is on, if it has one by that name; otherwise, or
+# with uncommitted changes in it, it stays as it is.
+#
 # Environment: ITSZULIB_DIR  the ItszuLib checkout (default ..\ItszuLib)
 $ErrorActionPreference = 'Stop'
 
@@ -64,6 +67,31 @@ if ($branch) {
             if ($LASTEXITCODE -ne 0) { Write-Host "dev: could not update $target to origin's (see above); using it as it is" }
         }
         Write-Host "dev: $(Split-Path -Leaf $repo) on $target at $(git -C $repo log -1 --format='%h %s')"
+    }
+} else {
+    # Never stops the run.
+    $branch = git -C $root symbolic-ref --quiet --short HEAD
+    $current = git -C $itszulib symbolic-ref --quiet --short HEAD
+    if (-not $current) { $current = 'a detached commit' }
+    if ($branch -and $branch -ne $current) {
+        git -C $itszulib fetch --quiet origin
+        if ($LASTEXITCODE -ne 0) { Write-Host 'dev: could not fetch ItszuLib; looking at the branches it has' }
+        if (-not (Test-Branch $itszulib $branch)) {
+            Write-Host "dev: ItszuLib has no branch $branch; staying on $current"
+        } elseif (git -C $itszulib status --porcelain --untracked-files=no) {
+            Write-Host "dev: ItszuLib has a branch $branch, but also uncommitted changes; staying on $current"
+        } else {
+            git -C $itszulib switch --quiet $branch
+            if ($LASTEXITCODE -ne 0) {
+                Write-Host "dev: could not switch ItszuLib to $branch; staying on $current"
+            } else {
+                if (Test-Ref $itszulib "refs/remotes/origin/$branch") {
+                    git -C $itszulib merge --quiet --ff-only "origin/$branch"
+                    if ($LASTEXITCODE -ne 0) { Write-Host "dev: could not update $branch to origin's (see above); using it as it is" }
+                }
+                Write-Host "dev: ItszuLib switched from $current to $branch, to match this checkout"
+            }
+        }
     }
 }
 
