@@ -151,13 +151,14 @@ object DevShowcase {
     private val ARTS_VIEWS = listOf(
         // 70: nanite arts (D30): an integration under way; 71: the basin close up, with something it dissolves and
         // something the team does not know; 72: the table's screen during the run; 73: with the next one ready, showing its risk;
-        // 74: an integration bench with an open pickaxe; 75: its screen
+        // 74: an integration bench with an open pickaxe; 75: its screen; 76: a wall of drawers with its port
         Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
         Vec3(1.2, 2.2, -30.6) to Vec3(.5, 0.6, -32.5),
         Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
         Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
         Vec3(11.8, 3.0, -34.2) to Vec3(9.5, 0.9, -38.5),
         Vec3(11.8, 3.0, -34.2) to Vec3(9.5, 0.9, -38.5),
+        Vec3(-1.2, 2.2, -34.6) to Vec3(-.8, 1.3, -39.5),
     )
 
     private fun camera(view: Int): Pair<Vec3, Vec3>? = VIEWS.getOrNull(view) ?: ARTS_VIEWS.getOrNull(view - ARTS_VIEW)
@@ -778,6 +779,14 @@ object DevShowcase {
                 be.ownership.claim(p.uuid)
                 be.nanites.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Archive", 20), true)
                 be.tank.fill(id("fibre_scaffold"), 12)
+            }
+            // Behind the basin, out of its reach but for the port.
+            val held = listOf("gel_matrix" to 40, "fibre_scaffold" to 64, "protein_strands" to 12, "luminous_cells" to 51, "conductive_filaments" to 24, "capillaries" to 5, "fibre_scaffold" to 30)
+            val front = arts.DRAWERS.get().defaultBlockState().setValue(com.itszuvalex.itszulib.core.HorizontalFacing.FACING, net.minecraft.core.Direction.SOUTH)
+            for (x in -3..1) for (y in 0..2) if (x < 1 || y == 0) level.setBlockAndUpdate(at(x, y, -39), if (x == 1) arts.DRAWER_PORT.get().defaultBlockState() else front)
+            for (x in -3..0) for (y in 0..2) (level.getBlockEntity(at(x, y, -39)) as? com.itszuvalex.femtocraft.arts.DrawersBlockEntity)?.tanks?.forEachIndexed { i, tank ->
+                val (kind, n) = held.getOrNull((x + 3) * 5 + y * 3 + i * 2 - 4) ?: return@forEachIndexed
+                tank.fill(id(kind), n)
             }
             vessel(-1, 0, -33, "gel_matrix", 40)
             vessel(1, 0, -34, "fibre_scaffold", 20)

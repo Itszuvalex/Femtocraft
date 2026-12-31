@@ -47,7 +47,7 @@ enum class BasinStatus { IDLE, WORKING, UNKNOWN, FULL, NO_NANITES, UNCLAIMED }
  *
  * One nanite pays for [TICKS_PER_NANITE] ticks of work: one from its own small tank, which a hive can fill, or else an
  * Archive nanite of a host of the team nearby ([NaniteSources]). Without one, or with no room for what is in it, the thing just floats.
- * Every [DECANT_TICKS] ticks it fills the [VesselBlockEntity]s within [VESSEL_RADIUS] blocks.
+ * Every [DECANT_TICKS] ticks it fills the [MicrostructureStore]s within [VESSEL_RADIUS] blocks.
  */
 class NaniteBasinBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(ArtsContent.BASIN_BE.get(), pos, state), Owned {
     override val ownership = FragOwner()
@@ -180,18 +180,16 @@ class NaniteBasinBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntit
         return NaniteSources.draw(level, blockPos, team, NaniteStack(NaniteArchetypes.ARCHIVE.id, 1)) > 0
     }
 
-    /** Pours what it holds into the vessels nearby: those that hold a kind already first, then those labelled for it, then empty ones, the nearest first. */
+    /** Pours what it holds into the stores nearby: slots that hold a kind already first, then those labelled for it, then empty ones, the nearest first. */
     fun decant(level: ServerLevel) {
         if (tank.amount <= 0) return
-        val r = VESSEL_RADIUS
-        val vessels = BlockPos.betweenClosed(blockPos.offset(-r, -r, -r), blockPos.offset(r, r, r)).mapNotNull { at ->
-            if (!level.isLoaded(at) || !level.getBlockState(at).hasBlockEntity()) null else level.getBlockEntity(at) as? VesselBlockEntity
-        }.sortedBy { it.blockPos.distSqr(blockPos) }
+        val stores = MicrostructureStore.near(level, blockPos, VESSEL_RADIUS)
+        val slots = stores.flatMap { store -> store.slots.map { store to it.tank } }
         for ((kind, _) in tank.contents()) {
-            for (vessel in vessels.filter { it.tank.accepts(kind) && it.tank.room > 0 }.sortedBy { if (it.tank.amount > 0) 0 else if (it.tank.label != null) 1 else 2 }) {
-                val moved = vessel.tank.fill(kind, tank[kind])
+            for ((store, slot) in slots.filter { (_, t) -> t.accepts(kind) && t.room > 0 }.sortedBy { (_, t) -> if (t.amount > 0) 0 else if (t.label != null) 1 else 2 }) {
+                val moved = slot.fill(kind, tank[kind])
                 tank.drain(kind, moved)
-                if (moved > 0) FemtoParticles.naniteFlow(level, blockPos.center.add(0.0, .3, 0.0), vessel.blockPos.center, Microstructures.REGISTRY.of(level.registryAccess()).color(kind), 2 + moved / 4)
+                if (moved > 0) FemtoParticles.naniteFlow(level, blockPos.center.add(0.0, .3, 0.0), store.pos.center, Microstructures.REGISTRY.of(level.registryAccess()).color(kind), 2 + moved / 4)
                 if (tank[kind] <= 0) break
             }
         }

@@ -24,6 +24,7 @@ files differ.
 | `item/itemwrench.png` | Wrench | A grey border, nothing else |
 | `models/block/atmospheric_arcing_horn.json` (a model, no PNG; `arcing_horn()` in `tools/gen_assets.py`) | Atmospheric Arcing Horn | Four rods leaning out from a stub, in the capacitor's and coil's textures. The maintainer dislikes the shape and the name (2026-12-31) |
 | `models/block/integration_bench*.json` (models, no PNG; `integration_bench` in `tools/gen_assets.py`) | Integration Bench | A black table over nine blocks in nanoweave and substrate textures, amethyst studs and plate |
+| `models/block/microstructure_drawers*.json`, `models/block/drawer_port.json` (models, no PNG; in `tools/gen_assets.py`) | Microstructure Drawers, Drawer Port | Four dark slots in a nanoweave grid with a substrate trim; a nanoweave cube with amethyst plugs |
 
 ## Replacing one
 

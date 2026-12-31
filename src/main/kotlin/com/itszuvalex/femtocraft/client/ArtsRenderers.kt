@@ -2,13 +2,16 @@ package com.itszuvalex.femtocraft.client
 
 import com.itszuvalex.femtocraft.arts.ArtsContent
 import com.itszuvalex.femtocraft.arts.CatalystStandBlockEntity
+import com.itszuvalex.femtocraft.arts.DrawersBlockEntity
 import com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity
 import com.itszuvalex.femtocraft.arts.IntegrationTableBlockEntity
 import com.itszuvalex.femtocraft.arts.Microstructures
 import com.itszuvalex.femtocraft.arts.NaniteBasinBlockEntity
 import com.itszuvalex.femtocraft.arts.VesselBlock
 import com.itszuvalex.femtocraft.arts.VesselBlockEntity
+import com.itszuvalex.femtocraft.arts.VesselTank
 import com.itszuvalex.femtocraft.host.NaniteArchetypes
+import com.itszuvalex.itszulib.core.HorizontalFacing
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.math.Axis
 import net.minecraft.client.Minecraft
@@ -32,6 +35,7 @@ import net.minecraft.util.FormattedCharSequence
 import net.minecraft.util.Mth
 import net.minecraft.world.item.ItemDisplayContext
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.entity.BlockEntity
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
@@ -42,6 +46,7 @@ object ArtsRenderers {
     fun register(event: EntityRenderersEvent.RegisterRenderers) {
         event.registerBlockEntityRenderer(ArtsContent.BASIN_BE.get()) { BasinRenderer() }
         event.registerBlockEntityRenderer(ArtsContent.VESSEL_BE.get()) { VesselRenderer(it) }
+        event.registerBlockEntityRenderer(ArtsContent.DRAWERS_BE.get()) { DrawersRenderer(it) }
         event.registerBlockEntityRenderer(ArtsContent.STAND_BE.get()) { FloatingItemRenderer(it, .95f, CatalystStandBlockEntity::stack) }
         event.registerBlockEntityRenderer(ArtsContent.TABLE_BE.get()) { FloatingItemRenderer(it, 1.2f, IntegrationTableBlockEntity::shown) }
         event.registerBlockEntityRenderer(ArtsContent.BENCH_BE.get()) { BenchRenderer(it) }
@@ -97,16 +102,70 @@ object ArtsRenderers {
         return channel(16) or channel(8) or channel(0)
     }
 
-    class VesselState : CloudState() {
-        /** What its screens show; empty for nothing. */
-        val icon = ItemStackRenderState()
-        var amount: FormattedCharSequence = FormattedCharSequence.EMPTY
-        var amountWidth = 0
-        var amountColor = 0
-        var screens = false
+    /** A small screen: the icon and amount of what a tank holds or is meant for. */
+    class ScreenState {
+        private val icon = ItemStackRenderState()
+        private var amount: FormattedCharSequence = FormattedCharSequence.EMPTY
+        private var amountWidth = 0
+        private var amountColor = 0
+        private var shown = false
+
+        fun extract(tank: VesselTank, level: Level, near: Boolean, resolver: ItemModelResolver) {
+            val kind = tank.kind
+            shown = near && kind != null
+            if (!shown) return
+            val font = Minecraft.getInstance().font
+            val text = Component.literal(tank.amount.toString())
+            resolver.updateForTopItem(icon, Microstructures.REGISTRY.of(level.registryAccess())[kind!!]?.iconStack() ?: ItemStack.EMPTY, ItemDisplayContext.GUI, level, null, 0)
+            amount = text.visualOrderText
+            amountWidth = font.width(text)
+            amountColor = if (tank.amount > 0) -1 else 0xFF808080.toInt()
+        }
+
+        /** Draws it around the pose's origin, facing south. */
+        fun submit(poseStack: PoseStack, collector: SubmitNodeCollector) {
+            if (!shown) return
+            poseStack.pushPose()
+            poseStack.pushPose()
+            poseStack.translate(-1.7f / 16, 0f, 0f)
+            poseStack.scale(ICON, ICON, .001f)
+            icon.submit(poseStack, collector, BRIGHT, OverlayTexture.NO_OVERLAY, 0)
+            poseStack.popPose()
+            poseStack.translate(1.6f / 16, 0f, .001f)
+            poseStack.scale(LETTER, -LETTER, LETTER)
+            collector.submitText(poseStack, -amountWidth / 2f, -3.5f, amount, false, Font.DisplayMode.NORMAL, BRIGHT, amountColor, 0, 0)
+            poseStack.popPose()
+        }
+
+        companion object {
+            /** Blocks from which screens are drawn. */
+            private const val RANGE = 24.0
+            private const val ICON = 2.8f / 16
+
+            /** The size of a letter's pixel. */
+            private const val LETTER = .25f / 16
+
+            fun isNear(be: BlockEntity, camera: Vec3): Boolean = camera.distanceToSqr(be.blockPos.center) < RANGE * RANGE
+        }
     }
 
-    /** The cloud in a vessel, and on the screen on each of its sides the icon and amount of what it holds or is meant for. */
+    /** Fills [state] with [tank]'s cloud, rising in [inside]; an empty tank that is labelled shows its colour as a film on the bottom. */
+    private fun cloud(state: CloudState, tank: VesselTank, inside: AABB, level: Level, alpha: Int = 0xC0) {
+        state.box = null
+        val kind = tank.kind ?: return
+        state.sprite = sprite()
+        state.color = Microstructures.REGISTRY.of(level.registryAccess()).color(kind) or (alpha shl 24)
+        val height = maxOf(.02, inside.ysize * tank.amount / tank.capacity)
+        state.box = AABB(inside.minX, inside.minY, inside.minZ, inside.maxX, inside.minY + height, inside.maxZ)
+        state.faces = Direction.entries.toSet()
+        state.light = BRIGHT
+    }
+
+    class VesselState : CloudState() {
+        val screen = ScreenState()
+    }
+
+    /** The cloud in a vessel, and a screen on each of its sides. */
     class VesselRenderer(context: BlockEntityRendererProvider.Context) : BlockEntityRenderer<VesselBlockEntity, VesselState> {
         private val resolver: ItemModelResolver = context.itemModelResolver()
 
@@ -115,58 +174,66 @@ object ArtsRenderers {
         override fun extractRenderState(be: VesselBlockEntity, state: VesselState, partialTicks: Float, cameraPosition: Vec3, breakProgress: ModelFeatureRenderer.CrumblingOverlay?) {
             super.extractRenderState(be, state, partialTicks, cameraPosition, breakProgress)
             val level = be.level ?: return
-            val kind = be.tank.kind
-            state.box = null
-            state.screens = kind != null && cameraPosition.distanceToSqr(be.blockPos.center) < SCREEN_RANGE * SCREEN_RANGE
-            if (kind == null) return
-            if (state.screens) {
-                val font = Minecraft.getInstance().font
-                val text = Component.literal(be.tank.amount.toString())
-                val icon = Microstructures.REGISTRY.of(level.registryAccess())[kind]?.iconStack() ?: ItemStack.EMPTY
-                resolver.updateForTopItem(state.icon, icon, ItemDisplayContext.GUI, level, null, 0)
-                state.amount = text.visualOrderText
-                state.amountWidth = font.width(text)
-                state.amountColor = if (be.tank.amount > 0) -1 else 0xFF808080.toInt()
-            }
-            state.sprite = sprite()
-            state.color = Microstructures.REGISTRY.of(level.registryAccess()).color(kind) or (0xC0 shl 24)
-            val inside = VesselBlock.INSIDE
-            // An empty one that is labelled shows its colour as a film on the bottom.
-            val height = maxOf(.02, inside.ysize * be.tank.amount / be.tank.capacity)
-            state.box = AABB(inside.minX, inside.minY, inside.minZ, inside.maxX, inside.minY + height, inside.maxZ)
-            state.faces = Direction.entries.toSet()
-            state.light = BRIGHT
+            cloud(state, be.tank, VesselBlock.INSIDE, level)
+            state.screen.extract(be.tank, level, ScreenState.isNear(be, cameraPosition), resolver)
         }
 
         override fun submit(state: VesselState, poseStack: PoseStack, collector: SubmitNodeCollector, camera: CameraRenderState) {
             submitCloud(state, poseStack, collector)
-            if (!state.screens) return
             for (side in 0..3) {
                 poseStack.pushPose()
-                poseStack.translate(.5f, SCREEN_MIDDLE, .5f)
+                poseStack.translate(.5f, 3.25f / 16, .5f)
                 poseStack.mulPose(Axis.YP.rotationDegrees(90f * side))
-                poseStack.translate(0f, 0f, SCREEN_FACE)
-                poseStack.pushPose()
-                poseStack.translate(-1.7f / 16, 0f, 0f)
-                poseStack.scale(ICON, ICON, .001f)
-                state.icon.submit(poseStack, collector, BRIGHT, OverlayTexture.NO_OVERLAY, 0)
-                poseStack.popPose()
-                poseStack.translate(1.6f / 16, 0f, .001f)
-                poseStack.scale(LETTER, -LETTER, LETTER)
-                collector.submitText(poseStack, -state.amountWidth / 2f, -3.5f, state.amount, false, Font.DisplayMode.NORMAL, BRIGHT, state.amountColor, 0, 0)
+                poseStack.translate(0f, 0f, 4.4f / 16 + .002f)
+                state.screen.submit(poseStack, collector)
                 poseStack.popPose()
             }
         }
+    }
+
+    class DrawersState : BlockEntityRenderState() {
+        val clouds = List(DrawersBlockEntity.SLOTS) { CloudState() }
+        val screens = List(DrawersBlockEntity.SLOTS) { ScreenState() }
+        var facing = Direction.NORTH
+    }
+
+    /** On the front of drawers, each slot fills with its cloud, dim enough to read the screen in front of it. */
+    class DrawersRenderer(context: BlockEntityRendererProvider.Context) : BlockEntityRenderer<DrawersBlockEntity, DrawersState> {
+        private val resolver: ItemModelResolver = context.itemModelResolver()
+
+        override fun createRenderState() = DrawersState()
+
+        override fun extractRenderState(be: DrawersBlockEntity, state: DrawersState, partialTicks: Float, cameraPosition: Vec3, breakProgress: ModelFeatureRenderer.CrumblingOverlay?) {
+            super.extractRenderState(be, state, partialTicks, cameraPosition, breakProgress)
+            val level = be.level ?: return
+            state.facing = HorizontalFacing.front(be.blockState)
+            val near = ScreenState.isNear(be, cameraPosition)
+            for ((i, tank) in be.tanks.withIndex()) {
+                cloud(state.clouds[i], tank, INSIDE.move(i % 2 * SLOT, (1 - i / 2) * SLOT, 0.0), level, alpha = 0x90)
+                state.screens[i].extract(tank, level, near, resolver)
+            }
+        }
+
+        override fun submit(state: DrawersState, poseStack: PoseStack, collector: SubmitNodeCollector, camera: CameraRenderState) {
+            poseStack.pushPose()
+            poseStack.translate(.5f, 0f, .5f)
+            // From here the front is the south side.
+            poseStack.mulPose(Axis.YP.rotationDegrees(-state.facing.toYRot()))
+            poseStack.translate(-.5f, 0f, -.5f)
+            for (i in state.clouds.indices) {
+                submitCloud(state.clouds[i], poseStack, collector)
+                poseStack.pushPose()
+                poseStack.translate(4.25 / 16 + i % 2 * SLOT, 4.25 / 16 + (1 - i / 2) * SLOT, 15.6 / 16)
+                state.screens[i].submit(poseStack, collector)
+                poseStack.popPose()
+            }
+            poseStack.popPose()
+        }
 
         private companion object {
-            /** Blocks from which the screens are drawn. */
-            const val SCREEN_RANGE = 24.0
-            const val SCREEN_MIDDLE = 3.25f / 16
-            const val SCREEN_FACE = 4.4f / 16 + .002f
-            const val ICON = 2.8f / 16
-
-            /** The size of a letter's pixel. */
-            const val LETTER = .25f / 16
+            /** From one slot to the next, and the inside of the one at the bottom left, with the front to the south. */
+            const val SLOT = 7.5 / 16
+            val INSIDE = AABB(1.0 / 16, 1.0 / 16, 14.1 / 16, 7.5 / 16, 7.5 / 16, 15.0 / 16)
         }
     }
 

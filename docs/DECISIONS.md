@@ -897,6 +897,14 @@ Rework under way (maintainer, 2026-12-31): the table is "too on-the-nose for tha
 
 - The table stays as the place where items are opened, as a 3x3x1 multiblock; its theme needs more work.
 
+- Vessels are too close to Thaumcraft's jars. Storage becomes blocks like drawers, with several slots, a front and a visible fill level,
+  showing what each slot holds on a small screen. Blocks that touch merge into one store, and only a port block in it has to be in
+  range of the basin or table: it takes in from the one and gives to the other.
+
+Built for that (`arts/Drawers.kt`): Microstructure Drawers (two by two slots of 64) and the Drawer Port; `MicrostructureStore` is what
+basins and tables see. Merging goes by touch, whichever way blocks face (`DrawerWalls`); only the look needs the same front.
+Kinds in drawers do not add to an integration's risk as loose vessels do (proposed). Vessels stay until the drawers have been played.
+
 First draft built (`Lattices`, AI-DESIGN `arts-lattice`): one hand-placed tree for every pickaxe, on the screen of the
 integration bench (`IntegrationBench.kt`, nine frames; anyone can put an item on it or take it off, also while it is open). Abilities add heat and
 tension, supports hold them, seven nodes fit and none come out. Each takes 3 s to settle: adding sooner leaves heat for good,

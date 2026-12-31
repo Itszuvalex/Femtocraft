@@ -212,6 +212,17 @@ BLOCKS = {
         # A screen on each side (ArtsRenderers.VesselRenderer writes on them).
         ([4.5, 1.5, 3.6, 11.5, 5, 4], {"*": "screen"}), ([4.5, 1.5, 12, 11.5, 5, 12.4], {"*": "screen"}),
         ([3.6, 1.5, 4.5, 4, 5, 11.5], {"*": "screen"}), ([12, 1.5, 4.5, 12.4, 5, 11.5], {"*": "screen"})]), "self", None),
+    # Front to the north: rails around four dark slots (ArtsRenderers.DrawersRenderer fills them). An edge has a trim, or half a
+    # rail where it runs on into other drawers (blockstate joined_<edge>; left and right as seen from the front).
+    "microstructure_drawers": ("Microstructure Drawers", ("drawers", {"side": tex("blocknanoweave"), "trim": tex("substrate"), "screen": "minecraft:block/black_concrete"}, {
+        "body": [([0, 0, 2, 16, 16, 16], {"*": "side"}), ([.5, .5, 1.9, 15.5, 15.5, 2], {"*": "screen"}),
+                 ([7.5, .5, 0, 8.5, 15.5, 2], {"*": "side"}), *[([x, 7.5, 0, x + 7, 8.5, 2], {"*": "side"}) for x in (.5, 8.5)]],
+        **{f"{edge}{part}": [(box, {"*": slot})] for part, slot, w, z in (("", "trim", 1, -.4), ("_joined", "side", .5, 0)) for edge, box in {
+            "up": [0, 16 - w, z, 16, 16, 2], "down": [0, 0, z, 16, w, 2], "left": [16 - w, 0, z, 16, 16, 2], "right": [0, 0, z, w, 16, 2]}.items()}}), "self", "pickaxe"),
+    "drawer_port": ("Drawer Port", ("boxes", {"side": tex("blocknanoweave"), "trim": tex("substrate"), "gem": "minecraft:block/amethyst_block"}, [
+        ([0, 0, 0, 16, 16, 16], {"*": "side"}),
+        ([4, 4, -.4, 12, 12, 16.4], {"*": "trim"}), ([-.4, 4, 4, 16.4, 12, 12], {"*": "trim"}), ([4, -.4, 4, 12, 16.4, 12], {"*": "trim"}),
+        ([6, 6, -.8, 10, 10, 16.8], {"*": "gem"}), ([-.8, 6, 6, 16.8, 10, 10], {"*": "gem"}), ([6, -.8, 6, 10, 16.8, 10], {"*": "gem"})]), "self", "pickaxe"),
     "catalyst_stand": ("Catalyst Stand", ("boxes", {"side": tex("blocknanoweave"), "pot": "minecraft:block/terracotta", "top": "minecraft:block/amethyst_block"}, [
         ([4, 0, 4, 12, 2, 12], {"*": "pot"}), ([6, 2, 6, 10, 10, 10], {"*": "side"}), ([4, 10, 4, 12, 12, 12], {"*": "pot"}), ([6, 12, 6, 10, 12.5, 10], {"*": "top"})]), "self", "pickaxe"),
     "integration_table": ("Integration Table", ("boxes", {"side": tex("blocknanoweave"), "base": tex("substrate"), "top": "minecraft:block/crafting_table_top", "gem": "minecraft:block/amethyst_block"}, [
@@ -445,14 +456,18 @@ LANG = {
     # --- arts ---
     "message.femtocraft.basin.unknown": "Your hives have not studied this yet: %s",
     "message.femtocraft.basin.no_nanites": "The nanites are spent. Stand near it as a host, or let a hive fill it",
-    "message.femtocraft.basin.full": "No room for more: put microstructure vessels within 3 blocks",
+    "message.femtocraft.basin.full": "No room for more: put microstructure vessels or a drawer port within 3 blocks",
     "message.femtocraft.basin.empty": "Nanites wait in it. Throw something in that your hives have studied",
     "message.femtocraft.basin.holds": "Holds %s (of %s)",
     "message.femtocraft.vessel.labelled": "This vessel is for %s",
     "message.femtocraft.vessel.holds": "%s: %s / %s",
     "message.femtocraft.vessel.cleared": "This vessel takes anything again",
     "message.femtocraft.vessel.for": "Empty, for %s. Sneak and use it to clear that",
-    "message.femtocraft.vessel.empty": "Empty. A basin within 3 blocks fills it; use something dissolvable on it to say with what",
+    "message.femtocraft.drawers.empty": "Empty. A drawer port in the same wall lets basins and tables reach it",
+    "message.femtocraft.drawer_port.alone": "No drawers touch this port",
+    "message.femtocraft.drawer_port.empty": "Drawer blocks connected: %s, all empty",
+    "message.femtocraft.drawer_port.holds": "Drawer blocks connected: %s. %s",
+    "message.femtocraft.vessel.empty": "Empty. A basin nearby fills it; use something dissolvable on it to say with what",
     # AI-DESIGN: arts-lattice
     "gui.femtocraft.lattice.title": "Open lattice",
     "gui.femtocraft.lattice.room": "Room %s/%s",
@@ -500,7 +515,7 @@ LANG = {
     "gui.femtocraft.table.status.empty": "Put something on the table",
     "gui.femtocraft.table.status.useless": "Nothing to be made of this",
     "gui.femtocraft.table.status.no_catalysts": "Needs catalysts on stands nearby",
-    "gui.femtocraft.table.status.no_microstructures": "Needs microstructures in vessels nearby",
+    "gui.femtocraft.table.status.no_microstructures": "Needs microstructures in vessels or drawers nearby",
     "gui.femtocraft.table.status.no_nanites": "Needs nanites from you or a hive nearby",
     "gui.femtocraft.table.status.no_power": "Needs power from a crystal mount",
     "gui.femtocraft.table.status.ready": "Ready",
@@ -925,6 +940,8 @@ RECIPES = {
     # AI-DESIGN: arts-content
     "nanite_basin": shaped([" A ", "ACA"], {"A": "minecraft:amethyst_shard", "C": "minecraft:cauldron"}, f"{NS}:nanite_basin"),
     "microstructure_vessel": shapeless(["minecraft:glass_bottle", "minecraft:amethyst_shard"], f"{NS}:microstructure_vessel"),
+    "microstructure_drawers": shaped(["IBI", "BAB", "IBI"], {"I": "minecraft:iron_ingot", "B": "minecraft:glass_bottle", "A": "minecraft:amethyst_shard"}, f"{NS}:microstructure_drawers"),
+    "drawer_port": shaped([" A ", "IHI", " A "], {"I": "minecraft:iron_ingot", "H": "minecraft:hopper", "A": "minecraft:amethyst_shard"}, f"{NS}:drawer_port"),
     "catalyst_stand": shapeless(["minecraft:flower_pot", "minecraft:amethyst_shard"], f"{NS}:catalyst_stand"),
     "integration_table": shaped([" A ", "ACA"], {"A": "minecraft:amethyst_shard", "C": "minecraft:crafting_table"}, f"{NS}:integration_table"),
     "conduit": shaped(["SSS", "CCC", "SSS"], {"C": f"{NS}:nano_channel", "S": f"{NS}:nanoweave_sheet"}, f"{NS}:conduit", 6),
@@ -1109,6 +1126,8 @@ def extra_models(name, kind):
         textures = {"texture": kind[1], "color": kind[2]}
         return {f"{name}_{d}": obj_model("wire_thin", textures, {g: g == f"{d.capitalize()}_Cube" for g in WIRE_GROUPS})
                 for d in CONDUIT_ARMS}
+    if k == "drawers":
+        return {f"{name}_{part}": block_model(name, ("boxes", kind[1], boxes)) for part, boxes in kind[2].items()}
     if k == "bench":
         return {f"{name}_{part}": block_model(name, ("boxes", kind[1], boxes)) for part, boxes in kind[2].items() if part != "middle"}
     if k == "chamber_obj":
@@ -1270,6 +1289,9 @@ def block_model(name, kind):
                 "textures": {"side": tex(kind[1]), "top": tex(kind[2]), "bottom": tex(kind[3]), "particle": tex(kind[4])}}
     if k == "cube_bottom_top":
         return {"parent": "minecraft:block/cube_bottom_top", "textures": {"side": tex(kind[1]), "top": tex(kind[2]), "bottom": tex(kind[3])}}
+    if k == "drawers":
+        # The item: alone, so with every trim.
+        return block_model(name, ("boxes", kind[1], [box for part, boxes in kind[2].items() if "_joined" not in part for box in boxes]))
     if k == "bench":
         return block_model(name, ("boxes", kind[1], kind[2]["middle"]))
     if k == "boxes":
@@ -1300,6 +1322,10 @@ def blockstate(name, kind):
     if kind[0] == "bench":
         turns = {0: ("corner", 0), 1: ("edge", 0), 2: ("corner", 90), 3: ("edge", 270), 4: ("middle", 0), 5: ("edge", 90), 6: ("corner", 270), 7: ("edge", 180), 8: ("corner", 180)}
         return {"variants": {f"column={c}": {"model": m if part == "middle" else f"{m}_{part}", **({"y": y} if y else {})} for c, (part, y) in turns.items()}}
+    if kind[0] == "drawers":
+        return {"multipart": [
+            {"when": {"facing": f, **({} if part == "body" else {f"joined_{part.split('_')[0]}": "true" if "_joined" in part else "false"})}, "apply": {"model": f"{m}_{part}", **({"y": y} if y else {})}}
+            for f, y in [("north", 0), ("east", 90), ("south", 180), ("west", 270)] for part in kind[2]]}
     if kind[0] in ("machine", "orientable"):
         return {"variants": {f"facing={f}": ({"model": m, "y": y} if y else {"model": m})
                              for f, y in [("north", 0), ("east", 90), ("south", 180), ("west", 270)]}}

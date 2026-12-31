@@ -60,7 +60,7 @@ object ArtsJei {
 
     fun registerCatalysts(registration: IRecipeCatalystRegistration) {
         registration.addCraftingStation(DISSOLUTION, ArtsContent.BASIN.get())
-        registration.addCraftingStation(INTEGRATION, ArtsContent.TABLE.get(), ArtsContent.STAND.get(), ArtsContent.VESSEL.get())
+        registration.addCraftingStation(INTEGRATION, ArtsContent.TABLE.get(), ArtsContent.STAND.get(), ArtsContent.VESSEL.get(), ArtsContent.DRAWERS.get(), ArtsContent.DRAWER_PORT.get())
     }
 
     /** The items [matcher] is about, a block as its item. */

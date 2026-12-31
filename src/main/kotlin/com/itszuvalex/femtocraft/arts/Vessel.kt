@@ -63,6 +63,33 @@ class VesselTank(capacity: Int, private val onChanged: Runnable = Runnable {}) :
     }
 }
 
+/** What clicks do to a [VesselTank], in a vessel or a drawer. */
+object VesselTanks {
+    /** Labels an empty [tank] for what [stack] mostly dissolves into; one that holds something says what. */
+    fun label(tank: VesselTank, level: Level, player: Player, stack: ItemStack): InteractionResult {
+        if (level !is ServerLevel) return InteractionResult.SUCCESS
+        val kind = Dissolutions.REGISTRY.of(level.registryAccess()).index.forItem(stack)?.entry?.microstructures?.entries
+            ?.sortedWith(compareBy({ -it.value }, { it.key }))?.firstOrNull()?.key ?: return InteractionResult.PASS
+        if (!tank.label(kind)) return use(tank, level, player)
+        player.sendOverlayMessage(Component.translatable("message.femtocraft.vessel.labelled", Microstructures.REGISTRY.of(level.registryAccess()).displayName(kind)))
+        return InteractionResult.SUCCESS
+    }
+
+    /** Says what [tank] holds or is for; sneaking clears an empty one's label. */
+    fun use(tank: VesselTank, level: Level, player: Player): InteractionResult {
+        if (level !is ServerLevel) return InteractionResult.SUCCESS
+        val microstructures = Microstructures.REGISTRY.of(level.registryAccess())
+        val label = tank.label
+        player.sendOverlayMessage(when {
+            tank.amount > 0 -> Component.translatable("message.femtocraft.vessel.holds", microstructures.displayName(tank.kind!!), tank.amount, tank.capacity)
+            player.isShiftKeyDown && label != null -> Component.translatable("message.femtocraft.vessel.cleared").also { tank.label(null) }
+            label != null -> Component.translatable("message.femtocraft.vessel.for", microstructures.displayName(label))
+            else -> Component.translatable("message.femtocraft.vessel.empty")
+        })
+        return InteractionResult.SUCCESS
+    }
+}
+
 /**
  * A glass jar for one kind of microstructure (DECISIONS D30), which basins fill and integration tables drink from. It keeps
  * what it holds when it is broken. A click with something that dissolves labels an empty one for what that mostly leaves.
@@ -75,28 +102,9 @@ class VesselBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(Art
         fragList.addFragment(FragMicrostructureTank(tank, BreakBehavior.KEEP))
     }
 
-    fun label(player: Player, stack: ItemStack): InteractionResult {
-        val level = level as? ServerLevel ?: return InteractionResult.SUCCESS
-        val kind = Dissolutions.REGISTRY.of(level.registryAccess()).index.forItem(stack)?.entry?.microstructures?.entries
-            ?.sortedWith(compareBy({ -it.value }, { it.key }))?.firstOrNull()?.key ?: return InteractionResult.PASS
-        // One that holds something says what.
-        if (!tank.label(kind)) return onUse(player)
-        player.sendOverlayMessage(Component.translatable("message.femtocraft.vessel.labelled", Microstructures.REGISTRY.of(level.registryAccess()).displayName(kind)))
-        return InteractionResult.SUCCESS
-    }
+    fun label(player: Player, stack: ItemStack): InteractionResult = VesselTanks.label(tank, level!!, player, stack)
 
-    override fun onUse(player: Player): InteractionResult {
-        val level = level as? ServerLevel ?: return InteractionResult.SUCCESS
-        val microstructures = Microstructures.REGISTRY.of(level.registryAccess())
-        val label = tank.label
-        player.sendOverlayMessage(when {
-            tank.amount > 0 -> Component.translatable("message.femtocraft.vessel.holds", microstructures.displayName(tank.kind!!), tank.amount, tank.capacity)
-            player.isShiftKeyDown && label != null -> Component.translatable("message.femtocraft.vessel.cleared").also { tank.label(null) }
-            label != null -> Component.translatable("message.femtocraft.vessel.for", microstructures.displayName(label))
-            else -> Component.translatable("message.femtocraft.vessel.empty")
-        })
-        return InteractionResult.SUCCESS
-    }
+    override fun onUse(player: Player): InteractionResult = VesselTanks.use(tank, level!!, player)
 
     override fun clientTick() {
         val level = level ?: return

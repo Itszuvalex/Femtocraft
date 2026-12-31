@@ -112,7 +112,7 @@ data class TableView(
 
 /**
  * Where the arts come together (DECISIONS D30): it makes [Integration]s of the item on it, with the catalysts on
- * [CatalystStandBlockEntity]s within [STAND_RADIUS] blocks, microstructures from [VesselBlockEntity]s within
+ * [CatalystStandBlockEntity]s within [STAND_RADIUS] blocks, microstructures from [MicrostructureStore]s within
  * [VESSEL_RADIUS], power from the wireless network and nanites from hosts and hives of its owner's team nearby
  * ([NaniteSources]). It spends them evenly and waits whenever something runs short; taking the item away ends the run.
  *
@@ -160,15 +160,22 @@ class IntegrationTableBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlock
         private set
 
     private class Surroundings(
-        val stands: List<CatalystStandBlockEntity> = emptyList(), val vessels: List<VesselBlockEntity> = emptyList(),
+        val stands: List<CatalystStandBlockEntity> = emptyList(), val stores: List<MicrostructureStore> = emptyList(),
         val hives: List<HiveBlockEntity> = emptyList(), val crystals: Int = 0,
     ) {
         fun offered(): List<ItemStack> = stands.map { if (it.isRemoved) ItemStack.EMPTY else it.stack() }
-        fun amount(kind: Identifier): Int = vessels.sumOf { if (it.isRemoved) 0 else it.tank[kind] }
+
+        /** Each once, also when two ports reach the same wall. */
+        private val slots = stores.flatMap { it.slots }.distinctBy { it.tank }
+
+        fun amount(kind: Identifier): Int = slots.sumOf { if (it.owner.isRemoved) 0 else it.tank[kind] }
+
+        /** The kinds in vessels, which disturb the work if they are not needed; drawers keep theirs shut away. */
+        fun loose(): Set<Identifier> = slots.filter { it.owner is VesselBlockEntity && !it.owner.isRemoved && it.tank.amount > 0 }.mapNotNullTo(HashSet()) { it.tank.kind }
 
         fun drain(kind: Identifier, amount: Int) {
             var left = amount
-            for (vessel in vessels) if (left > 0 && !vessel.isRemoved) left -= vessel.tank.drain(kind, left)
+            for (slot in slots) if (left > 0 && !slot.owner.isRemoved) left -= slot.tank.drain(kind, left)
         }
     }
 
@@ -224,7 +231,7 @@ class IntegrationTableBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlock
     private fun usedNow(): List<BlockPos> {
         val integration = integration()?.takeIf { run != null } ?: return emptyList()
         return matched(integration).mapNotNull { i -> i?.let { surroundings.stands[it].blockPos } } +
-            surroundings.vessels.filter { v -> v.tank.kind in integration.microstructures.keys && v.tank.amount > 0 }.map { it.blockPos }
+            surroundings.stores.filter { store -> store.slots.any { it.tank.kind in integration.microstructures.keys && it.tank.amount > 0 } }.map { it.pos }
     }
 
     override fun onPlaced(placer: LivingEntity?, stack: ItemStack) {
@@ -255,7 +262,7 @@ class IntegrationTableBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlock
             return
         }
         val stands = ArrayList<CatalystStandBlockEntity>()
-        val vessels = ArrayList<VesselBlockEntity>()
+        val stores = ArrayList<MicrostructureStore>()
         var crystals = 0
         val r = VESSEL_RADIUS
         for (at in BlockPos.betweenClosed(blockPos.offset(-r, -r, -r), blockPos.offset(r, r, r))) {
@@ -263,17 +270,14 @@ class IntegrationTableBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlock
             val state = level.getBlockState(at)
             val near = at.distChessboard(blockPos) <= STAND_RADIUS
             if (near && state.`is`(ArtsContent.STEADIES)) crystals++
-            if (!state.hasBlockEntity()) continue
-            when (val be = level.getBlockEntity(at)) {
-                is CatalystStandBlockEntity -> if (near) stands += be
-                is VesselBlockEntity -> vessels += be
-            }
+            MicrostructureStore.at(level, at, state)?.let(stores::add)
+            if (near && state.hasBlockEntity()) (level.getBlockEntity(at) as? CatalystStandBlockEntity)?.let(stands::add)
         }
         val team = ownership.team()
         val hives = HiveRegistry.forTeam(team).map { it.pos }
             .filter { it.dimension() == level.dimension() && it.pos().closerThan(blockPos, HIVE_RADIUS) && level.isLoaded(it.pos()) }
             .mapNotNull { level.getBlockEntity(it.pos()) as? HiveBlockEntity }
-        surroundings = Surroundings(stands, vessels, hives, crystals)
+        surroundings = Surroundings(stands, stores, hives, crystals)
         val research = team?.let(ItszuLib.TEAMS.state::team)?.get(Research.TYPE)
         val tree = TechTree.of(level.registryAccess())
         options = rules()?.options(stack(), surroundings.offered().filter { !it.isEmpty }) { id -> research != null && tree.isResearched(id, research) }.orEmpty()
@@ -301,7 +305,7 @@ class IntegrationTableBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlock
 
     fun stability(integration: Integration): Stability = Stability(
         integration.instability,
-        surroundings.vessels.filter { !it.isRemoved && it.tank.amount > 0 }.mapNotNull { it.tank.kind }.distinct().count { it !in integration.microstructures },
+        surroundings.loose().count { it !in integration.microstructures },
         surroundings.offered().withIndex().count { (i, item) -> !item.isEmpty && i !in matched(integration) },
         Weaves.of(stack()).size, surroundings.crystals, surroundings.hives.count { it.core()?.isUnfounded == false },
     )

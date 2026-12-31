@@ -22,6 +22,9 @@ import com.itszuvalex.femtocraft.arts.NaniteBasinBlockEntity
 import com.itszuvalex.femtocraft.arts.SelfMendingWeave
 import com.itszuvalex.femtocraft.arts.TableStatus
 import com.itszuvalex.femtocraft.arts.VesselBlockEntity
+import com.itszuvalex.femtocraft.arts.DrawersBlock
+import com.itszuvalex.femtocraft.arts.DrawersBlockEntity
+import com.itszuvalex.itszulib.core.HorizontalFacing
 import com.itszuvalex.femtocraft.arts.WaryLanternBlock
 import com.itszuvalex.femtocraft.arts.Weaves
 import com.itszuvalex.femtocraft.dev.DevGameTests.place
@@ -81,6 +84,9 @@ object ArtsGameTests {
         DevGameTests.test("basin_fills_vessels_by_kind", body = ::decants)
         DevGameTests.test("basin_pours_into_vessels_on_its_own", maxTicks = 100, body = ::poursAlone)
         DevGameTests.test("host_converts_blocks_by_touch", body = ::converts)
+        DevGameTests.test("drawer_wall_is_one_store", body = ::drawerWall)
+        DevGameTests.test("drawers_label_the_slot_clicked", body = ::drawerSlots)
+        DevGameTests.test("integration_drinks_from_a_drawer_wall", body = ::integratesFromDrawers)
         DevGameTests.test("touch_conversion_ends_when_the_host_leaves", body = ::convertCancelled)
         DevGameTests.test("host_converts_a_bottle_in_hand", body = ::convertsHeld)
         DevGameTests.test("integration_spends_and_makes", body = ::integrates)
@@ -267,6 +273,70 @@ object ArtsGameTests {
         basin.tank.fill(id("capillaries"), 3)
         basin.decant(helper.level)
         helper.assertValueEqual(basin.tank.amount, 3, "no vessel for a third kind")
+        leave(helper, player)
+        helper.succeed()
+    }
+
+    /** A basin fills drawers it cannot reach itself through a port; drawers that do not touch the wall get nothing. */
+    private fun drawerWall(helper: GameTestHelper) {
+        val basin = helper.place<NaniteBasinBlockEntity>(BlockPos(1, 2, 1), ArtsContent.BASIN.get())
+        fun drawers(x: Int, y: Int, z: Int = 1) = helper.place<DrawersBlockEntity>(BlockPos(x, y, z), ArtsContent.DRAWERS.get())
+        val wall = listOf(drawers(5, 2), drawers(6, 2), drawers(6, 3), drawers(6, 3, 2))
+        val apart = drawers(8, 2)
+        val fibre = id("fibre_scaffold")
+        basin.tank.fill(fibre, 40)
+        basin.decant(helper.level)
+        helper.assertValueEqual(basin.tank.amount, 40, "nothing in reach without a port")
+        helper.setBlock(BlockPos(4, 2, 1), ArtsContent.DRAWER_PORT.get())
+        wall[3].tanks[2].fill(fibre, 40)
+        basin.tank.fill(id("gel_matrix"), 5)
+        basin.decant(helper.level)
+        helper.assertValueEqual(basin.tank.amount, 0, "left in the basin")
+        helper.assertValueEqual(DrawersBlockEntity.contents(wall), mapOf(fibre to 80, id("gel_matrix") to 5), "in the wall")
+        helper.assertValueEqual(wall[3].tanks[2].amount, DrawersBlockEntity.CAPACITY, "like to like first, around a corner too")
+        helper.assertTrue(apart.contents().isEmpty(), "drawers apart from the wall stay empty")
+        val left = helper.getBlockState(BlockPos(6, 2, 1))
+        helper.assertTrue(left.getValue(DrawersBlock.LEFT) != left.getValue(DrawersBlock.RIGHT) && left.getValue(DrawersBlock.UP) && !left.getValue(DrawersBlock.DOWN), "edges join only where the wall goes on: $left")
+        helper.destroyBlock(BlockPos(5, 2, 1))
+        basin.tank.fill(id("capillaries"), 3)
+        basin.decant(helper.level)
+        helper.assertValueEqual(basin.tank.amount, 3, "the port is cut off")
+        helper.succeed()
+    }
+
+    private fun drawerSlots(helper: GameTestHelper) {
+        val (player, _) = host(helper)
+        val fibre = id("fibre_scaffold")
+        for (facing in Direction.Plane.HORIZONTAL) {
+            helper.setBlock(AT, ArtsContent.DRAWERS.get().defaultBlockState().setValue(HorizontalFacing.FACING, facing))
+            val be = helper.getBlockEntity(AT, DrawersBlockEntity::class.java)
+            val pos = helper.absolutePos(AT)
+            // The top right one for somebody who looks at the front.
+            val right = facing.opposite.clockWise
+            val at = pos.center.add(facing.stepX * .5 + right.stepX * .25, .25, facing.stepZ * .5 + right.stepZ * .25)
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack(Items.OAK_LOG))
+            player.gameMode.useItemOn(player, helper.level, player.mainHandItem, InteractionHand.MAIN_HAND, BlockHitResult(at, facing, pos, false))
+            helper.assertValueEqual(be.tanks.map { it.label }, listOf(null, fibre, null, null), "labels facing $facing")
+            helper.setBlock(AT, Blocks.AIR)
+        }
+        leave(helper, player)
+        helper.succeed()
+    }
+
+    /** Two ports to one wall count what it holds once, and kinds shut away in drawers do not add risk. */
+    private fun integratesFromDrawers(helper: GameTestHelper) {
+        val (player, _) = host(helper)
+        val table = table(helper, player, "capillary_bucket", ItemStack(Items.BUCKET))
+        val needs = integration(helper, "capillary_bucket").microstructures
+        val before = table.view.stability.vessels
+        needs.keys.forEachIndexed { i, _ -> helper.setBlock(BlockPos(6 + i % 3, 2 + i / 3, 2), Blocks.AIR) }
+        val wall = helper.place<DrawersBlockEntity>(BlockPos(7, 4, 4), ArtsContent.DRAWERS.get())
+        for (z in listOf(3, 5)) helper.setBlock(BlockPos(7, 4, z), ArtsContent.DRAWER_PORT.get())
+        needs.entries.forEachIndexed { i, (kind, n) -> wall.tanks[i].fill(kind, n) }
+        wall.tanks[3].fill(Microstructures.REGISTRY.of(helper.level.registryAccess()).all.keys.first { it !in needs }, 9)
+        table.look(helper.level)
+        helper.assertValueEqual(table.view.microstructures, needs, "what the wall has, counted once")
+        helper.assertValueEqual(table.view.stability.vessels, before, "drawers add no risk")
         leave(helper, player)
         helper.succeed()
     }

@@ -21,6 +21,8 @@ object ArtsContent {
 
     @JvmField val BASIN = R.BLOCKS.registerBlock("nanite_basin", ::NaniteBasinBlock, UnaryOperator { it.strength(2f).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion().lightLevel { 6 } })
     @JvmField val VESSEL = R.BLOCKS.registerBlock("microstructure_vessel", ::VesselBlock, UnaryOperator { it.strength(.3f).sound(SoundType.GLASS).noOcclusion() })
+    @JvmField val DRAWERS = R.BLOCKS.registerBlock("microstructure_drawers", ::DrawersBlock, UnaryOperator { it.strength(1.5f).sound(SoundType.METAL).noOcclusion() })
+    @JvmField val DRAWER_PORT = R.BLOCKS.registerBlock("drawer_port", ::DrawerPortBlock, UnaryOperator { it.strength(1.5f).sound(SoundType.METAL).noOcclusion() })
     @JvmField val STAND = R.BLOCKS.registerBlock("catalyst_stand", ::CatalystStandBlock, UnaryOperator { it.strength(1f).sound(SoundType.STONE).noOcclusion() })
     @JvmField val TABLE = R.BLOCKS.registerBlock("integration_table", ::IntegrationTableBlock, UnaryOperator { it.strength(2.5f).sound(SoundType.WOOD).noOcclusion() })
     @JvmField val BENCH = R.BLOCKS.registerBlock("integration_bench", ::IntegrationBenchBlock, UnaryOperator { it.strength(2f).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion() })
@@ -31,6 +33,8 @@ object ArtsContent {
 
     @JvmField val BASIN_ITEM = R.ITEMS.registerSimpleBlockItem("nanite_basin", BASIN)
     @JvmField val VESSEL_ITEM = R.ITEMS.registerItem("microstructure_vessel", { ContentBlockItem(VESSEL.get(), it.useBlockDescriptionPrefix()) })
+    @JvmField val DRAWERS_ITEM = R.ITEMS.registerItem("microstructure_drawers", { ContentBlockItem(DRAWERS.get(), it.useBlockDescriptionPrefix()) })
+    @JvmField val DRAWER_PORT_ITEM = R.ITEMS.registerSimpleBlockItem("drawer_port", DRAWER_PORT)
     @JvmField val STAND_ITEM = R.ITEMS.registerSimpleBlockItem("catalyst_stand", STAND)
     @JvmField val TABLE_ITEM = R.ITEMS.registerSimpleBlockItem("integration_table", TABLE)
     @JvmField val WARY_LANTERN_ITEM = R.ITEMS.registerSimpleBlockItem("wary_lantern", WARY_LANTERN)
@@ -38,6 +42,7 @@ object ArtsContent {
 
     @JvmField val BASIN_BE = R.blockEntity("nanite_basin", ::NaniteBasinBlockEntity, BASIN::get)
     @JvmField val VESSEL_BE = R.blockEntity("microstructure_vessel", ::VesselBlockEntity, VESSEL::get)
+    @JvmField val DRAWERS_BE = R.blockEntity("microstructure_drawers", ::DrawersBlockEntity, DRAWERS::get)
     @JvmField val STAND_BE = R.blockEntity("catalyst_stand", ::CatalystStandBlockEntity, STAND::get)
     @JvmField val TABLE_BE = R.blockEntity("integration_table", ::IntegrationTableBlockEntity, TABLE::get)
     @JvmField val TABLE_MENU = R.blockMenu<IntegrationTableBlockEntity, IntegrationTableMenu>("integration_table", ::IntegrationTableMenu)
