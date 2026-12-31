@@ -14,6 +14,7 @@ import com.itszuvalex.itszulib.research.TechTree
 import com.itszuvalex.itszulib.research.Technologies
 import com.itszuvalex.itszulib.team.Research
 import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.components.ComponentRenderUtils
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
 import net.minecraft.world.entity.player.Inventory
@@ -61,22 +62,36 @@ abstract class ResearchScreen<M : AbstractContainerMenu>(menu: M, inventory: Inv
 
     protected fun name(id: Identifier): Component = technologies()[id]?.displayName(id) ?: Component.literal(id.toString())
 
-    /** [line] cut to the screen's inner width. */
-    protected fun line(graphics: GuiGraphicsExtractor, line: Component, x: Int, y: Int) {
-        val cut = font.split(line, WIDTH - 8 - x).firstOrNull() ?: return
-        graphics.text(font, cut, leftPos + x, topPos + y, TEXT, false)
+    /** [line] in one row; one too long for the screen ends in "..." and shows whole while the mouse is over it. */
+    protected fun line(graphics: GuiGraphicsExtractor, line: Component, x: Int, y: Int, mouseX: Int, mouseY: Int) {
+        val width = WIDTH - 8 - x
+        if (font.width(line) <= width) {
+            graphics.text(font, line, leftPos + x, topPos + y, TEXT, false)
+            return
+        }
+        graphics.text(font, ComponentRenderUtils.clipText(line, font, width), leftPos + x, topPos + y, TEXT, false)
+        if (mouseX in leftPos + x until leftPos + x + width && mouseY in topPos + y until topPos + y + font.lineHeight) {
+            graphics.setTooltipForNextFrame(font, font.split(line, width), mouseX, mouseY)
+        }
+    }
+
+    /** [line] in as many rows as it needs. @return The y below. */
+    protected fun wrapped(graphics: GuiGraphicsExtractor, line: Component, x: Int, y: Int): Int {
+        val rows = font.split(line, WIDTH - 8 - x)
+        rows.forEachIndexed { i, row -> graphics.text(font, row, leftPos + x, topPos + y + i * ROW, TEXT, false) }
+        return y + rows.size * ROW
     }
 
     /**
      * The focus with its progress, then what is queued after it. @return The y below.
      */
-    protected fun focusAndQueue(graphics: GuiGraphicsExtractor, y: Int): Int {
+    protected fun focusAndQueue(graphics: GuiGraphicsExtractor, y: Int, mouseX: Int, mouseY: Int): Int {
         val focus = focus()
         val research = research()
         if (focus == null) {
-            line(graphics, Component.translatable(if (research.queue.isEmpty()) "gui.femtocraft.research.nothing_queued" else "gui.femtocraft.research.blocked"), 8, y)
+            line(graphics, Component.translatable(if (research.queue.isEmpty()) "gui.femtocraft.research.nothing_queued" else "gui.femtocraft.research.blocked"), 8, y, mouseX, mouseY)
         } else {
-            line(graphics, Component.translatable("gui.femtocraft.research.focus", name(focus)), 8, y)
+            line(graphics, Component.translatable("gui.femtocraft.research.focus", name(focus)), 8, y, mouseX, mouseY)
             val cost = technologies()[focus]?.cost ?: 0L
             if (cost > 0) progress(graphics, 8, y + 12, WIDTH - 16, 3, research.progressOf(focus).toDouble() / cost)
         }
@@ -84,7 +99,7 @@ abstract class ResearchScreen<M : AbstractContainerMenu>(menu: M, inventory: Inv
         if (next.isNotEmpty()) {
             val names = Component.empty()
             next.forEachIndexed { i, id -> if (i > 0) names.append(", "); names.append(name(id)) }
-            line(graphics, Component.translatable("gui.femtocraft.research.next", names), 8, y + 18)
+            line(graphics, Component.translatable("gui.femtocraft.research.next", names), 8, y + 18, mouseX, mouseY)
         }
         return y + 30
     }
@@ -92,17 +107,17 @@ abstract class ResearchScreen<M : AbstractContainerMenu>(menu: M, inventory: Inv
     /**
      * Up to [rows] of the team's Archives, each with where it is and what it is doing. @return The y below.
      */
-    protected fun archives(graphics: GuiGraphicsExtractor, archives: List<ArchiveRecord>, y: Int, rows: Int): Int {
-        line(graphics, Component.translatable("gui.femtocraft.research.archives", archives.size), 8, y)
+    protected fun archives(graphics: GuiGraphicsExtractor, archives: List<ArchiveRecord>, y: Int, rows: Int, mouseX: Int, mouseY: Int): Int {
+        line(graphics, Component.translatable("gui.femtocraft.research.archives", archives.size), 8, y, mouseX, mouseY)
         var at = y + 12
         for (record in archives.take(rows)) {
             val pos = record.pos.pos()
             val where = "${record.pos.dimension().identifier().path} ${pos.x}, ${pos.y}, ${pos.z}"
-            line(graphics, Component.literal("  $where: ").append(Component.translatable("gui.femtocraft.archive.status.${record.status.name.lowercase()}")), 8, at)
+            line(graphics, Component.literal("  $where: ").append(Component.translatable("gui.femtocraft.archive.status.${record.status.name.lowercase()}")), 8, at, mouseX, mouseY)
             at += 11
         }
         if (archives.size > rows) {
-            line(graphics, Component.translatable("gui.femtocraft.research.more", archives.size - rows), 8, at)
+            line(graphics, Component.translatable("gui.femtocraft.research.more", archives.size - rows), 8, at, mouseX, mouseY)
             at += 11
         }
         return at
@@ -116,6 +131,7 @@ abstract class ResearchScreen<M : AbstractContainerMenu>(menu: M, inventory: Inv
         const val OFFER_W = 64
         const val WIDTH = 256
         const val TREE_HEIGHT = 136
+        const val ROW = 10
         const val BELOW_TREE = 18 + TREE_HEIGHT + 6
     }
 }
@@ -127,17 +143,19 @@ abstract class ResearchScreen<M : AbstractContainerMenu>(menu: M, inventory: Inv
 class ArchiveScreen(menu: ArchiveMenu, inventory: Inventory, title: Component) : ResearchScreen<ArchiveMenu>(menu, inventory, title, HEIGHT) {
     override fun extractContents(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
         val player = minecraft.player ?: return
-        val y = focusAndQueue(graphics, BELOW_TREE)
+        var y = focusAndQueue(graphics, BELOW_TREE, mouseX, mouseY)
         // gui.femtocraft.archive.status.<ArchiveStatus, lower case>
-        line(graphics, Component.translatable("gui.femtocraft.archive.this", Component.translatable("gui.femtocraft.archive.status.${menu.status.name.lowercase()}")), 8, y)
+        y = wrapped(graphics, Component.translatable("gui.femtocraft.archive.this", Component.translatable("gui.femtocraft.archive.status.${menu.status.name.lowercase()}")), 8, y)
         val own = if (NaniteHost.isHost(player)) Component.translatable("gui.femtocraft.archive.host", NaniteHost.archiveNanites(player), com.itszuvalex.femtocraft.host.HostStats.of(player).regenCap)
         else Component.translatable("gui.femtocraft.archive.not_host")
-        line(graphics, own, 8, y + 12)
-        line(graphics, Component.translatable("gui.femtocraft.archive.computed", menu.computedPoints), 8, y + 24)
+        y = wrapped(graphics, own, 8, y)
+        wrapped(graphics, Component.translatable("gui.femtocraft.archive.computed", menu.computedPoints), 8, y)
     }
 
     companion object {
-        const val HEIGHT = BELOW_TREE + 30 + 36 + 4
+        /** Rows below the queue: this Archive's status and the player's nanites may wrap to two each, then the points. */
+        private const val ROWS = 5
+        const val HEIGHT = BELOW_TREE + 30 + ROWS * ROW + 4
     }
 }
 
@@ -146,7 +164,7 @@ class ArchiveScreen(menu: ArchiveMenu, inventory: Inventory, title: Component) :
  */
 class CodexScreen(menu: CodexMenu, inventory: Inventory, title: Component) : ResearchScreen<CodexMenu>(menu, inventory, title, HEIGHT) {
     override fun extractContents(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
-        archives(graphics, menu.archives, focusAndQueue(graphics, BELOW_TREE), ROWS)
+        archives(graphics, menu.archives, focusAndQueue(graphics, BELOW_TREE, mouseX, mouseY), ROWS, mouseX, mouseY)
     }
 
     companion object {
