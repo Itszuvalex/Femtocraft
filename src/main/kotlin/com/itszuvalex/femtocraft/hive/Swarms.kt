@@ -37,10 +37,6 @@ object Swarms {
     const val AROUND_WEIGHT = 4.0
     const val HISTORY_WEIGHT = 2.0
 
-    /** What each study after the first adds to a subject's part in the history, and how many of them count. */
-    private const val REPEAT_WEIGHT = .1
-    private const val REPEATS = 10
-
     /** How far a temperament can lean on an aspect, either way, and how much it changes with each swarm. */
     const val MAX_BIAS = .5f
     private const val DRIFT = .1f
@@ -69,9 +65,9 @@ object Swarms {
         return if (total <= 0.0) emptyMap() else sum.mapValues { it.value / total }
     }
 
-    /** The aspects of what [core] has studied: first studies count most, repeats a little. */
+    /** The aspects of what [core] has studied, every subject alike: a core studies each once. */
     fun history(core: HiveCore, all: HiveSubjects): Map<Identifier, Double> =
-        shares(core.studied.mapValues { 1.0 + REPEAT_WEIGHT * (it.value - 1).coerceIn(0, REPEATS) }, all)
+        shares(core.studied.mapValues { 1.0 }, all)
 
     /** How well [talent] goes with aspects in these [shares], from 0 to 1. */
     fun fit(talent: Talent, shares: Map<Identifier, Double>): Double {

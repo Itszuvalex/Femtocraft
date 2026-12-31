@@ -8,11 +8,11 @@ enum class Interest {
     /** It founds the Archive core, the team has not discovered it, or it teaches this core a talent. Worth a host's nanites. */
     NEW,
 
-    /** The team knows it but this core has not studied it. */
+    /** The team knows it but this core has not studied it: that only adds to what its swarms lean to ([Swarms.history]). */
     FRESH,
 
-    /** This core has studied it before. */
-    REPEAT,
+    /** This core has studied it, and would get nothing more: not studied. */
+    STUDIED,
 
     /** An Archive core would become an archetype its team has not unlocked: not studied. */
     LOCKED,
@@ -56,7 +56,7 @@ object Hives {
         return when {
             id !in team.known || teaches(subject, core, talents) != null -> Interest.NEW
             id !in core.studied -> Interest.FRESH
-            else -> Interest.REPEAT
+            else -> Interest.STUDIED
         }
     }
 
