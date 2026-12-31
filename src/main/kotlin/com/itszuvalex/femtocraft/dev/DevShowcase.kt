@@ -151,12 +151,13 @@ object DevShowcase {
     private val ARTS_VIEWS = listOf(
         // 70: nanite arts (D30): an integration under way; 71: the basin close up, with something it dissolves and
         // something the team does not know; 72: the table's screen during the run; 73: with the next one ready, showing its risk;
-        // 74: a pickaxe's open lattice
+        // 74: an integration bench with an open pickaxe; 75: its screen
         Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
         Vec3(1.2, 2.2, -30.6) to Vec3(.5, 0.6, -32.5),
         Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
         Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
-        Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
+        Vec3(11.8, 3.0, -34.2) to Vec3(9.5, 0.9, -38.5),
+        Vec3(11.8, 3.0, -34.2) to Vec3(9.5, 0.9, -38.5),
     )
 
     private fun camera(view: Int): Pair<Vec3, Vec3>? = VIEWS.getOrNull(view) ?: ARTS_VIEWS.getOrNull(view - ARTS_VIEW)
@@ -806,14 +807,19 @@ object DevShowcase {
             drop(net.minecraft.world.item.Items.OAK_LOG, 16)
             drop(net.minecraft.world.item.Items.COBBLESTONE, 3)
         }
-        if (view == ARTS_VIEW + 4 && t == MENU_DELAY) {
-            val lattices = com.itszuvalex.femtocraft.arts.Lattices
+        val bench = at(8, 0, -40)
+        if (view in ARTS_VIEW + 4..ARTS_VIEW + 5 && t == 1) {
             p.closeContainer()
-            com.itszuvalex.femtocraft.archive.NaniteHost.give(p, 10)
-            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack(net.minecraft.world.item.Items.IRON_PICKAXE))
-            lattices.open(p)
-            for (node in listOf("copper_veins", "aligned_grain", "swift_edge")) lattices.add(p, id(node))
-            lattices.openScreen(p)
+            FrameMultiblocks.INTEGRATION_BENCH.formAt(level, bench)
+            (level.getBlockEntity(bench) as? com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity)?.let { be ->
+                be.set(stack(net.minecraft.world.item.Items.IRON_PICKAXE))
+                com.itszuvalex.femtocraft.archive.NaniteHost.give(p, 10)
+                be.open(p)
+            }
+        }
+        if (view == ARTS_VIEW + 5 && t == MENU_DELAY) (level.getBlockEntity(bench) as? com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity)?.let { be ->
+            for (node in listOf("copper_veins", "aligned_grain", "swift_edge")) be.add(p, id(node))
+            be.getModule(com.itszuvalex.itszulib.api.Modules.MENU, null)?.let { p.openMenu(it, it.menuPos()) }
         }
         if (view in ARTS_VIEW + 2..ARTS_VIEW + 3 && t == MENU_DELAY) table()?.let { be ->
             if (view == ARTS_VIEW + 3) {

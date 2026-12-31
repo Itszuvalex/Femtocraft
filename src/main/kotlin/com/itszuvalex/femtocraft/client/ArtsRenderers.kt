@@ -2,6 +2,7 @@ package com.itszuvalex.femtocraft.client
 
 import com.itszuvalex.femtocraft.arts.ArtsContent
 import com.itszuvalex.femtocraft.arts.CatalystStandBlockEntity
+import com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity
 import com.itszuvalex.femtocraft.arts.IntegrationTableBlockEntity
 import com.itszuvalex.femtocraft.arts.Microstructures
 import com.itszuvalex.femtocraft.arts.NaniteBasinBlockEntity
@@ -40,6 +41,7 @@ object ArtsRenderers {
         event.registerBlockEntityRenderer(ArtsContent.VESSEL_BE.get()) { VesselRenderer() }
         event.registerBlockEntityRenderer(ArtsContent.STAND_BE.get()) { FloatingItemRenderer(it, .95f, CatalystStandBlockEntity::stack) }
         event.registerBlockEntityRenderer(ArtsContent.TABLE_BE.get()) { FloatingItemRenderer(it, 1.2f, IntegrationTableBlockEntity::shown) }
+        event.registerBlockEntityRenderer(ArtsContent.BENCH_BE.get()) { BenchRenderer(it) }
     }
 
     private val WATER = Identifier.withDefaultNamespace("block/water_still")
@@ -121,7 +123,9 @@ object ArtsRenderers {
     }
 
     /** The item a block shows, turning slowly at [height]; faster over a working table. */
-    class FloatingItemRenderer<T : BlockEntity>(context: BlockEntityRendererProvider.Context, private val height: Float, private val shown: (T) -> ItemStack) : BlockEntityRenderer<T, ItemState> {
+    open class FloatingItemRenderer<T : BlockEntity>(
+        context: BlockEntityRendererProvider.Context, private val height: Float, private val shown: (T) -> ItemStack, private val middle: Float = .5f, private val scale: Float = 1f,
+    ) : BlockEntityRenderer<T, ItemState> {
         private val resolver: ItemModelResolver = context.itemModelResolver()
 
         override fun createRenderState() = ItemState()
@@ -136,10 +140,19 @@ object ArtsRenderers {
         override fun submit(state: ItemState, poseStack: PoseStack, collector: SubmitNodeCollector, camera: CameraRenderState) {
             if (state.item.isEmpty) return
             poseStack.pushPose()
-            poseStack.translate(.5f, height + .04f * Mth.sin(state.time * .1), .5f)
+            poseStack.translate(middle, height + .04f * Mth.sin(state.time * .1), middle)
             poseStack.mulPose(Axis.YP.rotationDegrees(state.time * if (state.working) 12f else 2f))
+            poseStack.scale(scale, scale, scale)
             state.item.submit(poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0)
             poseStack.popPose()
         }
+    }
+
+    /** The item over the middle of a bench, large; drawn by the home block, at the bench's corner. */
+    class BenchRenderer(context: BlockEntityRendererProvider.Context) :
+        FloatingItemRenderer<IntegrationBenchBlockEntity>(context, 1.35f, IntegrationBenchBlockEntity::shown, middle = 1.5f, scale = 2f) {
+        override fun shouldRenderOffScreen(): Boolean = true
+
+        override fun getRenderBoundingBox(be: IntegrationBenchBlockEntity): AABB = AABB(be.blockPos).expandTowards(2.0, 2.0, 2.0)
     }
 }

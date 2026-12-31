@@ -6,8 +6,6 @@ import com.itszuvalex.itszulib.core.ContentBlockItem
 import net.minecraft.core.registries.Registries
 import net.minecraft.resources.Identifier
 import net.minecraft.tags.TagKey
-import net.minecraft.world.flag.FeatureFlags
-import net.minecraft.world.inventory.MenuType
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.SoundType
 import net.minecraft.world.level.material.PushReaction
@@ -25,6 +23,7 @@ object ArtsContent {
     @JvmField val VESSEL = R.BLOCKS.registerBlock("microstructure_vessel", ::VesselBlock, UnaryOperator { it.strength(.3f).sound(SoundType.GLASS).noOcclusion() })
     @JvmField val STAND = R.BLOCKS.registerBlock("catalyst_stand", ::CatalystStandBlock, UnaryOperator { it.strength(1f).sound(SoundType.STONE).noOcclusion() })
     @JvmField val TABLE = R.BLOCKS.registerBlock("integration_table", ::IntegrationTableBlock, UnaryOperator { it.strength(2.5f).sound(SoundType.WOOD).noOcclusion() })
+    @JvmField val BENCH = R.BLOCKS.registerBlock("integration_bench", ::IntegrationBenchBlock, UnaryOperator { it.strength(2f).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion() })
     @JvmField val WARY_LANTERN = R.BLOCKS.registerBlock("wary_lantern", ::WaryLanternBlock, UnaryOperator { p ->
         p.strength(3.5f).sound(SoundType.LANTERN).forceSolidOn().noOcclusion().pushReaction(PushReaction.DESTROY)
             .lightLevel { if (it.getValue(WaryLanternBlock.ALARMED)) 10 else 15 }
@@ -43,7 +42,8 @@ object ArtsContent {
     @JvmField val TABLE_BE = R.blockEntity("integration_table", ::IntegrationTableBlockEntity, TABLE::get)
     @JvmField val TABLE_MENU = R.blockMenu<IntegrationTableBlockEntity, IntegrationTableMenu>("integration_table", ::IntegrationTableMenu)
 
-    @JvmField val LATTICE_MENU = R.MENUS.register("lattice") { -> MenuType(::LatticeMenu, FeatureFlags.VANILLA_SET) }
+    @JvmField val BENCH_BE = R.blockEntity("integration_bench", ::IntegrationBenchBlockEntity, BENCH::get)
+    @JvmField val LATTICE_MENU = R.blockMenu<IntegrationBenchBlockEntity, LatticeMenu>("integration_bench", ::LatticeMenu)
 
     /** Blocks that steady an integration table nearby ([Stability]). */
     @JvmField val STEADIES: TagKey<Block> = TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(Femtocraft.ID, "steadies_integration"))

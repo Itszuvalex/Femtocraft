@@ -1,5 +1,6 @@
 package com.itszuvalex.femtocraft.industry
 
+import com.itszuvalex.femtocraft.arts.BenchState
 import com.itszuvalex.femtocraft.FemtoRegistries
 import com.itszuvalex.femtocraft.logistics.FluidReservoirState
 import com.itszuvalex.femtocraft.logistics.ItemVaultState
@@ -113,11 +114,12 @@ class FrameMultiblock(
     /** Whether it has a front, which the player turns while placing it. */
     val rotatable: Boolean get() = block.defaultBlockState().hasProperty(HorizontalFacing.FACING)
 
-    /** The machine's block state at its anchor ([home]) or elsewhere, its front towards [facing] if it has one. */
+    /** The machine's block state at [offset] from its anchor, its front towards [facing] if it has one. */
     @JvmOverloads
-    fun machineState(home: Boolean, facing: Direction = DirectionUtil.DEFAULT_HORIZONTAL_FACING): BlockState {
+    fun machineState(offset: BlockPos, facing: Direction = DirectionUtil.DEFAULT_HORIZONTAL_FACING): BlockState {
         var state = block.defaultBlockState()
-        if (state.hasProperty(HOME)) state = state.setValue(HOME, home)
+        if (state.hasProperty(HOME)) state = state.setValue(HOME, offset == BlockPos.ZERO)
+        if (state.hasProperty(COLUMN)) state = state.setValue(COLUMN, offset.x + offset.z * size.first)
         if (state.hasProperty(HorizontalFacing.FACING)) state = state.setValue(HorizontalFacing.FACING, facing)
         return state
     }
@@ -131,7 +133,7 @@ class FrameMultiblock(
     fun formAt(level: Level, anchor: BlockPos, facing: Direction = DirectionUtil.DEFAULT_HORIZONTAL_FACING): Boolean {
         val lvl = ILevel.of(level)
         lvl.getIBlockEntity(anchor)?.getModule(Modules.MULTIBLOCK_MEMBER, null)?.let { MultiblockManager.SERVER.disband(lvl, anchor, it) }
-        takenLocations(anchor).forEach { pos -> level.setBlockAndUpdate(pos, machineState(pos == anchor, facing)) }
+        takenLocations(anchor).forEach { pos -> level.setBlockAndUpdate(pos, machineState(pos.subtract(anchor), facing)) }
         return MultiblockManager.SERVER.form(lvl, shape, anchor) != null
     }
 
@@ -145,6 +147,14 @@ class FrameMultiblock(
         @JvmField
         val HOME: net.minecraft.world.level.block.state.properties.BooleanProperty =
             net.minecraft.world.level.block.state.properties.BooleanProperty.create("home")
+
+        /**
+         * On machine blocks that look different by where they stand in a footprint of up to 3x3: x + z * the width, from
+         * the anchor.
+         */
+        @JvmField
+        val COLUMN: net.minecraft.world.level.block.state.properties.IntegerProperty =
+            net.minecraft.world.level.block.state.properties.IntegerProperty.create("column", 0, 8)
     }
 }
 
@@ -183,6 +193,11 @@ object FrameMultiblocks {
         { listOf(ItemStack(IndustryContent.PHASEMETAL_INGOT_ACTIVATED.get(), 8), ItemStack(IndustryContent.NANITE_BEACON.get(), 2)) },
         { com.itszuvalex.femtocraft.logistics.LogisticsContent.NANITE_VAULT.get() }, ::NaniteVaultState,
         { com.itszuvalex.femtocraft.logistics.LogisticsContent.NANITE_VAULT_ITEM.get() }))
+
+    @JvmField
+    val INTEGRATION_BENCH = register(FrameMultiblock("integration_bench", setOf(BASIC), Triple(3, 1, 3),
+        { listOf(ItemStack(net.minecraft.world.item.Items.CRAFTING_TABLE), ItemStack(net.minecraft.world.item.Items.AMETHYST_SHARD, 8)) },
+        { com.itszuvalex.femtocraft.arts.ArtsContent.BENCH.get() }, ::BenchState))
 
     fun register(multi: FrameMultiblock): FrameMultiblock = multi.also { all += it }
 

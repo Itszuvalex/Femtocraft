@@ -29,7 +29,7 @@ table and the marks differ. To see one, search for its mark.
 | `core-eating` | What eating a core gives back | Eating a core to recycle it |
 | `host-body` | How many Archive nanites a host keeps, how fast they grow back, the hunger | The player as host of tier 0 nanites |
 | `archive-research` | The Archive's research speed, points per nanite, reach | One research focus per team |
-| `multiblock-costs` | What the Archive, item vault, fluid reservoir and nanite vault cost to build | Their being frame multiblocks (the germination chamber's cost is v3's) |
+| `multiblock-costs` | What the Archive, integration bench, item vault, fluid reservoir and nanite vault cost to build | Their being frame multiblocks (the germination chamber's cost is v3's) |
 | `vault-sizes` | How much the three storage multiblocks hold | |
 | `computation` | FLOPS, power and heat of the two processors, mainframe heat, FLOPS per research point | Computers turning power into FLOPS (v3), and the processors' names and textures (the alpha) |
 | `autocrafter-costs` | FLOPS and power per craft, battery | The autocrafter itself, and its buffer of 4 crafts |

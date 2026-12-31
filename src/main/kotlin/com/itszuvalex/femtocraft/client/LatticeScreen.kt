@@ -26,13 +26,13 @@ import net.minecraft.world.item.ItemStack
 import net.neoforged.neoforge.client.network.ClientPacketDistributor
 
 /**
- * The inside of the item in hand: its nodes, how much of each strain is on it and held, the room left and whether what was
+ * The inside of the item on an integration bench: its nodes, how much of each strain is on it and held, the room left and whether what was
  * added has settled. Shows the numbers, and leaves it to the player to see where a path leads.
  */
 class LatticeScreen(menu: LatticeMenu, inventory: Inventory, title: Component) : FemtoScreen<LatticeMenu>(menu, inventory, title, WIDTH, HEIGHT) {
     private var selected: Identifier? = null
 
-    private fun stack(): ItemStack = minecraft.player?.mainHandItem ?: ItemStack.EMPTY
+    private fun stack(): ItemStack = menu.stack()
     private fun lattice(): Lattice? = Lattices.of(stack())
     private fun state(): LatticeState = Lattices.state(stack())
     private fun now(): Long = minecraft.level?.gameTime ?: 0

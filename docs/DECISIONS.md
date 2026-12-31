@@ -895,11 +895,15 @@ Rework under way (maintainer, 2026-12-31): the table is "too on-the-nose for tha
 - Later the open item shows in the world, only to hosts who let the nanites change their eyes, and players can turn such
   indicators off. An empty-hand click is not how the first blocks should have to be found.
 
-First draft built (`Lattices`, AI-DESIGN `arts-lattice`): one hand-placed tree for every pickaxe, on a screen. Abilities add heat and
+- The table stays as the place where items are opened, as a 3x3x1 multiblock; its theme needs more work.
+
+First draft built (`Lattices`, AI-DESIGN `arts-lattice`): one hand-placed tree for every pickaxe, on the screen of the
+integration bench (`IntegrationBench.kt`, nine frames; anyone can put an item on it or take it off, also while it is open). Abilities add heat and
 tension, supports hold them, seven nodes fit and none come out. Each takes 3 s to settle: adding sooner leaves heat for good,
 and adding while three settle shatters the item. Unheld heat burns the digger, unheld tension damages the item and wears
-it faster; a closed item can be opened again. The table, stands and vessels stay until the draft has been played, and have crafting recipes.
-Open: whether trees are generated from one shared pool of nodes, microstructures carried by the host's swarm as the cost, and what replaces the table for non-tools.
+it faster; a closed item can be opened again. The one-block table, stands and vessels stay until
+everything they make has a tree, and have crafting recipes.
+Open: whether trees are generated from one shared pool of nodes, microstructures carried by the host's swarm as the cost, and trees for things that are not tools.
 
 Open: the final name for microstructures and the set of them; whether markers are the right way to direct constructs; whether the
 lattice is the only way microstructures move between blocks, with constructs moving items; what becomes of the existing

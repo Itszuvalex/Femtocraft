@@ -265,10 +265,10 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   `Dissolutions.isSpared`; keep that check for anything that takes creatures. `IntegrationTableBlockEntity.look` finds stands,
   vessels and the risk (`Integrations.instability`), `step` runs a tick and `roll` is its luck (set it in tests). Catalysts go
   at the end or on a slip. Lasting abilities on items are `Weave`s (`Weaves.register`, component `femtocraft:weaves`), ticked
-  on the player. `Lattices` is the first draft of the integration table's replacement: a host opens a pickaxe (sneak and use), adds nodes in
-  `LatticeScreen` and closes it. `Lattice` holds the pure rules (strain, holds, room, settling); the item keeps a `LatticeState`
+  on the player. `Lattices` is the first draft of the integration table's replacement: a host opens a pickaxe on an integration bench
+  (`IntegrationBenchBlockEntity`, a 3x3x1 frame multiblock), adds nodes in `LatticeScreen` and closes it. `Lattice` holds the pure rules (strain, holds, room, settling); the item keeps a `LatticeState`
   (component `femtocraft:lattice`, nodes in the order they went in). Nanites come from `NaniteSources` (hosts of the team, then hives). Try it: `/itszulib research unlock <player>
-  femtocraft:nanite_arts`, or `-Pshowcase=70` (the open pickaxe is view 74).
+  femtocraft:nanite_arts`, or `-Pshowcase=70` (the bench with an open pickaxe is view 74, its screen 75).
 - **Machine lights** (DECISIONS D32): machines with a crystal colour use `crystalColorEffect { ... }`
   (`fragList.addColorEffect`), ItszuLib's colour effect with "From crystal" as its source, so their screens get the
   "Col" colour tab (solid, pulse, fade, cycle length, picker). Test "no colour" with `FragDerivedColor.isNone`. Their

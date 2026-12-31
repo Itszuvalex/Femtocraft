@@ -242,6 +242,13 @@ BLOCKS = {
     "germination_chamber": ("Germination Chamber", ("chamber_obj", "germination_chamber"), "none", "pickaxe", False),
     "crystal_focusing_chamber": ("Crystal Focusing Chamber", ("cube_all", "crystal_focusing_chamber"), "none", "pickaxe", False),
     "archive": ("Archive", ("cube_all", "archive"), "none", "pickaxe", False),
+    # A top over nine blocks: a corner, an edge and the middle, turned by where they stand (FrameMultiblock.COLUMN).
+    "integration_bench": ("Integration Bench", ("bench", {"side": tex("blocknanoweave"), "base": tex("substrate"), "top": tex("refinedsubstrate"), "gem": "minecraft:block/amethyst_block"}, {
+        "corner": [([2, 0, 2, 7, 10, 7], {"*": "side"}), ([0, 10, 0, 16, 13, 16], {"*": "base", "up": "top"}), ([0, 13, 0, 16, 14, 2], {"*": "side"}),
+                   ([0, 13, 2, 2, 14, 16], {"*": "side"}), ([3, 13, 3, 6, 16, 6], {"*": "gem"})],
+        "edge": [([0, 10, 0, 16, 13, 16], {"*": "base", "up": "top"}), ([0, 13, 0, 16, 14, 2], {"*": "side"}), ([0, 7, 3, 16, 10, 5], {"*": "side"})],
+        "middle": [([4, 0, 4, 12, 10, 12], {"*": "side"}), ([0, 10, 0, 16, 13, 16], {"*": "base", "up": "top"}), ([3, 13, 3, 13, 14, 13], {"*": "gem"})],
+    }), "none", "pickaxe", False),
     # Frame-built storage multiblocks, in the repositories' textures.
     "item_vault": ("Item Vault", ("cube_bottom_top", "blockitemrepository_side", "blockitemrepository_top", "blockitemrepository_top"), "none", "pickaxe", False),
     "fluid_reservoir": ("Fluid Reservoir", ("windowed", "blockfluidrepository_side", "blockfluidrepository_top", "blockfluidrepository_top", "blockfluidrepository_side_empty"), "none", "pickaxe", False),
@@ -460,8 +467,8 @@ LANG = {
     "gui.femtocraft.lattice.needs": "Needs %s",
     "gui.femtocraft.lattice.gauge": "%s %s, held %s",
     "gui.femtocraft.lattice.in": "In the item",
-    "lattice.femtocraft.hint": "Sneak and use: open it with your nanites",
-    "lattice.femtocraft.open": "Open: useless until it is closed (sneak and use)",
+    "lattice.femtocraft.hint": "Your nanites can open this on an integration bench",
+    "lattice.femtocraft.open": "Open: useless until it is closed on an integration bench",
     "lattice.femtocraft.strain.heat": "Heat",
     "lattice.femtocraft.strain.tension": "Tension",
     "lattice.femtocraft.flaw.heat": "Runs hot: burns you now and then",
@@ -474,6 +481,8 @@ LANG = {
     "lattice.femtocraft.self_mending": "Self-mending",
     "lattice.femtocraft.keen_edge": "Keen Edge",
     "lattice.femtocraft.phase_core": "Phase Core",
+    "message.femtocraft.lattice.not_host": "It takes a nanite host to open this: touch a crystal cluster first",
+    "message.femtocraft.bench.empty": "Lay a pickaxe on it to work on what is inside",
     "message.femtocraft.lattice.unknown": "The nanites cannot find a way in: research Nanite Arts",
     "message.femtocraft.lattice.shattered": "Too much at once: your %s shattered",
     "message.femtocraft.conversion.unknown": "The nanites do not know what to make of this: research Nanite Arts",
@@ -557,6 +566,7 @@ LANG = {
     "femtocraft.subtitle.riftloop": "Rift hums",
     "fluid.femtocraft.gritty_slurry": "Gritty Slurry",
     "multiblock.femtocraft.germination_chamber": "Germination Chamber",
+    "multiblock.femtocraft.integration_bench": "Integration Bench",
     "multiblock.femtocraft.crystal_focusing_chamber": "Crystal Focusing Chamber",
     "multiblock.femtocraft.item_vault": "Item Vault",
     "multiblock.femtocraft.fluid_reservoir": "Fluid Reservoir",
@@ -1097,6 +1107,8 @@ def extra_models(name, kind):
         textures = {"texture": kind[1], "color": kind[2]}
         return {f"{name}_{d}": obj_model("wire_thin", textures, {g: g == f"{d.capitalize()}_Cube" for g in WIRE_GROUPS})
                 for d in CONDUIT_ARMS}
+    if k == "bench":
+        return {f"{name}_{part}": block_model(name, ("boxes", kind[1], boxes)) for part, boxes in kind[2].items() if part != "middle"}
     if k == "chamber_obj":
         # Blocks other than the home block draw nothing; the home block's model covers the whole chamber.
         return {f"{name}_part": {"textures": {"particle": obj_tex(kind[1])}}, **chamber_facings(name, kind)}
@@ -1256,6 +1268,8 @@ def block_model(name, kind):
                 "textures": {"side": tex(kind[1]), "top": tex(kind[2]), "bottom": tex(kind[3]), "particle": tex(kind[4])}}
     if k == "cube_bottom_top":
         return {"parent": "minecraft:block/cube_bottom_top", "textures": {"side": tex(kind[1]), "top": tex(kind[2]), "bottom": tex(kind[3])}}
+    if k == "bench":
+        return block_model(name, ("boxes", kind[1], kind[2]["middle"]))
     if k == "boxes":
         def faces(sides):
             return {d: {"texture": f"#{sides.get(d, sides['*'])}"} for d in ["north", "south", "east", "west", "up", "down"]}
@@ -1281,6 +1295,9 @@ def blockstate(name, kind):
     if kind[0] == "chamber_obj":
         return {"variants": {"home=false": {"model": f"{m}_part"}, "home=true,facing=north": {"model": m},
                              **{f"home=true,facing={f}": {"model": f"{m}_{f}"} for f in CHAMBER_TURNS}}}
+    if kind[0] == "bench":
+        turns = {0: ("corner", 0), 1: ("edge", 0), 2: ("corner", 90), 3: ("edge", 270), 4: ("middle", 0), 5: ("edge", 90), 6: ("corner", 270), 7: ("edge", 180), 8: ("corner", 180)}
+        return {"variants": {f"column={c}": {"model": m if part == "middle" else f"{m}_{part}", **({"y": y} if y else {})} for c, (part, y) in turns.items()}}
     if kind[0] in ("machine", "orientable"):
         return {"variants": {f"facing={f}": ({"model": m, "y": y} if y else {"model": m})
                              for f, y in [("north", 0), ("east", 90), ("south", 180), ("west", 270)]}}

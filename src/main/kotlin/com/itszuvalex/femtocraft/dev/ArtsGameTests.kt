@@ -10,10 +10,10 @@ import com.itszuvalex.femtocraft.arts.Conversions
 import com.itszuvalex.femtocraft.arts.Dissolutions
 import com.itszuvalex.femtocraft.arts.FragMicrostructureTank
 import com.itszuvalex.femtocraft.arts.Integration
+import com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity
 import com.itszuvalex.femtocraft.arts.IntegrationTableBlockEntity
 import com.itszuvalex.femtocraft.arts.Added
 import com.itszuvalex.femtocraft.arts.Integrations
-import com.itszuvalex.femtocraft.arts.Lattice
 import com.itszuvalex.femtocraft.arts.LatticeState
 import com.itszuvalex.femtocraft.arts.Lattices
 import com.itszuvalex.femtocraft.arts.Strain
@@ -28,6 +28,7 @@ import com.itszuvalex.femtocraft.dev.DevGameTests.place
 import com.itszuvalex.femtocraft.hive.Discoveries
 import com.itszuvalex.femtocraft.hive.HiveContent
 import com.itszuvalex.femtocraft.hive.HiveCoreShellItem
+import com.itszuvalex.femtocraft.industry.FrameMultiblocks
 import com.itszuvalex.femtocraft.nanite.NaniteStack
 import com.itszuvalex.femtocraft.nanite.PlayerNanites
 import com.itszuvalex.itszulib.ItszuLib
@@ -66,6 +67,7 @@ import java.util.UUID
 /** Game tests for the nanite arts (DECISIONS D30): their data, touch conversions, the basin, vessels, the integration table and what it makes. Stepped by hand. */
 object ArtsGameTests {
     private val AT = BlockPos(4, 1, 4)
+    private val BENCH = BlockPos(4, 1, 3)
     private fun id(path: String) = Identifier.fromNamespaceAndPath(Femtocraft.ID, path)
     private val ARTS = id("nanite_arts")
 
@@ -87,6 +89,7 @@ object ArtsGameTests {
         DevGameTests.test("steady_table_never_slips", body = ::steady)
         DevGameTests.test("integration_goes_on_after_a_reload", body = ::reloads)
         DevGameTests.test("weave_is_added_once_and_keeps_the_item", body = ::weaves)
+        DevGameTests.test("integration_bench_holds_an_item", body = ::benchHolds)
         DevGameTests.test("pickaxe_is_opened_worked_on_and_closed", body = ::lattice)
         DevGameTests.test("rushing_a_lattice_leaves_flaws_then_shatters_it", body = ::rushes)
         DevGameTests.test("self_mending_item_repairs_itself", body = ::mends)
@@ -577,36 +580,71 @@ object ArtsGameTests {
         helper.succeed()
     }
 
-    /** Everything in [stack] has long settled. */
-    private fun settle(stack: ItemStack) = stack.set(LatticeState.COMPONENT.get(), Lattices.state(stack).copy(settled = 0))
+    private fun bench(helper: GameTestHelper, stack: ItemStack): IntegrationBenchBlockEntity {
+        FrameMultiblocks.INTEGRATION_BENCH.formAt(helper.level, helper.absolutePos(BENCH))
+        // Not the home block: every block of it is the bench.
+        return helper.getBlockEntity(BENCH.offset(2, 0, 1), IntegrationBenchBlockEntity::class.java).also { it.set(stack) }
+    }
+
+    /** Everything in the item on [bench] has long settled. */
+    private fun settle(bench: IntegrationBenchBlockEntity) =
+        bench.set(bench.stack().copy().also { it.set(LatticeState.COMPONENT.get(), Lattices.state(it).copy(settled = 0)) })
+
+    private fun use(helper: GameTestHelper, player: ServerPlayer, at: BlockPos): InteractionResult {
+        val pos = helper.absolutePos(at)
+        val hit = BlockHitResult(pos.center, Direction.UP, pos, false)
+        val state = helper.level.getBlockState(pos)
+        val result = state.useItemOn(player.mainHandItem, helper.level, player, InteractionHand.MAIN_HAND, hit)
+        return if (result === InteractionResult.TRY_WITH_EMPTY_HAND) state.useWithoutItem(helper.level, player, hit) else result
+    }
+
+    private fun benchHolds(helper: GameTestHelper) {
+        val (player, _) = host(helper)
+        val bench = bench(helper, ItemStack.EMPTY)
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack(Items.IRON_SHOVEL))
+        use(helper, player, BENCH)
+        helper.assertTrue(bench.stack().isEmpty && player.mainHandItem.`is`(Items.IRON_SHOVEL), "a shovel has no lattice yet")
+        val pick = ItemStack(Items.IRON_PICKAXE).also { it.damageValue = 5 }
+        player.setItemInHand(InteractionHand.MAIN_HAND, pick.copy())
+        use(helper, player, BENCH.offset(1, 0, 2))
+        helper.assertTrue(player.mainHandItem.isEmpty && ItemStack.matches(bench.stack(), pick), "the pickaxe lies on it")
+        player.isShiftKeyDown = true
+        use(helper, player, BENCH)
+        helper.assertTrue(bench.stack().isEmpty && ItemStack.matches(player.mainHandItem, pick), "and comes back")
+        bench.set(pick.copy())
+        helper.level.destroyBlock(helper.absolutePos(BENCH.offset(1, 0, 1)), false)
+        helper.assertBlockPresent(Blocks.AIR, BENCH)
+        val dropped = helper.level.getEntitiesOfClass(ItemEntity::class.java, net.minecraft.world.phys.AABB(helper.absolutePos(BENCH)).inflate(4.0)).map { it.item }
+        helper.assertTrue(dropped.count { ItemStack.matches(it, pick) } == 1, "breaking it drops the pickaxe: $dropped")
+        leave(helper, player)
+        helper.succeed()
+    }
 
     private fun lattice(helper: GameTestHelper) {
         val (player, team) = host(helper)
-        val pick = ItemStack(Items.IRON_PICKAXE)
-        player.setItemInHand(InteractionHand.MAIN_HAND, pick)
-        helper.assertFalse(Lattices.open(player), "nobody opens one without the technology")
+        val bench = bench(helper, ItemStack(Items.IRON_PICKAXE))
+        helper.assertFalse(bench.open(player), "nobody opens one without the technology")
         TechTree.unlock(helper.level.server, team, ARTS)
-        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack(Items.IRON_SHOVEL))
-        helper.assertFalse(Lattices.open(player), "a shovel has no lattice yet")
-        player.setItemInHand(InteractionHand.MAIN_HAND, pick)
-        helper.assertTrue(Lattices.open(player), "the pickaxe opens")
-        helper.assertValueEqual(Lattices.digSpeed(pick), 0f, "speed while open")
+        helper.assertTrue(bench.open(player), "the pickaxe opens")
+        helper.assertValueEqual(Lattices.digSpeed(bench.stack()), 0f, "speed while open")
         val nanites = NaniteHost.archiveNanites(player)
-        helper.assertValueEqual(Lattices.add(player, id("swift_edge")), Added.NOT_POSSIBLE, "without what it needs")
+        helper.assertValueEqual(bench.add(player, id("swift_edge")), Added.NOT_POSSIBLE, "without what it needs")
         val path = listOf("copper_veins", "aligned_grain", "cooling_fins", "swift_edge")
         for (node in path) {
-            helper.assertValueEqual(Lattices.add(player, id(node)), Added.STEADY, node)
-            settle(pick)
+            helper.assertValueEqual(bench.add(player, id(node)), Added.STEADY, node)
+            settle(bench)
         }
         helper.assertValueEqual(NaniteHost.archiveNanites(player), nanites - path.size, "nanites left")
-        helper.assertFalse(Weaves.has(pick, id("swift_edge")), "nothing works before it is closed")
-        helper.assertTrue(Lattices.close(player), "it closes")
+        helper.assertFalse(Weaves.has(bench.stack(), id("swift_edge")), "nothing works before it is closed")
+        helper.assertTrue(bench.close(player), "it closes")
+        val pick = bench.stack().copy()
         helper.assertTrue(Weaves.has(pick, id("swift_edge")), "it has its ability")
         helper.assertValueEqual(Lattices.digSpeed(pick), 1.5f, "speed")
         helper.assertValueEqual(Lattices.flaw(pick, Strain.HEAT) + Lattices.flaw(pick, Strain.TENSION) + pick.damageValue, 0, "flaws and damage")
         helper.assertValueEqual(Lattices.state(pick).nodes, path.map(::id), "the way it was made")
         val stone = Blocks.STONE.defaultBlockState()
         val at = helper.absolutePos(AT)
+        player.setItemInHand(InteractionHand.MAIN_HAND, pick)
         val fast = player.getDestroySpeed(stone, at)
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack(Items.IRON_PICKAXE))
         helper.assertValueEqual(fast, player.getDestroySpeed(stone, at) * 1.5f, "digging speed in play")
@@ -617,37 +655,36 @@ object ArtsGameTests {
     private fun rushes(helper: GameTestHelper) {
         val (player, team) = host(helper)
         TechTree.unlock(helper.level.server, team, ARTS)
-        val pick = ItemStack(Items.IRON_PICKAXE)
-        player.setItemInHand(InteractionHand.MAIN_HAND, pick)
-        Lattices.open(player)
-        Lattices.add(player, id("aligned_grain"))
-        settle(pick)
-        Lattices.add(player, id("self_mending"))
-        settle(pick)
-        Lattices.close(player)
-        helper.assertValueEqual(Lattices.flaw(pick, Strain.TENSION), 1, "unheld tension")
-        val damage = (pick.maxDamage * Lattices.CLOSING_DAMAGE).toInt()
-        helper.assertValueEqual(pick.damageValue, damage, "it comes out damaged")
-        Lattices.open(player)
-        Lattices.close(player)
-        helper.assertValueEqual(pick.damageValue, damage, "only once")
-        repeat(100) { Lattices.dug(player, pick) }
-        helper.assertTrue(pick.damageValue > damage && player.isOnFire, "it wears, and burns")
+        val bench = bench(helper, ItemStack(Items.IRON_PICKAXE))
+        bench.open(player)
+        for (node in listOf("aligned_grain", "self_mending")) {
+            bench.add(player, id(node))
+            settle(bench)
+        }
+        bench.close(player)
+        helper.assertValueEqual(Lattices.flaw(bench.stack(), Strain.TENSION), 1, "unheld tension")
+        val damage = (bench.stack().maxDamage * Lattices.CLOSING_DAMAGE).toInt()
+        helper.assertValueEqual(bench.stack().damageValue, damage, "it comes out damaged")
+        bench.open(player)
+        bench.close(player)
+        helper.assertValueEqual(bench.stack().damageValue, damage, "only once")
+        val used = bench.stack().copy()
+        player.setItemInHand(InteractionHand.MAIN_HAND, used)
+        repeat(100) { Lattices.dug(player, used) }
+        helper.assertTrue(used.damageValue > damage && player.isOnFire, "it wears, and burns")
 
-        Lattices.open(player)
-        Lattices.add(player, id("braced_lattice"))
-        settle(pick)
-        Lattices.close(player)
-        helper.assertValueEqual(Lattices.flaw(pick, Strain.TENSION), 0, "a flaw can be mended later")
+        bench.open(player)
+        bench.add(player, id("braced_lattice"))
+        settle(bench)
+        bench.close(player)
+        helper.assertValueEqual(Lattices.flaw(bench.stack(), Strain.TENSION), 0, "a flaw can be mended later")
 
-        val hasty = ItemStack(Items.DIAMOND_PICKAXE)
-        player.setItemInHand(InteractionHand.MAIN_HAND, hasty)
+        bench.set(ItemStack(Items.DIAMOND_PICKAXE))
         give(player, "Archive", 10)
-        Lattices.open(player)
+        bench.open(player)
         val order = listOf("copper_veins", "aligned_grain", "cooling_fins", "swift_edge")
-        helper.assertValueEqual(order.map { Lattices.add(player, id(it)) }, listOf(Added.STEADY, Added.RUSHED, Added.RUSHED, Added.SHATTERED), "rushing")
-        helper.assertTrue(player.mainHandItem.isEmpty, "the pickaxe is gone")
-        helper.assertValueEqual(Lattice.SHATTERS_AT, 3, "nodes it takes")
+        helper.assertValueEqual(order.map { bench.add(player, id(it)) }, listOf(Added.STEADY, Added.RUSHED, Added.RUSHED, Added.SHATTERED), "rushing")
+        helper.assertTrue(bench.stack().isEmpty, "the pickaxe is gone")
         leave(helper, player)
         helper.succeed()
     }
