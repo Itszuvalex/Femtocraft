@@ -63,6 +63,7 @@ object FemtoClient {
         event.register(com.itszuvalex.femtocraft.archive.ArchiveContent.CODEX_MENU.get(), ::CodexScreen)
         event.register(com.itszuvalex.femtocraft.hive.HiveContent.HIVE_MENU.get(), ::HiveScreen)
         event.register(com.itszuvalex.femtocraft.arts.ArtsContent.TABLE_MENU.get(), ::IntegrationTableScreen)
+        event.register(com.itszuvalex.femtocraft.arts.ArtsContent.LATTICE_MENU.get(), ::LatticeScreen)
         event.register(NaniteContent.NANITE_MACHINE_MENU.get(), ::NaniteMachineScreen)
         event.register(LogisticsContent.ITEM_REPOSITORY_MENU.get(), ::ItemRepositoryScreen)
         event.register(LogisticsContent.FLUID_REPOSITORY_MENU.get(), ::FluidRepositoryScreen)

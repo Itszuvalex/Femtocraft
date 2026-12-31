@@ -90,4 +90,57 @@ class ArtsTest {
         assertNull(WallGripWeave.grip(-.5, onGround = false, pushing = false, beside = true, sneaking = false), "falling past a wall")
         assertNull(WallGripWeave.grip(0.0, onGround = true, pushing = false, beside = true, sneaking = true), "sneaking on the ground")
     }
+
+    private fun strains(vararg s: Pair<Strain, Int>) = mapOf(*s)
+    private val support = LatticeNode(a, a, emptyList(), emptyMap(), strains(Strain.HEAT to 2))
+    private val ability = LatticeNode(b, b, listOf(a), strains(Strain.HEAT to 2, Strain.TENSION to 1), emptyMap(), weave = b)
+
+    @Test
+    fun Lattice_HoldsWhatItsSupportsHold() {
+        val lattice = Lattice(listOf(support, ability), room = 2)
+        val open = LatticeState(open = true)
+        assertEquals(Added.NOT_POSSIBLE, lattice.add(open, b, 0).first, "it needs the other first")
+        val one = lattice.add(open, a, 0).second
+        val two = lattice.add(one, b, Lattice.SETTLE.toLong())
+        assertEquals(Added.STEADY, two.first)
+        assertEquals(0, lattice.unheld(two.second, Strain.HEAT))
+        assertEquals(1, lattice.unheld(two.second, Strain.TENSION))
+        assertFalse(lattice.isSound(two.second))
+        assertEquals(listOf(b), lattice.weaves(two.second))
+        assertFalse(lattice.canAdd(one.copy(open = false), b), "a closed item takes nothing")
+        assertFalse(Lattice(listOf(support, ability), room = 1).canAdd(one, b), "no room")
+    }
+
+    @Test
+    fun Lattice_RushingLeavesHeatThenShatters() {
+        val nodes = (0..4).map { LatticeNode(Identifier.fromNamespaceAndPath("test", "n$it"), a, emptyList(), emptyMap(), emptyMap()) }
+        val lattice = Lattice(nodes, 5)
+        var state = LatticeState(open = true)
+        val came = nodes.take(4).map { n -> lattice.add(state, n.id, 10).also { state = it.second }.first }
+        assertEquals(listOf(Added.STEADY, Added.RUSHED, Added.RUSHED, Added.SHATTERED), came)
+        assertEquals(2, state.rushed)
+        assertEquals(3, Lattice.settling(state, 10))
+        assertEquals(1, Lattice.settling(state, 10 + 2L * Lattice.SETTLE))
+        assertEquals(0, Lattice.settling(state, 10 + 3L * Lattice.SETTLE))
+        assertEquals(5, lattice.close(state, 10).rushed, "closing leaves the heat of what has not settled")
+        assertEquals(2, lattice.close(state, 1000).rushed)
+    }
+
+    /** Every set of nodes the pickaxe can end up with, by what it gives. */
+    @Test
+    fun PickaxeLattice_EveryAbilityCanBeHadWithoutFlawsButNotAll() {
+        val lattice = Lattices.PICKAXE
+        val seen = HashSet<Set<Identifier>>()
+        val sound = HashMap<Set<Identifier>, Int>()
+        fun walk(state: LatticeState) {
+            if (!seen.add(state.nodes.toSet())) return
+            if (lattice.isSound(state)) sound.merge(lattice.weaves(state).toSet(), state.nodes.size, ::minOf)
+            for (id in lattice.nodes.keys) if (lattice.canAdd(state, id)) walk(state.copy(nodes = state.nodes + id))
+        }
+        walk(LatticeState(open = true))
+        val swift = Lattices.SWIFT_EDGE.id
+        val mending = SelfMendingWeave.id
+        val keen = Lattices.KEEN_EDGE.id
+        assertEquals(mapOf(emptySet<Identifier>() to 0, setOf(swift) to 4, setOf(mending) to 4, setOf(swift, mending) to 6, setOf(swift, keen) to 7), sound)
+    }
 }

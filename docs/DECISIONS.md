@@ -886,6 +886,21 @@ Built (plan milestones A1 to A3; numbers, names and items are placeholders, AI-D
 - **Results**: Capillary Bucket (16 buckets), Wary Lantern (lights and signals near monsters), a half-filled hive core
   shell, and three weaves: self-mending, wall grip, luminous eyes.
 
+Rework under way (maintainer, 2026-12-31): the table is "too on-the-nose for thaumcraft and isn't quite femto-crafty". Decided:
+
+- Integrating becomes a puzzle of opening an item, modifying it and closing it, with nodes inside like a tech tree.
+- Going too fast, or closing it unfinished, is what fails; the item then comes out damaged or with side effects rather than
+  being destroyed. Traps are not bad in themselves.
+- The same item always has the same tree, so that a computer can later repeat how a player went through it. Computing is a second tier.
+- Later the open item shows in the world, only to hosts who let the nanites change their eyes, and players can turn such
+  indicators off. An empty-hand click is not how the first blocks should have to be found.
+
+First draft built (`Lattices`, AI-DESIGN `arts-lattice`): one hand-placed tree for every pickaxe, on a screen. Abilities add heat and
+tension, supports hold them, seven nodes fit and none come out. Each takes 3 s to settle: adding sooner leaves heat for good,
+and adding while three settle shatters the item. Unheld heat burns the digger, unheld tension damages the item and wears
+it faster; a closed item can be opened again. The table, stands and vessels stay until the draft has been played, and have crafting recipes.
+Open: whether trees are generated from one shared pool of nodes, microstructures carried by the host's swarm as the cost, and what replaces the table for non-tools.
+
 Open: the final name for microstructures and the set of them; whether markers are the right way to direct constructs; whether the
 lattice is the only way microstructures move between blocks, with constructs moving items; what becomes of the existing
 nanite tanks, nanite vault and host-fed machines (a later tier, or retired); whether time and space could later come

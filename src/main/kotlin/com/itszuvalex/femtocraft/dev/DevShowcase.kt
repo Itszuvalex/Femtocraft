@@ -150,9 +150,11 @@ object DevShowcase {
     private var artsBuilt = false
     private val ARTS_VIEWS = listOf(
         // 70: nanite arts (D30): an integration under way; 71: the basin close up, with something it dissolves and
-        // something the team does not know; 72: the table's screen during the run; 73: with the next one ready, showing its risk
+        // something the team does not know; 72: the table's screen during the run; 73: with the next one ready, showing its risk;
+        // 74: a pickaxe's open lattice
         Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
         Vec3(1.2, 2.2, -30.6) to Vec3(.5, 0.6, -32.5),
+        Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
         Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
         Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
     )
@@ -804,7 +806,16 @@ object DevShowcase {
             drop(net.minecraft.world.item.Items.OAK_LOG, 16)
             drop(net.minecraft.world.item.Items.COBBLESTONE, 3)
         }
-        if (view >= ARTS_VIEW + 2 && t == MENU_DELAY) table()?.let { be ->
+        if (view == ARTS_VIEW + 4 && t == MENU_DELAY) {
+            val lattices = com.itszuvalex.femtocraft.arts.Lattices
+            p.closeContainer()
+            com.itszuvalex.femtocraft.archive.NaniteHost.give(p, 10)
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack(net.minecraft.world.item.Items.IRON_PICKAXE))
+            lattices.open(p)
+            for (node in listOf("copper_veins", "aligned_grain", "swift_edge")) lattices.add(p, id(node))
+            lattices.openScreen(p)
+        }
+        if (view in ARTS_VIEW + 2..ARTS_VIEW + 3 && t == MENU_DELAY) table()?.let { be ->
             if (view == ARTS_VIEW + 3) {
                 be.stop()
                 stock()

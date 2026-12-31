@@ -6,6 +6,8 @@ import com.itszuvalex.itszulib.core.ContentBlockItem
 import net.minecraft.core.registries.Registries
 import net.minecraft.resources.Identifier
 import net.minecraft.tags.TagKey
+import net.minecraft.world.flag.FeatureFlags
+import net.minecraft.world.inventory.MenuType
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.SoundType
 import net.minecraft.world.level.material.PushReaction
@@ -41,6 +43,8 @@ object ArtsContent {
     @JvmField val TABLE_BE = R.blockEntity("integration_table", ::IntegrationTableBlockEntity, TABLE::get)
     @JvmField val TABLE_MENU = R.blockMenu<IntegrationTableBlockEntity, IntegrationTableMenu>("integration_table", ::IntegrationTableMenu)
 
+    @JvmField val LATTICE_MENU = R.MENUS.register("lattice") { -> MenuType(::LatticeMenu, FeatureFlags.VANILLA_SET) }
+
     /** Blocks that steady an integration table nearby ([Stability]). */
     @JvmField val STEADIES: TagKey<Block> = TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(Femtocraft.ID, "steadies_integration"))
 
@@ -52,6 +56,7 @@ object ArtsContent {
         Integrations.REGISTRY.register(modBus, "Integrations")
         CapillaryBucketItem.FLUID
         Weaves.init()
+        Lattices.init()
         Conversions.init()
         modBus.addListener { event: RegisterCapabilitiesEvent ->
             event.registerItem(Capabilities.Fluid.ITEM, { _, access -> ItemAccessFluidHandler(access, CapillaryBucketItem.FLUID.get(), CapillaryBucketItem.CAPACITY) }, CAPILLARY_BUCKET.get())

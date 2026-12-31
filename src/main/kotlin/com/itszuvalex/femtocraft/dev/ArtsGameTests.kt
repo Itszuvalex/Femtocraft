@@ -11,7 +11,12 @@ import com.itszuvalex.femtocraft.arts.Dissolutions
 import com.itszuvalex.femtocraft.arts.FragMicrostructureTank
 import com.itszuvalex.femtocraft.arts.Integration
 import com.itszuvalex.femtocraft.arts.IntegrationTableBlockEntity
+import com.itszuvalex.femtocraft.arts.Added
 import com.itszuvalex.femtocraft.arts.Integrations
+import com.itszuvalex.femtocraft.arts.Lattice
+import com.itszuvalex.femtocraft.arts.LatticeState
+import com.itszuvalex.femtocraft.arts.Lattices
+import com.itszuvalex.femtocraft.arts.Strain
 import com.itszuvalex.femtocraft.arts.Microstructures
 import com.itszuvalex.femtocraft.arts.NaniteBasinBlockEntity
 import com.itszuvalex.femtocraft.arts.SelfMendingWeave
@@ -82,6 +87,8 @@ object ArtsGameTests {
         DevGameTests.test("steady_table_never_slips", body = ::steady)
         DevGameTests.test("integration_goes_on_after_a_reload", body = ::reloads)
         DevGameTests.test("weave_is_added_once_and_keeps_the_item", body = ::weaves)
+        DevGameTests.test("pickaxe_is_opened_worked_on_and_closed", body = ::lattice)
+        DevGameTests.test("rushing_a_lattice_leaves_flaws_then_shatters_it", body = ::rushes)
         DevGameTests.test("self_mending_item_repairs_itself", body = ::mends)
         DevGameTests.test("capillary_bucket_fills_and_pours", body = ::bucket)
         DevGameTests.test("wary_lantern_warns_of_monsters", body = ::lantern)
@@ -130,7 +137,7 @@ object ArtsGameTests {
             if (id !in used) problems += "$id: nothing is made of it"
             if (m.displayName(id).string == com.itszuvalex.femtocraft.arts.Microstructure.translationKey(id)) problems += "$id: no name"
         }
-        for (weave in Weaves.ids()) if (Integrations.REGISTRY.of(access).all.values.none { it.weave.orElse(null) == weave }) problems += "$weave: nothing weaves it"
+        for (weave in Weaves.ids()) if (Integrations.REGISTRY.of(access).all.values.none { it.weave.orElse(null) == weave } && Lattices.PICKAXE.nodes.values.none { it.weave == weave }) problems += "$weave: nothing weaves it"
         helper.assertValueEqual(problems, emptyList<String>(), "problems")
         helper.succeed()
     }
@@ -567,6 +574,81 @@ object ArtsGameTests {
         val zombie = creature(helper, EntityType.ZOMBIE)
         helper.assertTrue(look() && level.getBlockState(pos).getSignal(level, pos, Direction.UP) == 15, "alarmed, with a signal")
         zombie.discard()
+        helper.succeed()
+    }
+
+    /** Everything in [stack] has long settled. */
+    private fun settle(stack: ItemStack) = stack.set(LatticeState.COMPONENT.get(), Lattices.state(stack).copy(settled = 0))
+
+    private fun lattice(helper: GameTestHelper) {
+        val (player, team) = host(helper)
+        val pick = ItemStack(Items.IRON_PICKAXE)
+        player.setItemInHand(InteractionHand.MAIN_HAND, pick)
+        helper.assertFalse(Lattices.open(player), "nobody opens one without the technology")
+        TechTree.unlock(helper.level.server, team, ARTS)
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack(Items.IRON_SHOVEL))
+        helper.assertFalse(Lattices.open(player), "a shovel has no lattice yet")
+        player.setItemInHand(InteractionHand.MAIN_HAND, pick)
+        helper.assertTrue(Lattices.open(player), "the pickaxe opens")
+        helper.assertValueEqual(Lattices.digSpeed(pick), 0f, "speed while open")
+        val nanites = NaniteHost.archiveNanites(player)
+        helper.assertValueEqual(Lattices.add(player, id("swift_edge")), Added.NOT_POSSIBLE, "without what it needs")
+        val path = listOf("copper_veins", "aligned_grain", "cooling_fins", "swift_edge")
+        for (node in path) {
+            helper.assertValueEqual(Lattices.add(player, id(node)), Added.STEADY, node)
+            settle(pick)
+        }
+        helper.assertValueEqual(NaniteHost.archiveNanites(player), nanites - path.size, "nanites left")
+        helper.assertFalse(Weaves.has(pick, id("swift_edge")), "nothing works before it is closed")
+        helper.assertTrue(Lattices.close(player), "it closes")
+        helper.assertTrue(Weaves.has(pick, id("swift_edge")), "it has its ability")
+        helper.assertValueEqual(Lattices.digSpeed(pick), 1.5f, "speed")
+        helper.assertValueEqual(Lattices.flaw(pick, Strain.HEAT) + Lattices.flaw(pick, Strain.TENSION) + pick.damageValue, 0, "flaws and damage")
+        helper.assertValueEqual(Lattices.state(pick).nodes, path.map(::id), "the way it was made")
+        val stone = Blocks.STONE.defaultBlockState()
+        val at = helper.absolutePos(AT)
+        val fast = player.getDestroySpeed(stone, at)
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack(Items.IRON_PICKAXE))
+        helper.assertValueEqual(fast, player.getDestroySpeed(stone, at) * 1.5f, "digging speed in play")
+        leave(helper, player)
+        helper.succeed()
+    }
+
+    private fun rushes(helper: GameTestHelper) {
+        val (player, team) = host(helper)
+        TechTree.unlock(helper.level.server, team, ARTS)
+        val pick = ItemStack(Items.IRON_PICKAXE)
+        player.setItemInHand(InteractionHand.MAIN_HAND, pick)
+        Lattices.open(player)
+        Lattices.add(player, id("aligned_grain"))
+        settle(pick)
+        Lattices.add(player, id("self_mending"))
+        settle(pick)
+        Lattices.close(player)
+        helper.assertValueEqual(Lattices.flaw(pick, Strain.TENSION), 1, "unheld tension")
+        val damage = (pick.maxDamage * Lattices.CLOSING_DAMAGE).toInt()
+        helper.assertValueEqual(pick.damageValue, damage, "it comes out damaged")
+        Lattices.open(player)
+        Lattices.close(player)
+        helper.assertValueEqual(pick.damageValue, damage, "only once")
+        repeat(100) { Lattices.dug(player, pick) }
+        helper.assertTrue(pick.damageValue > damage && player.isOnFire, "it wears, and burns")
+
+        Lattices.open(player)
+        Lattices.add(player, id("braced_lattice"))
+        settle(pick)
+        Lattices.close(player)
+        helper.assertValueEqual(Lattices.flaw(pick, Strain.TENSION), 0, "a flaw can be mended later")
+
+        val hasty = ItemStack(Items.DIAMOND_PICKAXE)
+        player.setItemInHand(InteractionHand.MAIN_HAND, hasty)
+        give(player, "Archive", 10)
+        Lattices.open(player)
+        val order = listOf("copper_veins", "aligned_grain", "cooling_fins", "swift_edge")
+        helper.assertValueEqual(order.map { Lattices.add(player, id(it)) }, listOf(Added.STEADY, Added.RUSHED, Added.RUSHED, Added.SHATTERED), "rushing")
+        helper.assertTrue(player.mainHandItem.isEmpty, "the pickaxe is gone")
+        helper.assertValueEqual(Lattice.SHATTERS_AT, 3, "nodes it takes")
+        leave(helper, player)
         helper.succeed()
     }
 }

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " A ",
+    "ACA"
+  ],
+  "key": {
+    "A": "minecraft:amethyst_shard",
+    "C": "minecraft:cauldron"
+  },
+  "result": {
+    "id": "femtocraft:nanite_basin",
+    "count": 1
+  }
+}
