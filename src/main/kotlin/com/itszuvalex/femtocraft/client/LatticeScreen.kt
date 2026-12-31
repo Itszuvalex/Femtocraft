@@ -102,7 +102,7 @@ class LatticeScreen(menu: LatticeMenu, inventory: Inventory, title: Component) :
         }
 
         Strain.entries.forEachIndexed { i, kind ->
-            val y = GAUGES_Y + 14 * i
+            val y = GAUGES_Y + 11 * i
             val strain = lattice.strain(state, kind)
             val holds = lattice.holds(state, kind)
             text(graphics, LatticeLooks.strain(lattice, state, kind), 8, y)
@@ -120,6 +120,7 @@ class LatticeScreen(menu: LatticeMenu, inventory: Inventory, title: Component) :
             if (infusing.size >= Lattice.SHATTERS_AT) UNHELD else WorldLattice.CAN)
         val line = font.split(LatticeLooks.calm(infusing.size), WIDTH - 16 - 68)
         line.firstOrNull()?.let { graphics.text(font, it, leftPos + 8, topPos + BUTTON_Y, TEXT, false) }
+        text(graphics, LatticeLooks.holding(lattice, state, menu.available, menu.steadied), 8, BUTTON_Y + 17)
     }
 
     override fun extractLabels(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
@@ -131,10 +132,10 @@ class LatticeScreen(menu: LatticeMenu, inventory: Inventory, title: Component) :
         const val TREE_Y = 18
         const val TREE_H = 114
         const val DETAILS_Y = TREE_Y + TREE_H + 5
-        const val COSTS_Y = DETAILS_Y + 30
+        const val COSTS_Y = DETAILS_Y + 28
         const val GAUGES_Y = COSTS_Y + 19
-        const val BUTTON_Y = GAUGES_Y + 30
-        const val HEIGHT = BUTTON_Y + 20
+        const val BUTTON_Y = GAUGES_Y + 25
+        const val HEIGHT = BUTTON_Y + 29
         private const val UNHELD = 0xFFE04040.toInt()
     }
 }

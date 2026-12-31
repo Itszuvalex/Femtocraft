@@ -10,6 +10,7 @@ import net.minecraft.util.ExtraCodecs
 import net.neoforged.neoforge.registries.DeferredHolder
 import com.itszuvalex.femtocraft.FemtoRegistries
 import com.itszuvalex.itszulib.research.TechTreeLayout
+import java.util.Optional
 
 /**
  * A strain that what is added to an item puts on it. What its lattice does not hold when it is closed becomes a flaw of the
@@ -63,6 +64,22 @@ data class Infusion(val node: Identifier, val got: Materials = Materials.NONE, v
     }
 }
 
+/**
+ * What it takes to keep an item open that is being worked on: how often in a row nothing paid for it ([starved]). A [free] one (creative
+ * mode) costs nothing.
+ */
+data class Holding(val free: Boolean = false, val starved: Int = 0) {
+    companion object {
+        @JvmField
+        val CODEC: Codec<Holding> = RecordCodecBuilder.create { i ->
+            i.group(
+                Codec.BOOL.optionalFieldOf("free", false).forGetter(Holding::free),
+                ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("starved", 0).forGetter(Holding::starved),
+            ).apply(i, ::Holding)
+        }
+    }
+}
+
 /** What came of picking a node to add. */
 enum class Added { NOT_POSSIBLE, STEADY, RUSHED, SHATTERED }
 
@@ -75,8 +92,12 @@ enum class Added { NOT_POSSIBLE, STEADY, RUSHED, SHATTERED }
  * @param rushed Heat left by going too fast; it never leaves.
  * @param open Whether it is being worked on. An open tool does nothing.
  * @param paid The unheld tension the item was damaged for already.
+ * @param holding What keeps it open, from the first node picked since it was opened; null while somebody only looks inside.
  */
-data class LatticeState(val nodes: List<Identifier> = emptyList(), val infusing: List<Infusion> = emptyList(), val rushed: Int = 0, val open: Boolean = false, val paid: Int = 0) {
+data class LatticeState(
+    val nodes: List<Identifier> = emptyList(), val infusing: List<Infusion> = emptyList(), val rushed: Int = 0, val open: Boolean = false, val paid: Int = 0,
+    val holding: Holding? = null,
+) {
     companion object {
         @JvmField val EMPTY = LatticeState()
 
@@ -88,7 +109,8 @@ data class LatticeState(val nodes: List<Identifier> = emptyList(), val infusing:
                 ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("rushed", 0).forGetter(LatticeState::rushed),
                 Codec.BOOL.optionalFieldOf("open", false).forGetter(LatticeState::open),
                 ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("paid", 0).forGetter(LatticeState::paid),
-            ).apply(i, ::LatticeState)
+                Holding.CODEC.optionalFieldOf("holding").forGetter { Optional.ofNullable(it.holding) },
+            ).apply(i) { nodes, infusing, rushed, open, paid, holding -> LatticeState(nodes, infusing, rushed, open, paid, holding.orElse(null)) }
         }
 
         @JvmField
@@ -129,7 +151,8 @@ class Lattice(nodes: List<LatticeNode>, val room: Int) {
         if (!canAdd(state, id)) return Added.NOT_POSSIBLE to state
         val hasty = state.infusing.isNotEmpty()
         if (state.infusing.size >= SHATTERS_AT) return Added.SHATTERED to state
-        return (if (hasty) Added.RUSHED else Added.STEADY) to state.copy(infusing = state.infusing + Infusion(id, free = free), rushed = state.rushed + if (hasty) 1 else 0)
+        return (if (hasty) Added.RUSHED else Added.STEADY) to state.copy(
+            infusing = state.infusing + Infusion(id, free = free), rushed = state.rushed + if (hasty) 1 else 0, holding = Holding(free, state.holding?.starved ?: 0))
     }
 
     /**
@@ -153,9 +176,24 @@ class Lattice(nodes: List<LatticeNode>, val room: Int) {
         return next
     }
 
+    /** What it takes every [HOLD_TICKS] to keep the item open: more with more in it, less with every few of the [steadied] blocks around it. */
+    fun upkeep(state: LatticeState, steadied: Int): Int =
+        if (!state.open || state.holding?.free != false) 0 else maxOf(0, 1 + (state.nodes.size + state.infusing.size) / NODES_PER_UPKEEP - steadied / STEADIED_PER_UPKEEP)
+
+    /** Keeps the item open for another [HOLD_TICKS]. If that was not [fed] it heats up, and after [STARVES_AT] times in a row it closes as it is. */
+    fun hold(state: LatticeState, fed: Boolean): LatticeState {
+        val holding = state.holding ?: return state
+        if (fed) return if (holding.starved == 0) state else state.copy(holding = holding.copy(starved = 0))
+        val hotter = state.copy(rushed = state.rushed + 1, holding = holding.copy(starved = holding.starved + 1))
+        return if (holding.starved + 1 >= STARVES_AT) close(hotter) else hotter
+    }
+
+    /** Takes the item, still being worked on, from what holds it open: that leaves heat, so that it is no way to pause for free. */
+    fun letGo(state: LatticeState): LatticeState = if (state.open && state.holding?.free == false) state.copy(rushed = state.rushed + 1) else state
+
     /** Closes the item. Whatever is not all in is lost, and leaves heat behind. */
     fun close(state: LatticeState): LatticeState {
-        val closed = state.copy(open = false, rushed = state.rushed + state.infusing.size, infusing = emptyList())
+        val closed = state.copy(open = false, rushed = state.rushed + state.infusing.size, infusing = emptyList(), holding = null)
         return closed.copy(paid = maxOf(state.paid, unheld(closed, Strain.TENSION)))
     }
 
@@ -169,5 +207,17 @@ class Lattice(nodes: List<LatticeNode>, val room: Int) {
 
         /** Picking another while this many are still being drawn in breaks the item. */
         const val SHATTERS_AT = 3
+
+        /** Ticks that one payment keeps an item open for. */
+        const val HOLD_TICKS = 200
+
+        /** So many nodes make it cost one more to hold open. */
+        const val NODES_PER_UPKEEP = 3
+
+        /** So many steadying blocks nearby ([ArtsContent.STEADIES]) make it cost one less. */
+        const val STEADIED_PER_UPKEEP = 2
+
+        /** An item closes itself when nothing has held it open for so many times [HOLD_TICKS] in a row. */
+        const val STARVES_AT = 5
     }
 }

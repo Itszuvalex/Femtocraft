@@ -962,7 +962,15 @@ object DevShowcase {
             }
         }
         // Still being drawn in when it is looked at.
-        if ((view == ARTS_VIEW + 5 || view == ARTS_VIEW + 7) && t == INFUSE_AT) (level.getBlockEntity(bench) as? com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity)?.add(p, id("braced_lattice"))
+        if ((view == ARTS_VIEW + 5 || view == ARTS_VIEW + 7) && t == INFUSE_AT) (level.getBlockEntity(bench) as? com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity)?.let { be ->
+            be.add(p, id("braced_lattice"))
+            // As in survival: 85 with nanites to hold it, 87 without.
+            val open = be.stack().copy()
+            val inside = com.itszuvalex.femtocraft.arts.Lattices.state(open)
+            open.set(com.itszuvalex.femtocraft.arts.LatticeState.COMPONENT.get(), inside.copy(holding = com.itszuvalex.femtocraft.arts.Holding()))
+            if (view == ARTS_VIEW + 7) be.supply().let { it.hold(level, it.available.nanites.values.sum(), be.center()) }
+            be.set(open)
+        }
         if (view == ARTS_VIEW + 5 && t == MENU_DELAY) (level.getBlockEntity(bench) as? com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity)?.let { be ->
             be.getModule(com.itszuvalex.itszulib.api.Modules.MENU, null)?.let { p.openMenu(it, it.menuPos()) }
         }

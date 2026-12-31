@@ -187,6 +187,7 @@ object WorldLattice {
         val lines = Strain.entries.map { LatticeLooks.strain(lattice, inside, it) }
         text(-.57f, high + .13f, lines[0], true)
         text(.57f, high + .13f, lines[1], true)
+        text(0f, high + .26f, LatticeLooks.holding(lattice, inside, bench.available, bench.steadied), true)
         text(0f, high, LatticeLooks.calm(inside.infusing.size), true)
         if (target != null) {
             val about = LatticeLooks.describe(lattice, inside, target, bench.available) +

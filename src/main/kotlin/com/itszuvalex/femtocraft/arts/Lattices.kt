@@ -152,20 +152,50 @@ object Lattices {
         return true
     }
 
+    /**
+     * Keeps [stack], which floats [at], open for another [Lattice.HOLD_TICKS] with what [pay] gets for the amount it costs. Without that it
+     * heats up and in the end closes itself. @return Whether anything changed.
+     */
+    fun hold(level: ServerLevel, stack: ItemStack, at: Vec3, steadied: Int, pay: (Int) -> Boolean): Boolean {
+        val lattice = of(stack) ?: return false
+        val state = state(stack)
+        if (!state.open || state.holding == null) return false
+        val upkeep = lattice.upkeep(state, steadied)
+        val next = lattice.hold(state, upkeep == 0 || pay(upkeep))
+        if (next == state) return false
+        if (!next.open) finish(level, stack, lattice, state, next, at) else stack.set(LatticeState.COMPONENT.get(), next)
+        if (next.rushed > state.rushed) {
+            sound(level, at, SoundEvents.FIRE_EXTINGUISH, .8f)
+            FemtoParticles.naniteBurst(level, at, Strain.HEAT.color and 0xFFFFFF, if (next.open) 16 else 50)
+        }
+        return true
+    }
+
+    /** What becomes of [stack] when it leaves its bench: one that is still being worked on heats up. */
+    fun letGo(stack: ItemStack) {
+        val state = state(stack)
+        val next = of(stack)?.letGo(state) ?: return
+        if (next != state) stack.set(LatticeState.COMPONENT.get(), next)
+    }
+
     /** Closes [stack] as it is: it has its abilities now, and whatever flaws its lattice leaves. */
     fun close(player: ServerPlayer, stack: ItemStack, at: Vec3): Boolean {
         val lattice = of(stack) ?: return false
         val state = state(stack)
         if (!state.open) return false
-        val closed = lattice.close(state)
+        finish(player.level(), stack, lattice, state, lattice.close(state), at)
+        return true
+    }
+
+    /** Makes the open [stack], so far in [state], the [closed] item. */
+    private fun finish(level: ServerLevel, stack: ItemStack, lattice: Lattice, state: LatticeState, closed: LatticeState, at: Vec3) {
         if (closed.nodes.isEmpty()) stack.remove(LatticeState.COMPONENT.get()) else stack.set(LatticeState.COMPONENT.get(), closed)
         val weaves = Weaves.of(stack) + (lattice.weaves(closed) - Weaves.of(stack).toSet())
         if (weaves.isNotEmpty()) stack.set(Weaves.COMPONENT.get(), weaves)
         val worse = closed.paid - state.paid
         // Damaged, never broken by it.
         if (worse > 0) stack.damageValue = minOf(stack.maxDamage - 1, stack.damageValue + (stack.maxDamage * CLOSING_DAMAGE * worse).toInt())
-        sound(player, at, if (lattice.isSound(closed)) SoundEvents.ANVIL_USE else SoundEvents.ANVIL_LAND, 1.3f)
-        return true
+        sound(level, at, if (lattice.isSound(closed)) SoundEvents.ANVIL_USE else SoundEvents.ANVIL_LAND, 1.3f)
     }
 
     /** What digging one block with [stack] does to [player], by its flaws. */

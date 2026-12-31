@@ -129,6 +129,20 @@ class ArtsTest {
     }
 
     @Test
+    fun Lattice_CostsMoreToHoldOpenWithMoreInIt() {
+        val nodes = (0..5).map { LatticeNode(Identifier.fromNamespaceAndPath("test", "n$it"), a, emptyList(), emptyMap(), emptyMap()) }
+        val lattice = Lattice(nodes, 6)
+        assertEquals(0, lattice.upkeep(LatticeState(open = true), 0), "looking")
+        val states = nodes.runningFold(LatticeState(open = true)) { s, n -> all(lattice, lattice.add(s, n.id).second) }.drop(1)
+        assertEquals(listOf(1, 1, 2, 2, 2, 3), states.map { lattice.upkeep(it, 0) })
+        assertEquals(listOf(0, 0, 1, 1, 1, 2), states.map { lattice.upkeep(it, Lattice.STEADIED_PER_UPKEEP) })
+        assertEquals(0, lattice.upkeep(lattice.add(LatticeState(open = true), nodes[0].id, free = true).second, 0), "creative")
+        val starved = generateSequence(states[0]) { lattice.hold(it, false).takeIf { s -> s != it } }.toList()
+        assertEquals(Lattice.STARVES_AT, starved.count { it.open }, "then it closes")
+        assertEquals(LatticeState(listOf(nodes[0].id), rushed = Lattice.STARVES_AT), starved.last())
+    }
+
+    @Test
     fun Lattice_DrawsOneThingAtATimeAndWaits() {
         val cost = Materials(mapOf(a to 4), mapOf("Industry" to 2))
         val lattice = Lattice(listOf(LatticeNode(b, b, emptyList(), emptyMap(), emptyMap(), cost = cost)), 1)

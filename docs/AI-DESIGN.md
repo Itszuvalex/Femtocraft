@@ -25,7 +25,7 @@ table and the marks differ. To see one, search for its mark.
 | `arts-risk` | How risky an integration is, what raises and lowers it, and that the riskier it is, the larger the share of slips that are monumental | That a failure uses up the catalysts, and a monumental one destroys the item |
 | `arts-items` | The six integrations and their costs: Capillary Bucket, Wary Lantern, hive core shell, self-mending, wall grip, luminous eyes | That results are magical items, armour and tools, or make other things such as hive cores easier |
 | `arts-technology` | The Nanite Arts technology and its place in the tree | |
-| `arts-lattice` | The first draft of the open, modify, close puzzle: its nodes, numbers, room, infusing speed and haste, flaws and text, and the swift and keen edges | That it is a puzzle inside the item with nodes like a tech tree, that rushing or closing badly is how it fails (flaws rather than losing the item), and that the same item always has the same tree |
+| `arts-lattice` | The first draft of the open, modify, close puzzle: its nodes, numbers, room, infusing speed and haste, what holding it open costs (nanites, how many, heat, closing itself, crystals sparing them), flaws and text, and the swift and keen edges | That it is a puzzle inside the item with nodes like a tech tree, that rushing or closing badly is how it fails (flaws rather than losing the item), and that the same item always has the same tree |
 | `core-eating` | What eating a core gives back | Eating a core to recycle it |
 | `host-body` | How many Archive nanites a host keeps, how fast they grow back, the hunger | The player as host of tier 0 nanites |
 | `archive-research` | The Archive's research speed, points per nanite, reach | One research focus per team |

@@ -927,10 +927,15 @@ a node tells about it, using it adds it; using the item opens it, sneaking close
 
 Built for that (`Infusion`, `Lattice.infuse`): one thing every 8 ticks, all kinds evenly. If something runs out the node waits. This replaces the
 three seconds each node took to settle: haste is now picking a node while others are still being drawn in, which leaves heat, and a fourth at
-once shatters the item. Closing loses what is only partly in and leaves its heat. Taking the open item off keeps it.
+once shatters the item. Closing loses what is only partly in and leaves its heat. Taking the open item off keeps it, but heats it up (below).
 
 - Next: an item must not stay open for free. Looking is fine, but holding it open drains something (power, heat); progress and
   additions to the table let weaker items be held open, while later items have a time limit.
+
+Built for that (`Holding`, `Lattice.upkeep`, `Lattice.hold`): from the first node picked, every 10 s the bench takes one nanite of the most plentiful
+kind from the ports, and one more for every three nodes. Without them the item gains a heat each time and closes itself as it is after the fifth in a row.
+Every two blocks of `femtocraft:steadies_integration` near the bench spare one nanite, down to none. Taking it off unfinished leaves one heat, or it
+would be a free pause. OPEN: nanites or power (`Supply.hold` is the one place to change), and the time limit of later items, which have no trees yet.
 
 First draft built (`Lattices`, AI-DESIGN `arts-lattice`): one hand-placed tree for every pickaxe, on the screen of the
 integration bench (`IntegrationBench.kt`, nine frames; anyone can put an item on it or take it off, also while it is open). Abilities add heat and

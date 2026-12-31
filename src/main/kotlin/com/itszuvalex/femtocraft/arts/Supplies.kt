@@ -92,6 +92,17 @@ class Supply(private val stores: List<MicrostructureStore>, private val nanites:
         return true
     }
 
+    /**
+     * Takes [amount] nanites to hold an item open, shown flowing [to] it: any kind, always from the one there is most of, so that rare ones
+     * last. The one place that says what holding costs. @return Whether there were enough; if not, nothing is taken.
+     */
+    // AI-DESIGN: arts-lattice
+    fun hold(level: ServerLevel, amount: Int, to: Vec3): Boolean {
+        if (!canHold(available, amount)) return false
+        repeat(amount) { take(level, Materials(nanites = mapOf(available.nanites.maxBy { it.value }.key to 1)), to) }
+        return true
+    }
+
     /** Shows [cost] flowing [to] where it is used from wherever there is some, without taking any. */
     fun show(level: ServerLevel, cost: Materials, to: Vec3) {
         val microstructures = Microstructures.REGISTRY.of(level.registryAccess())
@@ -102,6 +113,9 @@ class Supply(private val stores: List<MicrostructureStore>, private val nanites:
     }
 
     companion object {
+        /** Whether [available] is enough to hold an item open for [amount]. */
+        fun canHold(available: Materials, amount: Int): Boolean = available.nanites.values.sum() >= amount
+
         /** What is within [radius] blocks of [center] in every direction. */
         fun near(level: Level, center: BlockPos, radius: Int): Supply = Supply(
             MicrostructureStore.near(level, center, radius),

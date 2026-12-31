@@ -49,8 +49,9 @@ class BenchState(onChanged: Runnable) : IMultiblockState {
     }
 
     override fun onBreak(level: ILevel, anchor: BlockPos, brokenAt: BlockPos) {
-        val stack = slot.get(0).toMinecraft()
-        if (!stack.isEmpty) Block.popResource(level.toMinecraft(), anchor.offset(1, 1, 1), stack.copy())
+        val stack = slot.get(0).toMinecraft().copy()
+        Lattices.letGo(stack)
+        if (!stack.isEmpty) Block.popResource(level.toMinecraft(), anchor.offset(1, 1, 1), stack)
     }
 
     override fun serialize(output: ValueOutput) = slot.serialize(output.child("Item"))
@@ -74,6 +75,10 @@ class IntegrationBenchBlockEntity(pos: BlockPos, state: BlockState) :
     var available: Materials = Materials.NONE
         private set
 
+    /** On the home block, both sides, while the item is open: how many blocks nearby help to hold it open ([ArtsContent.STEADIES]). */
+    var steadied: Int = 0
+        private set
+
     init {
         addFrameMachineFragments("block.femtocraft.integration_bench") { id, inv -> LatticeMenu(id, inv, this) }
         fragList.addInternalFragment(FragData("Shown", setOf(NBTSerializationScope.DESCRIPTION),
@@ -81,11 +86,13 @@ class IntegrationBenchBlockEntity(pos: BlockPos, state: BlockState) :
                 if (isHome) {
                     o.store("Item", ItemStack.OPTIONAL_CODEC, state()?.slot?.get(0)?.toMinecraft() ?: ItemStack.EMPTY)
                     if (available != Materials.NONE) o.store("Available", Materials.CODEC, available)
+                    if (steadied > 0) o.putInt("Steadied", steadied)
                 }
             },
             { _, i ->
                 shown = i.read("Item", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY)
                 available = i.read("Available", Materials.CODEC).orElse(Materials.NONE)
+                steadied = i.getIntOr("Steadied", 0)
             }))
     }
 
@@ -105,14 +112,29 @@ class IntegrationBenchBlockEntity(pos: BlockPos, state: BlockState) :
 
     /** Looks at what is around, on the home block. @return Whether that changed. */
     private fun look(): Boolean {
-        val now = if (Lattices.state(stack()).open) supply().available else Materials.NONE
-        return (now != available).also { available = now }
+        val open = Lattices.state(stack()).open
+        val now = if (open) supply().available else Materials.NONE
+        val steady = if (open) steadying() else 0
+        return (now != available || steady != steadied).also {
+            available = now
+            steadied = steady
+        }
     }
+
+    private fun steadying(): Int {
+        val level = level!!
+        val r = REACH + 1
+        val middle = middle()
+        return BlockPos.betweenClosed(middle.offset(-r, -r, -r), middle.offset(r, r, r)).count { level.isLoaded(it) && level.getBlockState(it).`is`(ArtsContent.STEADIES) }
+    }
+
+    private fun middle(): BlockPos = blockPos.subtract(part.membership?.offset ?: BlockPos.ZERO).offset(1, 0, 1)
 
     override fun serverTick() {
         if (!isHome) return
         val now = level!!.gameTime
         if (now % Lattice.INFUSE_TICKS == 0L) infuse()
+        if (now % Lattice.HOLD_TICKS == 0L) hold()
         if (now % LOOK_TICKS == 0L && look()) markDirtyAndSync()
     }
 
@@ -141,7 +163,7 @@ class IntegrationBenchBlockEntity(pos: BlockPos, state: BlockState) :
     fun open(player: ServerPlayer): Boolean = work { Lattices.open(player, it, center()) }
 
     /** What it can use now: what is within [REACH] blocks of its edges. */
-    fun supply(): Supply = Supply.near(level!!, blockPos.subtract(part.membership?.offset ?: BlockPos.ZERO).offset(1, 0, 1), REACH + 1)
+    fun supply(): Supply = Supply.near(level!!, middle(), REACH + 1)
 
     /** Picks the node [id] to be drawn into the item, for [player] and out of what is around the bench. */
     fun add(player: ServerPlayer, id: Identifier): Added = work { Lattices.add(player, it, id, center(), supply()) }
@@ -153,13 +175,21 @@ class IntegrationBenchBlockEntity(pos: BlockPos, state: BlockState) :
         return work { Lattices.infuse(level, it, center(), supply()) }
     }
 
+    /** Pays for keeping an item that is being worked on open a while longer; if nothing can, it suffers. @return Whether that changed the item. */
+    fun hold(): Boolean {
+        val level = level as? ServerLevel ?: return false
+        if (Lattices.state(stack()).holding == null) return false
+        return work { stack -> Lattices.hold(level, stack, center(), steadying()) { supply().hold(level, it, center()) } }
+    }
+
     /** Closes the item. */
     fun close(player: ServerPlayer): Boolean = work { Lattices.close(player, it, center()) }
 
-    /** Hands [player] the item, open or not. */
+    /** Hands [player] the item, open or not; one still being worked on heats up. */
     fun take(player: Player) {
         val stack = stack().copy()
         if (stack.isEmpty) return
+        Lattices.letGo(stack)
         set(ItemStack.EMPTY)
         if (player.mainHandItem.isEmpty) player.setItemInHand(InteractionHand.MAIN_HAND, stack) else player.inventory.placeItemBackInInventory(stack)
         level?.playSound(null, blockPos, SoundEvents.ITEM_FRAME_REMOVE_ITEM, SoundSource.BLOCKS, 1f, .8f)
@@ -230,6 +260,7 @@ class LatticeMenu(containerId: Int, inventory: Inventory, be: IntegrationBenchBl
     FemtoMenu<IntegrationBenchBlockEntity>(ArtsContent.LATTICE_MENU.get(), containerId, inventory, be) {
     /** What there is around the bench to pay with. */
     val available: Materials get() = blockEntity?.home()?.available ?: Materials.NONE
+    val steadied: Int get() = blockEntity?.home()?.steadied ?: 0
 
     fun stack(): ItemStack = blockEntity?.stack() ?: ItemStack.EMPTY
 

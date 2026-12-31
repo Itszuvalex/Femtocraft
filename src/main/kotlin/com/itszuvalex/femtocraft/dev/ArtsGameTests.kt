@@ -14,6 +14,7 @@ import com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity
 import com.itszuvalex.femtocraft.arts.IntegrationTableBlockEntity
 import com.itszuvalex.femtocraft.arts.Added
 import com.itszuvalex.femtocraft.arts.Integrations
+import com.itszuvalex.femtocraft.arts.Lattice
 import com.itszuvalex.femtocraft.arts.LatticeState
 import com.itszuvalex.femtocraft.arts.Lattices
 import com.itszuvalex.femtocraft.arts.Strain
@@ -105,6 +106,7 @@ object ArtsGameTests {
         DevGameTests.test("pickaxe_is_opened_worked_on_and_closed", body = ::lattice)
         DevGameTests.test("rushing_a_lattice_leaves_flaws_then_shatters_it", body = ::rushes)
         DevGameTests.test("bench_draws_on_ports", body = ::benchDraws)
+        DevGameTests.test("holding_an_item_open_takes_nanites", body = ::benchHoldsOpen)
         DevGameTests.test("bench_is_worked_by_hand_in_reach", body = ::benchByHand)
         DevGameTests.test("self_mending_item_repairs_itself", body = ::mends)
         DevGameTests.test("capillary_bucket_fills_and_pours", body = ::bucket)
@@ -744,6 +746,49 @@ object ArtsGameTests {
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack(Items.STICK))
         helper.assertTrue(com.itszuvalex.femtocraft.arts.LatticeMenu(1, player.inventory, bench).handleAction(player, com.itszuvalex.femtocraft.arts.LatticeMenu.ACTION_CLOSE, 0), "it closes")
         helper.assertTrue(bench.stack().isEmpty && player.inventory.contains { it.`is`(Items.IRON_PICKAXE) && Lattices.state(it).nodes == listOf(veins) && !Lattices.state(it).open }, "closing hands it over")
+        leave(helper, player)
+        helper.succeed()
+    }
+
+    /** Looking is free; from the first node on it takes nanites, then heats up and closes itself. */
+    private fun benchHoldsOpen(helper: GameTestHelper) {
+        val (player, team) = host(helper)
+        TechTree.unlock(helper.level.server, team, ARTS)
+        val bench = bench(helper, ItemStack(Items.IRON_PICKAXE))
+        val tanks = stockBench(helper).second.map { it.naniteTank }
+        fun held() = tanks.sumOf { it.amount }
+        fun state() = Lattices.state(bench.stack())
+        bench.open(player)
+        val all = held()
+        helper.assertTrue(!bench.hold() && held() == all, "looking is free")
+        val veins = id("copper_veins")
+        bench.add(player, veins)
+        infuse(bench)
+        val before = held()
+        bench.hold()
+        helper.assertValueEqual(held(), before - 1, "one nanite holds it")
+        helper.assertValueEqual(tanks[0].amount, 48, "of the kind there is most of")
+        helper.assertValueEqual(state().rushed, 0, "heat while it is held")
+        val steady = BlockPos(0, 1, 5)
+        repeat(2) { helper.setBlock(steady.above(it), Blocks.AMETHYST_CLUSTER) }
+        bench.hold()
+        helper.assertValueEqual(held(), before - 1, "crystals nearby hold it alone")
+        repeat(2) { helper.setBlock(steady.above(it), Blocks.AIR) }
+        for (tank in tanks) for (stack in tank.contents().toList()) tank.drain(stack, true)
+        helper.assertTrue(bench.hold() && state().open && state().rushed == 1, "heat without nanites")
+        tanks[1].fill(NaniteStack("Growth", 1), true)
+        bench.hold()
+        helper.assertTrue(state().rushed == 1 && state().holding?.starved == 0, "saved in time")
+        // Leaving the bench is no way to pause for free.
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY)
+        bench.take(player)
+        helper.assertValueEqual(Lattices.state(player.mainHandItem).rushed, 2, "heat after letting go")
+        bench.set(player.mainHandItem.copy())
+        repeat(Lattice.STARVES_AT) { helper.assertTrue(bench.hold(), "it starves") }
+        helper.assertTrue(!state().open && state().nodes == listOf(veins) && !bench.hold(), "it closed itself")
+        helper.assertValueEqual(Lattices.flaw(bench.stack(), Strain.HEAT), 2 + Lattice.STARVES_AT - 2, "flaw left")
+        bench.open(player)
+        helper.assertTrue(!bench.hold() && state().rushed == 2 + Lattice.STARVES_AT, "looking into it again is free")
         leave(helper, player)
         helper.succeed()
     }
