@@ -61,6 +61,7 @@ class NaniteBoost(val archetype: String, private val onChanged: Runnable) : Valu
     }
 
     companion object {
+        // AI-DESIGN: machine-links
         const val CAPACITY = 50
 
         /** Ticks of a job's usual length that one nanite is enough for: a minute. A first guess. */

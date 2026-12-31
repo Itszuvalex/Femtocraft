@@ -1,0 +1,11 @@
+{
+  "archetype": "Archive",
+  "prerequisites": [
+    "femtocraft:archive/long_tether"
+  ],
+  "cost": 3,
+  "icon": "minecraft:ender_pearl",
+  "effects": {
+    "femtocraft:host_reach": 8
+  }
+}

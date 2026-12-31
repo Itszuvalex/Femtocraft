@@ -41,6 +41,7 @@ data class HiveSubject @JvmOverloads constructor(
     fun isStudiedBy(archetype: String): Boolean = studiedBy.any { it.equals(archetype, ignoreCase = true) }
 
     companion object {
+        // AI-DESIGN: hive-numbers
         const val DEFAULT_STUDY_TIME = 600
 
         @JvmField

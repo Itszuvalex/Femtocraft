@@ -137,6 +137,7 @@ class SwarmClusterBlock(properties: BlockBehaviour.Properties) : FemtoEntityBloc
         (blockEntity as? SwarmClusterBlockEntity)?.experience ?: 0
 
     companion object {
+        // AI-DESIGN: swarm-numbers
         /** How far from its hive a swarm settles. */
         const val RADIUS = 4
 

@@ -210,6 +210,7 @@ class AtmosphericChargingBaseBlockEntity(pos: BlockPos, state: BlockState) : Fem
 
         /** The alpha's `maxAddonsSupported`, counting coils: the capacitor may still cap the pole above the last. */
         const val MAX_COILS = 10
+        // AI-DESIGN: lightning
         const val STRIKE_POWER = 1000.0
 
         /** One in this many ticks, during a thunderstorm: about once a minute. */

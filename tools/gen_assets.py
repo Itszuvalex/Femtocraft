@@ -442,6 +442,7 @@ LANG = {
     "multiblock.femtocraft.nanite_vault": "Nanite Vault",
     "multiblock.femtocraft.archive": "Archive",
     "archive.femtocraft.contact.title": "WE ARE THE ARCHIVE",
+    # AI-DESIGN: flavour-text
     "archive.femtocraft.contact": "Something old and broken settles behind your eyes. It hums, and the dust it brought hums with it.",
     "archive.femtocraft.researched": "The Archive remembers: %s",
     "archive.femtocraft.team_changed": "Your Archives (%s) now research for %s.",
@@ -483,6 +484,7 @@ LANG = {
     "gui.femtocraft.host.not_host": "You are not a nanite host. Touch a crystal cluster with a bare hand to let the Archive in.",
     "gui.femtocraft.host.not_host.short": "not a host",
     "gui.femtocraft.host.excludes": "Only one of this and:",
+    "gui.femtocraft.host.excluded": "Ruled out by %s",
     "gui.femtocraft.host.hive_only": "A hive grows this by itself, once your team has these aspects. Nothing to click",
     "gui.femtocraft.host.hive_only.short": "Grown by hives",
     "gui.femtocraft.host.taught": "A hive learns this by itself, from studying something rare. Nothing to click",
@@ -506,6 +508,7 @@ LANG = {
     "gui.femtocraft.host.body.reach": "Reach for machines",
     "gui.femtocraft.host.body.tank": "Tank capacity",
     "gui.femtocraft.host.body.research": "Research per nanite",
+    "gui.femtocraft.host.body.research_rate": "Research speed",
     "gui.femtocraft.chip.face": "In the conduit's %s face",
     "tooltip.femtocraft.chip.item": "Buffer: %s",
     "tooltip.femtocraft.chip.flops": "Flops: %s/%s",
@@ -751,6 +754,7 @@ def smelting(ingredient, result, xp=0.1):
 
 # v3's assets/femtocraft/recipes/*.json and FemtoRecipes smelting, translated to 26.1 ids and recipe formats.
 RECIPES = {
+    # AI-DESIGN: recipes
     "wrench": shaped(["I I", " I ", " I "], {"I": "minecraft:iron_ingot"}, f"{NS}:wrench"),
     # FemtoRecipes.addSmeltingRecipes (dusts; the ore blocks are added with the cyber area)
     "smelting/riftiron_ingot_from_dust": smelting(f"{NS}:riftiron_dust", f"{NS}:riftiron_ingot_devoid"),
@@ -770,6 +774,7 @@ RECIPES = {
     "basic_circuit": shaped(["NRN", "SIS"], {"N": f"{NS}:nanoweave_thread", "R": "minecraft:redstone", "S": f"{NS}:substrate", "I": "minecraft:iron_ingot"}, f"{NS}:basic_circuit"),
     "crystal_battery": shaped([" R ", "ICI", "DCD"], {"R": f"{NS}:cyberleaf", "I": "minecraft:iron_ingot", "C": f"{NS}:crackling_dust", "D": f"{NS}:riftiron_ingot_devoid"}, f"{NS}:crystal_battery"),
     "energy_regulator": shaped(["LIL", "ICI", "LIL"], {"L": f"{NS}:cyberleaf", "I": "minecraft:iron_ingot", "C": f"{NS}:crackling_dust"}, f"{NS}:energy_regulator"),
+    # AI-DESIGN: recipes
     "atmospheric_charging_base": shaped(["SCS", "IFI", "SRS"], {"S": f"{NS}:nanoweave_sheet", "C": f"{NS}:basic_circuit", "I": "minecraft:iron_ingot", "F": f"{NS}:frame", "R": f"{NS}:energy_regulator"}, f"{NS}:atmospheric_charging_base"),
     "atmospheric_charging_coil": shaped([" I ", "CRC", " I "], {"I": "minecraft:iron_ingot", "C": "minecraft:copper_ingot", "R": "minecraft:redstone"}, f"{NS}:atmospheric_charging_coil", 2),
     "atmospheric_charging_capacitor": shaped(["CRC", "RBR", "CRC"], {"C": "minecraft:copper_ingot", "R": "minecraft:redstone", "B": f"{NS}:crystal_battery"}, f"{NS}:atmospheric_charging_capacitor"),
@@ -1136,6 +1141,7 @@ def configurator_item():
 # hive technologies (<archetype>_hives) let Archive cores found that archetype (host/NaniteArchetypes.kt); the rest gate
 # nothing yet, and their unlocks are to be re-pointed at v3 machines.
 TECH_TREE = f"{NS}:archive"
+# AI-DESIGN: technology-costs
 TECH_LEVELS = {
     # level: (cost in research points, icon)
     "macro": (20, "minecraft:book"),
@@ -1147,6 +1153,7 @@ TECH_LEVELS = {
 }
 TECH_UNLOCKED_BY_DEFAULT = {"macroscopic_structures"}
 # Placeholder items to hand in at an Archive (ItszuLib DECISIONS D13 addendum) and rewards, to try the mechanism.
+# AI-DESIGN: technology-items
 TECH_EXTRAS = {
     "scientific_theory": {"items": [("minecraft:book", 1), ("minecraft:paper", 8)], "rewards": [(f"{NS}:codex", 1)]},
     "algorithms": {"items": [(f"{NS}:micro_logic_core", 1)], "rewards": [(f"{NS}:micro_logic_core", 2)]},
@@ -1195,6 +1202,7 @@ TALENT_STATS = {
     "host_reach": "Reach for machines",
     "tank_capacity": "Tank capacity",
     "research_per_nanite": "Research per nanite",
+    "research_rate": "Research speed",
     "work_speed": "Machine speed",
     "nanite_cost": "Nanites used",
     "link_capacity": "Machines supported",
@@ -1207,27 +1215,40 @@ TALENT_STATS = {
 }
 
 # Talents (data/femtocraft/femtocraft/talent/<archetype>/<id>.json): archetype, prerequisites, cost, icon, effects,
-# name, description. First-guess numbers, to tune in play.
+# exclusive group (None for none), name, description. First-guess numbers, to tune in play. The first step of a bigger
+# tree; what is still to come is in docs/DECISIONS.md D28.
+# AI-DESIGN: archive-talents
 TALENTS = {
-    "archive/deep_reservoir": ("Archive", [], 1, "minecraft:glass_bottle", {"regen_cap": 10},
+    "archive/deep_reservoir": ("Archive", [], 1, "minecraft:glass_bottle", {"regen_cap": 10}, None,
                                "Deep Reservoir", "Your body keeps more Archive nanites stocked."),
-    "archive/quickened_breeding": ("Archive", [], 1, "minecraft:sugar", {"regen_speed": 0.25},
+    "archive/quickened_breeding": ("Archive", [], 1, "minecraft:sugar", {"regen_speed": 0.25}, None,
                                    "Quickened Breeding", "Your body breeds Archive nanites faster."),
-    "archive/frugal_metabolism": ("Archive", ["archive/quickened_breeding"], 1, "minecraft:bread", {"regen_hunger": -0.3},
+    "archive/frugal_metabolism": ("Archive", ["archive/quickened_breeding"], 1, "minecraft:bread", {"regen_hunger": -0.3}, None,
                                   "Frugal Metabolism", "Breeding a nanite costs you less food."),
-    "archive/long_tether": ("Archive", ["archive/deep_reservoir"], 1, "minecraft:lead", {"host_reach": 4},
+    "archive/long_tether": ("Archive", ["archive/deep_reservoir"], 1, "minecraft:lead", {"host_reach": 4}, None,
                             "Long Tether", "Machines can draw your nanites from further away."),
-    "archive/expanded_vessel": ("Archive", ["archive/deep_reservoir"], 2, "minecraft:chest", {"tank_capacity": 100},
+    "archive/expanded_vessel": ("Archive", ["archive/deep_reservoir"], 2, "minecraft:chest", {"tank_capacity": 100}, None,
                                 "Expanded Vessel", "You can carry more nanites of every kind."),
-    "archive/dense_thought": ("Archive", ["archive/quickened_breeding"], 2, "minecraft:book", {"research_per_nanite": 5},
+    "archive/dense_thought": ("Archive", ["archive/quickened_breeding"], 2, "minecraft:book", {"research_per_nanite": 5}, None,
                               "Dense Thought", "More of the Archive's mind works through you: an Archive you feed gets more research from each nanite."),
     "archive/archival_mind": ("Archive", ["archive/dense_thought", "archive/long_tether"], 3, "minecraft:enchanted_book",
-                              {"regen_cap": 10, "research_per_nanite": 5},
+                              {"regen_cap": 10, "research_per_nanite": 5}, None,
                               "Archival Mind", "The Archive settles into you: more nanites stocked, and each worth more to an Archive."),
+    "archive/deep_thought": ("Archive", ["archive/dense_thought"], 5, "minecraft:lapis_lazuli", {"research_per_nanite": 5, "regen_cap": -10}, "archive_thought",
+                             "Deep Thought", "Fewer nanites, each holding more of the Archive's mind."),
+    "archive/flash_of_insight": ("Archive", ["archive/dense_thought"], 5, "minecraft:glowstone_dust", {"research_rate": 1.0}, "archive_thought",
+                                 "Flash of Insight", "It comes to you all at once: an Archive you feed researches faster, and uses your nanites faster."),
+    "archive/fever": ("Archive", ["archive/frugal_metabolism"], 5, "minecraft:blaze_powder", {"regen_speed": 0.5, "regen_hunger": 0.25}, "archive_metabolism",
+                      "Fever", "Your body runs hot: it breeds nanites much faster, and each one costs you more food."),
+    "archive/long_fast": ("Archive", ["archive/frugal_metabolism"], 5, "minecraft:dried_kelp", {"regen_hunger": -0.3, "regen_cap": 10}, "archive_metabolism",
+                          "Long Fast", "The Archive learns to live on almost nothing, and more of it stays."),
+    "archive/far_tether": ("Archive", ["archive/long_tether"], 3, "minecraft:ender_pearl", {"host_reach": 8}, None,
+                           "Far Tether", "Machines can draw your nanites from much further away."),
 }
 
 
 # Aspects (data/femtocraft/femtocraft/aspect/<id>.json, hive/Aspects.kt): color, icon, name, description.
+# AI-DESIGN: aspects
 ASPECTS = {
     "growth": ("#5AD25A", "minecraft:wheat_seeds", "Growth", "What makes a thing get bigger."),
     "harvest": ("#E6C84B", "minecraft:wheat", "Harvest", "What a plant gives away."),
@@ -1267,6 +1288,7 @@ def mc(*ids):
 # Hive subjects (data/femtocraft/femtocraft/hive_subject/<archetype>/<id>.json, hive/HiveSubjects.kt): what they match,
 # their aspects, and the rest. A direct match beats a tag, so the tag entries catch what has no entry of its own (other
 # mods' crops, say). First guesses. Utility and Military have no subjects until what founds them is chosen (D29).
+# AI-DESIGN: hive-subjects
 HIVE_SUBJECTS = {
     "growth/wheat": ({"blocks": mc("wheat")}, {"growth": 1, "harvest": 1}, founding("Growth")),
     "growth/carrots": ({"blocks": mc("carrots")}, {"growth": 1, "harvest": 1}, founding("Growth")),
@@ -1323,6 +1345,7 @@ HIVE_SUBJECTS = {
 
 # What hives breed their nanites from, by archetype (data/femtocraft/femtocraft/hive_food): items, and nanites from one of
 # them. Energy hives draw power instead. First guesses.
+# AI-DESIGN: hive-foods
 HIVE_FOODS = {
     "growth/scraps": ("Growth", {"item_tags": ["c:seeds", "minecraft:saplings", "minecraft:leaves"]}, 1),
     "growth/plants": ("Growth", {"item_tags": ["c:crops", "minecraft:small_flowers"], "items": mc("torchflower", "kelp", "bamboo", "vine", "sweet_berries", "brown_mushroom", "red_mushroom")}, 2),
@@ -1338,6 +1361,7 @@ HIVE_FOODS = {
 # Talents of hive cores (the same files as TALENTS): archetype, prerequisites, icon, effects, aspects (None for a taught
 # talent, which a rare subject above teaches), exclusive group (None for none), name, description. First guesses:
 # Growth and Fauna have trees, Industry and Energy stubs.
+# AI-DESIGN: hive-talents
 HIVE_TALENTS = {
     "growth/quick_harvest": ("Growth", [], "minecraft:iron_hoe", {"work_speed": 0.1}, {"growth": 1, "harvest": 1}, None,
                              "Quick Harvest", "Linked machines work a little faster."),
@@ -1450,9 +1474,11 @@ def talents(lang):
         write(os.path.join(folder, f"{key}.json"), obj)
         lang[f"talent.{NS}.{key.replace('/', '.')}"] = name
         lang[f"talent.{NS}.{key.replace('/', '.')}.desc"] = desc
-    for key, (archetype, pre, cost, icon, effects, name, desc) in TALENTS.items():
+    for key, (archetype, pre, cost, icon, effects, group, name, desc) in TALENTS.items():
         obj = {"archetype": archetype, "prerequisites": [f"{NS}:{p}" for p in pre], "cost": cost, "icon": icon,
                "effects": {f"{NS}:{stat}": amount for stat, amount in effects.items()}}
+        if group:
+            obj["exclusive_group"] = group
         write(os.path.join(folder, f"{key}.json"), obj)
         lang[f"talent.{NS}.{key.replace('/', '.')}"] = name
         lang[f"talent.{NS}.{key.replace('/', '.')}.desc"] = desc

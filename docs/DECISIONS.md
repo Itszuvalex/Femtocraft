@@ -554,6 +554,26 @@ stack's `strain`, `v` and `talents` are ignored, and tanks merge stacks of one a
 hives come with the hives (L1).
 
 
+**A bigger Archive tree** (maintainer, 2026-12-31: accepted as a placeholder). There are 61 points to earn and the seven
+starter talents cost 11, so the tree grows to 21 talents in three branches (mind, body, hive), of which a host can hold at
+most 60 points' worth. The either/or pairs are exclusive groups, which the host screen now draws. Resets stay free. All of
+it is AI-made (mark `archive-talents`, [AI-DESIGN](AI-DESIGN.md)).
+
+- **Built (step 1):** Deep Thought (5; +5 research per nanite, 10 fewer stocked) or Flash of Insight (5; Archives spend the
+  host's points twice as fast, the new `LINK` stat `research_rate`), after Dense Thought. Fever (5; +50% breeding, +25%
+  hunger) or Long Fast (5; -30% hunger, +10 stocked), after Frugal Metabolism. Far Tether (3; +8 reach), after Long Tether.
+- **Step 2:** Machine Dreams (6, after Archival Mind; computed research costs 150 FLOPS a point near the host), Kept Colony
+  (6, after Expanded Vessel; keep half your nanites on death), Founder's Touch (3, after Long Tether; a core shell takes 35
+  nanites, still more than eating the core gives back). Final talents, one of the group (10 each): Unbroken Line (after
+  Machine Dreams; Archives draw from the host anywhere in the dimension) and Mending Swarm (after Kept Colony; +25%
+  breeding, and a nanite heals half a heart when hurt).
+- **Step 3**, once machines other than Archives can draw from a host: Many Hands (5; two more machines at once) or Strong
+  Hand (5; they work 25% faster), after Far Tether; Light Touch (6, after Far Tether; they use 20% fewer nanites); and the
+  third final talent, Walking Hive (10, after Light Touch; they keep the host's talents for a minute after the host leaves).
+
+An Archive spends at most 5 points a second from nanites (10 with Flash of Insight); the fastest steady host in this tree
+makes 5.
+
 ## D29. Nanite hives: discovery, aspects, strains as builds, swarming — OPEN (proposal, maintainer, 2026-10-09)
 
 The maintainer is not sold on talent points spent in a tree (D28) as how nanites improve, and proposed hives in the

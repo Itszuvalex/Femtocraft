@@ -1,0 +1,13 @@
+{
+  "archetype": "Archive",
+  "prerequisites": [
+    "femtocraft:archive/frugal_metabolism"
+  ],
+  "cost": 5,
+  "icon": "minecraft:blaze_powder",
+  "effects": {
+    "femtocraft:regen_speed": 0.5,
+    "femtocraft:regen_hunger": 0.25
+  },
+  "exclusive_group": "archive_metabolism"
+}

@@ -1,0 +1,12 @@
+{
+  "archetype": "Archive",
+  "prerequisites": [
+    "femtocraft:archive/dense_thought"
+  ],
+  "cost": 5,
+  "icon": "minecraft:glowstone_dust",
+  "effects": {
+    "femtocraft:research_rate": 1.0
+  },
+  "exclusive_group": "archive_thought"
+}

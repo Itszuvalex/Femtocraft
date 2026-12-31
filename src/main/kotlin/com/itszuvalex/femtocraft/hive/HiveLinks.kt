@@ -80,6 +80,7 @@ class LinkBook(links: Collection<HiveLink> = emptyList()) {
 
     private fun filtered(keep: (HiveLink) -> Boolean): LinkBook = links.filter(keep).let { if (it.size == links.size) this else LinkBook(it) }
 
+    // AI-DESIGN: machine-links
     /** The links to [hive] that it supports: the first [capacity] of those within [range] of it. */
     fun supported(hive: GlobalPos, range: Double, capacity: Int): List<HiveLink> = to(hive).filter { inRange(hive, it.machine, range) }.take(capacity)
 
@@ -256,6 +257,7 @@ class FragHiveLinks(
         look()
     }
 
+    // AI-DESIGN: machine-links
     /** Links whatever needs a hive to the nearest with room. */
     fun look() {
         val pos = pos() ?: return
