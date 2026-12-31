@@ -962,7 +962,7 @@ animated machine, so the lit machines' colour layer is now drawn by `FemtoRender
 - The side configuration panel's 3D view draws block models only, so the lit machines add their colour layer to it
   through ItszuLib's `BlockSceneBlock.registerExtra` (the colour of the moment it opens).
 
-## D33. Power tiers and wired storage: the Micro Cube and Nano Cube — DECIDED (maintainer, 2026-12-31; numbers and costs proposed)
+## D33. Power tiers, wired storage and the gates between wired and wireless power — DECIDED (maintainer, 2026-12-31; numbers and costs proposed)
 
 **Power tiers** (maintainer): tier 0 is crystal mounts with raw crystals, tier 1 manufactured crystals, tier 2 wired
 power, and tier 3 Femtocraft's own replacement for the crystal mount, a drop-in with the crystal included. The 2020 v3
@@ -989,6 +989,22 @@ and draws on them when it runs short (`PowerStorageNodeType.STORAGE`); storage n
   holds 10,000 now), transfer rates (200 and 5,000 a tick), the Nano Cube's materials, and the recipes, including the
   crystal power conduit's, which had none. Neither cube is behind research.
 
-**Not built yet** (maintainer's plan): blocks that join wired and wireless networks. Two one-way gates (wired into
-wireless, and wireless into wired), each a full wireless node, and a much more expensive block that balances the two,
-kept near half charge.
+**Gates between wired and wireless power** (`power/PowerGates.kt`): two separate one-way blocks (maintainer). The **Power
+Pedestal** sends wired power into the wireless network, and the **Power Sink** draws wireless power into the wired one. Each is
+a consumer on one network and a producer on the other, with one small battery (2,000, passing up to 200 a tick) between.
+
+- **Full wireless nodes** (maintainer): they link with crystal mounts and each other within 8 blocks, draw beams, and
+  machines attach to them and take their colour (they have the colour tab). Power may only move one way through them, but like
+  any node they join the networks around them. Crystal mounts still never touch wired power.
+- **They go last** (`priority` on the power nodes, ItszuLib's `Distributable.priority`): machines fill before a gate takes
+  any, and generators are emptied before a gate gives any. They do draw on storage: a sink empties crystals and storage
+  arrays into the wires, a pedestal empties power cubes into the wireless network.
+- A pedestal and a sink between the same two networks pass power round without making or losing any. That is wasteful to
+  look at but harmless; the balancing block below is the answer to wanting both ways.
+- **Conduits attach to their plates** only: the pedestal's top and bottom, the sink's bottom. An arm to an open side would
+  end in the air.
+- **Models** are v3's `power_pedestal` and `power_sink`, made for blocks it never finished. The sink's texture still had the
+  guide lines of its UV map: `gen_obj.py` fills those of its cage from the texels beside them, and draws its sphere and
+  rings in grey, as light. Which model is which gate, and the numbers and recipes, are proposed.
+
+**Not built yet** (maintainer's plan): a much more expensive block that balances the two networks, kept near half charge.

@@ -38,9 +38,25 @@ class PowerCubeScreen(menu: com.itszuvalex.femtocraft.power.PowerCubeMenu, inven
             ), gap = 5),
         ), gap = 8), 8, 18)
     }
-
-    private fun fmt0(power: Double) = "%,d".format(java.util.Locale.ROOT, Math.round(power))
 }
+
+/** A gate between wired and wireless power: which way it works, what it holds, and how much it passes a tick. */
+class PowerGateScreen(menu: com.itszuvalex.femtocraft.power.PowerGateMenu, inventory: Inventory, title: Component) :
+    FemtoScreen<com.itszuvalex.femtocraft.power.PowerGateMenu>(menu, inventory, title) {
+    override fun addComponents() {
+        fun label(text: () -> Component) = com.itszuvalex.itszulib.client.screen.Label(text, fixedWidth = 140)
+        addComponent(com.itszuvalex.itszulib.client.screen.Row(listOf(
+            powerGauge { menu.battery },
+            com.itszuvalex.itszulib.client.screen.Column(listOf(
+                label { Component.translatable(if (menu.blockEntity?.toWireless != false) "gui.femtocraft.power_gate.to_wireless" else "gui.femtocraft.power_gate.to_wired") },
+                label { Component.translatable("gui.femtocraft.power_cube.stored", fmt0(menu.battery.stored), fmt0(menu.battery.capacity)) },
+                label { Component.translatable("gui.femtocraft.power_cube.rate", fmt0(com.itszuvalex.femtocraft.power.PowerGateBlockEntity.TRANSFER_RATE)) },
+            ), gap = 5),
+        ), gap = 8), 8, 18)
+    }
+}
+
+private fun fmt0(power: Double) = "%,d".format(java.util.Locale.ROOT, Math.round(power))
 
 /**
  * The cryo-endothermal charging base: its battery, how many coils feed it and their average output.

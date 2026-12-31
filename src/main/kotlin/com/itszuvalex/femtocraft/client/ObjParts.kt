@@ -25,6 +25,12 @@ object ObjParts {
     const val NANO_CUBE_MIDDLE = 13
     fun nanoCubeLights(cell: Int) = "nano_cube_lights_$cell"
 
+    /** The gates' turning parts (PowerGates.kt): the pedestal's rods, and the sink's sphere and rings. */
+    const val PEDESTAL_RODS = "power_pedestal_rods"
+    const val SINK_SPHERE = "power_sink_sphere"
+    const val SINK_INNER_RING = "power_sink_inner_ring"
+    const val SINK_OUTER_RING = "power_sink_outer_ring"
+
     private val LIGHT_FACINGS = listOf("north", "east", "south", "west")
 
     fun sprinkler(i: Int) = "germination_chamber_sprinkler$i"
@@ -42,7 +48,7 @@ object ObjParts {
 
     fun frame(group: String) = "frame_${group.lowercase()}"
 
-    val NAMES: List<String> = listOf(MOUNT_CRYSTAL, MOUNT_BOTTOM_GRIP, MOUNT_TOP_GRIP) + LIGHT_FACINGS.map { "machine_lights_$it" } +
+    val NAMES: List<String> = listOf(MOUNT_CRYSTAL, MOUNT_BOTTOM_GRIP, MOUNT_TOP_GRIP, PEDESTAL_RODS, SINK_SPHERE, SINK_INNER_RING, SINK_OUTER_RING) + LIGHT_FACINGS.map { "machine_lights_$it" } +
         MICRO_CUBE_LIGHTS + (0..26).filter { it != NANO_CUBE_MIDDLE }.map(::nanoCubeLights) +
         (1..3).map(::sprinkler) + (1..10).map(::clusterCrystal) + FRAME_GROUPS.map(::frame)
 

@@ -219,5 +219,5 @@ status line at the top left of the HUD. Not yet checked in a client.
 - The mainframe and Archive Interface have interim glyph fronts (`FRONT_GLYPHS` in `tools/gen_assets.py`, in the v3
   fronts' style). The intended look is a full multiblock model, or several different fronts; not done yet (maintainer,
   2026-10-05). The atmospheric base stays as it is for now.
-- The other OBJs in `art/obj_models` (power pedestal, power sink, arc furnace, cyber base, furnace, large nanite hive) belong
+- The other OBJs in `art/obj_models` (arc furnace, cyber base, furnace, large nanite hive) belong
   to blocks v3 never finished; convert them with `gen_obj.py` when those blocks are built.

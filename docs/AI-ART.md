@@ -47,7 +47,8 @@ and with the 1.7.10 alpha's repository (`Itszuvalex/Femtocraft-alpha-1`):
 - **Made mechanically from original art**, so new art only needs the script run again: `block/chip_node_*.png` (cut from
   the chip items), `block/machine_lights_*.png` (the machine colour layer grown by a pixel),
   `block/obj/germination_chamber_glass.png` (v3's colour texture made transparent), `particle/*.png` (slices of v3's
-  sheet) and `models/block/obj/*.obj` (v3's models, converted by `tools/gen_obj.py`).
+  sheet) and `models/block/obj/*.obj` (v3's models, converted by `tools/gen_obj.py`),
+  `block/obj/power_sink*.png` and `block/obj/power_pedestal.png` (v3's, their guide lines and holes filled, the sink's lights in grey).
 - **Looks written as code or JSON** rather than art files: screen layouts and theme colours, the box models, and effects
   drawn by renderers.
 - **Borrowed looks**: the item vault, fluid reservoir and nanite vault wear the repositories' original textures.
