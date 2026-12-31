@@ -124,7 +124,7 @@ src/main/kotlin/com/itszuvalex/femtocraft/
 │                          femtocraft:talent, TalentStats, pure Talents rules), HostStrains (each host's strains,
 │                          talent points), HostStats, HostMenu/HostContent
 ├── hive/                  Nanite hives (DECISIONS D29): the hive (Hive.kt: block, menu), its core (HiveCore), the rules for what
-│                          to study (Hives) and for swarming (Swarms; both pure), pushed-out cores (SwarmCluster), what hives eat (HiveFoods), every claimed hive (HiveRegistry); their data: Aspects, HiveSubjects,
+│                          to study (Hives) and for swarming (Swarms; both pure), pushed-out cores (SwarmCluster), what hives eat (HiveFoods), every claimed hive (HiveRegistry), machines linked to hives (HiveLinks) and their optional nanites (NaniteBoost, MachineHives); their data: Aspects, HiveSubjects,
 │                          Discoveries (a team's discovered subjects and the aspects they give)
 ├── computation/           Computation (DECISIONS D19): ComputationConduit network (ItszuLib distribution), leaves
 │                          (FragComputationLeaf), mainframe + processors + heat, Archive Interface (FLOPS to research)
@@ -211,10 +211,10 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   `TalentStats`: `HOST` stats shape the host's body (`HostStats`: stocked Archive nanites, breeding speed and hunger,
   reach for machines, tank capacity; `NaniteHost` and `PlayerNanites` read them), `LINK` stats shape what a
   machine makes of its nanites: the host is a walking hive, so a machine they feed (`NaniteHost.drawTo`) reads
-  `HostStrains.linkStat(player, stat, archetype)` (the Archive: research per nanite). Nanites carry no talents; links
-  from machines to hives are planned (docs/PLAN-HIVES-ARTS.md, L1). Add a stat with `TalentStats.register`; add talents in data.
+  `HostStrains.linkStat(player, stat, archetype)` (the Archive: research per nanite). Nanites carry no talents; other
+  machines read them through links to hives (below). Add a stat with `TalentStats.register`; add talents in data.
   The host screen (`HostScreen`, key N, `FemtoKeys.HOST`) shows the trees, the nanites carried and the body's stats.
-- **Hive data** (DECISIONS D29, docs/PLAN-HIVES-ARTS.md; machine links are not built yet): two synced
+- **Hive data** (DECISIONS D29, docs/PLAN-HIVES-ARTS.md): two synced
   datapack registries on ItszuLib's `DataRegistry`, `femtocraft:aspect` (`Aspects`) and `femtocraft:hive_subject`
   (`HiveSubjects`: what blocks, entities or items it matches, which archetypes study it, which it founds, its aspects, a talent
   it `teaches`), generated from `ASPECTS` and `HIVE_SUBJECTS` in `tools/gen_assets.py`. A team's discoveries are ItszuLib team
@@ -242,6 +242,13 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   (tests, showcase); in play, `/tick sprint 10m` skips the wait. Eating a core (`HiveCoreItem`, warning in
   `client/CoreEatingOverlay`) may only give back what went into that very core (`eatenNanites`, `eatenExperience`), so that
   free swarm copies are no farm.
+- **Hive links** (DECISIONS D29): `HiveLinks` (store `hive_links.dat`, pure rules in `LinkBook`) holds at most one hive per machine
+  and archetype. A hive supports `LINK_CAPACITY` machines within `LINK_RANGE`, those that linked first; it is read from
+  `HiveRegistry`, so links work while its chunk is unloaded and follow its core at once. A machine carries `FragHiveLinks` (owner, looks
+  for the nearest hive once it holds nanites, `stat(stat, archetype)` for `LINK` stats) and, where nanites are optional, a
+  `NaniteBoost` (a tank of one archetype; `start` pays for a job and gives its speed). To add a machine, implement `HiveMachine`
+  and set its menu's `hives` to a `MachineHives`: the "Hive" tab (`client/HiveTab`) follows. Nano Furnace and Demolisher use Industry
+  nanites, the Germination Chamber Growth ones.
 - **Machine lights** (DECISIONS D32): machines with a crystal colour use `crystalColorEffect { ... }`
   (`fragList.addColorEffect`), ItszuLib's colour effect with "From crystal" as its source, so their screens get the
   "Col" colour tab (solid, pulse, fade, cycle length, picker). Test "no colour" with `FragDerivedColor.isNone`. Their
@@ -316,7 +323,7 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
 
 `dev/DevGameTests.kt` registers every test on `femtocraft:test_area` (empty 9x5x9). Tests are grouped by area:
 `PowerGameTests`, `IndustryGameTests`, `NaniteGameTests`, `LogisticsGameTests`, `CyberGameTests`, `ArchiveGameTests`,
-`ComputationGameTests`, `AutocrafterGameTests` (autocrafter and conduit colour), `VaultGameTests`, `HiveGameTests` (hive data, discoveries, the hive stepped by hand), `IntegrityGameTests` (ItszuLib's checks over everything registered: assets, save/load/sync, break behaviour, ticking, menus, capabilities; technologies and machine recipe tables are sound), `ReachabilityGameTests` (which items can be obtained; baseline in REVIEW O13), `InfrastructureGameTests` (frame requirement slots, chip data codecs). Add one with
+`ComputationGameTests`, `AutocrafterGameTests` (autocrafter and conduit colour), `VaultGameTests`, `HiveGameTests` (hive data, discoveries, the hive stepped by hand), `HiveLinkGameTests` (machines linked to hives), `IntegrityGameTests` (ItszuLib's checks over everything registered: assets, save/load/sync, break behaviour, ticking, menus, capabilities; technologies and machine recipe tables are sound), `ReachabilityGameTests` (which items can be obtained; baseline in REVIEW O13), `InfrastructureGameTests` (frame requirement slots, chip data codecs). Add one with
 `DevGameTests.test("name", maxTicks, ::body)` from the group's `register()`; use `succeedWhen` for anything that needs
 ticks. Level-wide APIs need `helper.absolutePos(...)`. `GameTestHelper#assertValueEqual(value, expected, name)` takes
 the actual value first. `makeMockServerPlayerInLevel` gives a creative-mode player at (0, 0, 0): set the game mode
