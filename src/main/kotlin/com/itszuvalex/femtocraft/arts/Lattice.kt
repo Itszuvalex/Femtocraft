@@ -43,19 +43,40 @@ data class LatticeNode(
     val displayName: Component get() = Component.translatable("lattice.${id.namespace}.${id.path}")
 }
 
-/** What came of adding a node. */
+/** A node on its way into an item: what of its cost it has [got] so far. A [free] one (creative mode) takes nothing from anywhere. */
+data class Infusion(val node: Identifier, val got: Materials = Materials.NONE, val free: Boolean = false) {
+    /** The one thing to draw next for [cost] out of what is [available]: of all it lacks, what it has the smallest share of. Null while nothing it lacks is there. */
+    fun next(cost: Materials, available: Materials): Materials? =
+        cost.units().filter { got.of(it) < cost.of(it) && (free || available.of(it) > 0) }.minByOrNull { got.of(it).toFloat() / cost.of(it) }
+
+    fun progress(cost: Materials): Float = if (cost.total == 0) 1f else got.total.toFloat() / cost.total
+
+    companion object {
+        @JvmField
+        val CODEC: Codec<Infusion> = RecordCodecBuilder.create { i ->
+            i.group(
+                Identifier.CODEC.fieldOf("node").forGetter(Infusion::node),
+                Materials.CODEC.optionalFieldOf("got", Materials.NONE).forGetter(Infusion::got),
+                Codec.BOOL.optionalFieldOf("free", false).forGetter(Infusion::free),
+            ).apply(i, ::Infusion)
+        }
+    }
+}
+
+/** What came of picking a node to add. */
 enum class Added { NOT_POSSIBLE, STEADY, RUSHED, SHATTERED }
 
 /**
  * What an item holds inside. The same item always has the same [Lattice], and [nodes] keeps the order they went in, so that
  * how somebody made it can be repeated.
  *
+ * @param nodes What is in and locked.
+ * @param infusing What is still being drawn in, in the order it was picked.
  * @param rushed Heat left by going too fast; it never leaves.
- * @param settled The game time at which everything added so far has settled.
  * @param open Whether it is being worked on. An open tool does nothing.
  * @param paid The unheld tension the item was damaged for already.
  */
-data class LatticeState(val nodes: List<Identifier> = emptyList(), val rushed: Int = 0, val settled: Long = 0, val open: Boolean = false, val paid: Int = 0) {
+data class LatticeState(val nodes: List<Identifier> = emptyList(), val infusing: List<Infusion> = emptyList(), val rushed: Int = 0, val open: Boolean = false, val paid: Int = 0) {
     companion object {
         @JvmField val EMPTY = LatticeState()
 
@@ -63,8 +84,8 @@ data class LatticeState(val nodes: List<Identifier> = emptyList(), val rushed: I
         val CODEC: Codec<LatticeState> = RecordCodecBuilder.create { i ->
             i.group(
                 Identifier.CODEC.listOf().fieldOf("nodes").forGetter(LatticeState::nodes),
+                Infusion.CODEC.listOf().optionalFieldOf("infusing", emptyList()).forGetter(LatticeState::infusing),
                 ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("rushed", 0).forGetter(LatticeState::rushed),
-                Codec.LONG.optionalFieldOf("settled", 0L).forGetter(LatticeState::settled),
                 Codec.BOOL.optionalFieldOf("open", false).forGetter(LatticeState::open),
                 ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("paid", 0).forGetter(LatticeState::paid),
             ).apply(i, ::LatticeState)
@@ -100,21 +121,41 @@ class Lattice(nodes: List<LatticeNode>, val room: Int) {
 
     fun canAdd(state: LatticeState, id: Identifier): Boolean {
         val node = nodes[id] ?: return false
-        return state.open && id !in state.nodes && state.nodes.size < room && state.nodes.containsAll(node.needs)
+        return state.open && id !in state.nodes && state.infusing.none { it.node == id } && state.nodes.size + state.infusing.size < room && state.nodes.containsAll(node.needs)
     }
 
-    /** Adds [id] at the game time [now]. What is added needs [SETTLE] ticks to settle, one after the other. */
-    fun add(state: LatticeState, id: Identifier, now: Long): Pair<Added, LatticeState> {
+    /** Picks [id] to be drawn in. Picking it while others still are leaves heat, and one too many shatters the item. */
+    fun add(state: LatticeState, id: Identifier, free: Boolean = false): Pair<Added, LatticeState> {
         if (!canAdd(state, id)) return Added.NOT_POSSIBLE to state
-        val settling = settling(state, now)
-        if (settling >= SHATTERS_AT) return Added.SHATTERED to state
-        val next = state.copy(nodes = state.nodes + id, rushed = state.rushed + if (settling > 0) 1 else 0, settled = maxOf(now, state.settled) + SETTLE)
-        return (if (settling > 0) Added.RUSHED else Added.STEADY) to next
+        val hasty = state.infusing.isNotEmpty()
+        if (state.infusing.size >= SHATTERS_AT) return Added.SHATTERED to state
+        return (if (hasty) Added.RUSHED else Added.STEADY) to state.copy(infusing = state.infusing + Infusion(id, free = free), rushed = state.rushed + if (hasty) 1 else 0)
     }
 
-    /** Closes the item. Whatever has not settled by [now] leaves its heat behind. */
-    fun close(state: LatticeState, now: Long): LatticeState {
-        val closed = state.copy(open = false, rushed = state.rushed + settling(state, now), settled = 0)
+    /**
+     * Draws one more thing in for everything on its way, as far as [draw] gets it (called with what is wanted and whether it is free), and
+     * locks in what is complete. The same state comes back if nothing came.
+     */
+    fun infuse(state: LatticeState, available: Materials, draw: (Materials, Boolean) -> Boolean): LatticeState {
+        var next = state
+        for (infusion in state.infusing) {
+            val cost = nodes[infusion.node]?.cost
+            // A node that is no more.
+            if (cost == null) {
+                next = next.copy(infusing = next.infusing - infusion)
+                continue
+            }
+            val unit = infusion.next(cost, available)
+            val now = if (unit != null && draw(unit, infusion.free)) infusion.copy(got = infusion.got + unit) else infusion
+            if (now.got.covers(cost)) next = next.copy(nodes = next.nodes + infusion.node, infusing = next.infusing - infusion)
+            else if (now != infusion) next = next.copy(infusing = next.infusing.map { if (it == infusion) now else it })
+        }
+        return next
+    }
+
+    /** Closes the item. Whatever is not all in is lost, and leaves heat behind. */
+    fun close(state: LatticeState): LatticeState {
+        val closed = state.copy(open = false, rushed = state.rushed + state.infusing.size, infusing = emptyList())
         return closed.copy(paid = maxOf(state.paid, unheld(closed, Strain.TENSION)))
     }
 
@@ -123,13 +164,10 @@ class Lattice(nodes: List<LatticeNode>, val room: Int) {
 
     companion object {
         // AI-DESIGN: arts-lattice
-        /** Ticks something added takes to settle. */
-        const val SETTLE = 60
+        /** Ticks between one thing drawn into a node and the next. */
+        const val INFUSE_TICKS = 8
 
-        /** Adding to an item while this many are still settling breaks it. */
+        /** Picking another while this many are still being drawn in breaks the item. */
         const val SHATTERS_AT = 3
-
-        /** How many nodes are still settling at the game time [now]. */
-        fun settling(state: LatticeState, now: Long): Int = if (state.settled <= now) 0 else ((state.settled - now + SETTLE - 1) / SETTLE).toInt()
     }
 }

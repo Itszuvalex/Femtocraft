@@ -918,6 +918,12 @@ Built for that (`client/WorldLattice`, `arts/BenchHands`): the open item's nodes
 a node tells about it, using it adds it; using the item opens it, sneaking closes and takes it. The server checks each click again. The client setting
 `inWorldIndicators` turns it off, and the screen stays: using the bench itself while the item is open shows it.
 
+- Adding a node must not be click and done: its materials are drawn over time, visibly come over, and only then does it lock in.
+
+Built for that (`Infusion`, `Lattice.infuse`): one thing every 8 ticks, all kinds evenly. If something runs out the node waits. This replaces the
+three seconds each node took to settle: haste is now picking a node while others are still being drawn in, which leaves heat, and a fourth at
+once shatters the item. Closing loses what is only partly in and leaves its heat. Taking the open item off keeps it.
+
 - Next: an item must not stay open for free. Looking is fine, but holding it open drains something (power, heat); progress and
   additions to the table let weaker items be held open, while later items have a time limit.
 

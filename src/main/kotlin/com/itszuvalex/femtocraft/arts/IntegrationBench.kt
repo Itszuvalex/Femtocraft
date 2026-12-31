@@ -5,6 +5,7 @@ import com.itszuvalex.femtocraft.core.FemtoMenu
 import com.itszuvalex.femtocraft.archive.NaniteHost
 import com.itszuvalex.femtocraft.core.FemtoParticles
 import com.itszuvalex.femtocraft.core.FragData
+import com.itszuvalex.femtocraft.host.NaniteArchetypes
 import com.itszuvalex.femtocraft.industry.FrameMachineBlockEntity
 import com.itszuvalex.femtocraft.industry.FrameMultiblock
 import com.itszuvalex.femtocraft.industry.FrameMultiblocks
@@ -16,6 +17,7 @@ import com.itszuvalex.itszulib.api.utility.NBTSerializationScope
 import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.sounds.SoundSource
@@ -108,7 +110,10 @@ class IntegrationBenchBlockEntity(pos: BlockPos, state: BlockState) :
     }
 
     override fun serverTick() {
-        if (isHome && level!!.gameTime % LOOK_TICKS == 0L && look()) markDirtyAndSync()
+        if (!isHome) return
+        val now = level!!.gameTime
+        if (now % Lattice.INFUSE_TICKS == 0L) infuse()
+        if (now % LOOK_TICKS == 0L && look()) markDirtyAndSync()
     }
 
     /** Motes around an open item, more and hotter with heat that nothing holds. */
@@ -118,6 +123,12 @@ class IntegrationBenchBlockEntity(pos: BlockPos, state: BlockState) :
         if (!isHome || !state.open) return
         val hot = Lattices.of(shown)?.unheld(state, Strain.HEAT) ?: 0
         val random = level.random
+        for (infusion in state.infusing) if (random.nextInt(3) == 0) {
+            val kinds = Microstructures.REGISTRY.of(level.registryAccess())
+            val unit = Lattices.of(shown)?.nodes?.get(infusion.node)?.cost?.units()?.let { it[random.nextInt(it.size)] } ?: continue
+            val color = unit.microstructures.keys.firstOrNull()?.let(kinds::color) ?: unit.nanites.keys.firstOrNull()?.let(NaniteArchetypes::byId)?.color ?: continue
+            FemtoParticles.show(level, FemtoParticles.orbiting(random, AABB.ofSize(center(), .5, .5, .5)), color)
+        }
         val around = AABB.ofSize(center(), .7, .6, .7)
         if (random.nextInt(12) == 0) FemtoParticles.show(level, FemtoParticles.orbiting(random, around), NaniteHost.ARCHIVE_COLOR)
         if (hot > 0 && random.nextInt(16) < hot) FemtoParticles.show(level, FemtoParticles.orbiting(random, around), Strain.HEAT.color and 0xFFFFFF)
@@ -132,8 +143,15 @@ class IntegrationBenchBlockEntity(pos: BlockPos, state: BlockState) :
     /** What it can use now: what is within [REACH] blocks of its edges. */
     fun supply(): Supply = Supply.near(level!!, blockPos.subtract(part.membership?.offset ?: BlockPos.ZERO).offset(1, 0, 1), REACH + 1)
 
-    /** Adds the node [id] to the item, paid for by [player] and what is around the bench. */
+    /** Picks the node [id] to be drawn into the item, for [player] and out of what is around the bench. */
     fun add(player: ServerPlayer, id: Identifier): Added = work { Lattices.add(player, it, id, center(), supply()) }
+
+    /** Draws a little more in for the nodes picked. @return Whether anything came. */
+    fun infuse(): Boolean {
+        val level = level as? ServerLevel ?: return false
+        if (Lattices.state(stack()).infusing.isEmpty()) return false
+        return work { Lattices.infuse(level, it, center(), supply()) }
+    }
 
     /** Closes the item. */
     fun close(player: ServerPlayer): Boolean = work { Lattices.close(player, it, center()) }

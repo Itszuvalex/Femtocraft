@@ -27,6 +27,18 @@ data class Materials(val microstructures: Map<Identifier, Int> = emptyMap(), val
     fun covers(cost: Materials): Boolean =
         cost.microstructures.all { (kind, n) -> (microstructures[kind] ?: 0) >= n } && cost.nanites.all { (archetype, n) -> (nanites[archetype] ?: 0) >= n }
 
+    val total: Int get() = microstructures.values.sum() + nanites.values.sum()
+
+    operator fun plus(other: Materials) = Materials(sum(microstructures, other.microstructures), sum(nanites, other.nanites))
+
+    /** Every single thing in it, one of each kind. */
+    fun units(): List<Materials> = microstructures.filterValues { it > 0 }.keys.map { Materials(mapOf(it to 1)) } + nanites.filterValues { it > 0 }.keys.map { Materials(nanites = mapOf(it to 1)) }
+
+    /** How much there is of the one kind in [unit]. */
+    fun of(unit: Materials): Int = unit.microstructures.keys.sumOf { microstructures[it] ?: 0 } + unit.nanites.keys.sumOf { nanites[it] ?: 0 }
+
+    private fun <K> sum(a: Map<K, Int>, b: Map<K, Int>): Map<K, Int> = (a.keys + b.keys).associateWith { (a[it] ?: 0) + (b[it] ?: 0) }
+
     companion object {
         @JvmField val NONE = Materials()
 
@@ -78,6 +90,15 @@ class Supply(private val stores: List<MicrostructureStore>, private val nanites:
             }
         }
         return true
+    }
+
+    /** Shows [cost] flowing [to] where it is used from wherever there is some, without taking any. */
+    fun show(level: ServerLevel, cost: Materials, to: Vec3) {
+        val microstructures = Microstructures.REGISTRY.of(level.registryAccess())
+        for ((kind, n) in cost.microstructures) stores.firstOrNull { store -> store.slots.any { (it.tank.contents()[kind] ?: 0) > 0 } }
+            ?.let { FemtoParticles.naniteFlow(level, it.pos.center, to, microstructures.color(kind), 4 + n) }
+        for ((archetype, n) in cost.nanites) nanites.firstOrNull { store -> store.tanks.any { tank -> tank.contents().any { it.archetype == archetype } } }
+            ?.let { FemtoParticles.naniteFlow(level, it.pos.center, to, NaniteArchetypes.byId(archetype)?.color ?: 0xFFFFFF, 4 + 2 * n) }
     }
 
     companion object {

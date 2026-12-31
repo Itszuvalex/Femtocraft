@@ -47,6 +47,7 @@ object DevShowcase {
     private var BASE = BlockPos(0, 120, 0)
     private const val BUILD_AT = 40
     private const val VIEW_TICKS = 400
+    private const val INFUSE_AT = 100
 
     /**
      * Camera position and the point it looks at, relative to [BASE].
@@ -944,8 +945,13 @@ object DevShowcase {
             }
         }
         if ((view == ARTS_VIEW + 5 || view == ARTS_VIEW + 7) && t == MENU_DELAY - 20) (level.getBlockEntity(bench) as? com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity)?.let { be ->
-            for (node in listOf("copper_veins", "aligned_grain", "swift_edge")) be.add(p, id(node))
+            for (node in listOf("copper_veins", "aligned_grain")) {
+                be.add(p, id(node))
+                while (be.infuse()) Unit
+            }
         }
+        // Still being drawn in when it is looked at.
+        if ((view == ARTS_VIEW + 5 || view == ARTS_VIEW + 7) && t == INFUSE_AT) (level.getBlockEntity(bench) as? com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity)?.add(p, id("braced_lattice"))
         if (view == ARTS_VIEW + 5 && t == MENU_DELAY) (level.getBlockEntity(bench) as? com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity)?.let { be ->
             be.getModule(com.itszuvalex.itszulib.api.Modules.MENU, null)?.let { p.openMenu(it, it.menuPos()) }
         }

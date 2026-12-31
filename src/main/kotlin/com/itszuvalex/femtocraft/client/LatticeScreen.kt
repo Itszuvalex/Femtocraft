@@ -23,8 +23,8 @@ import net.minecraft.world.item.ItemStack
 import net.neoforged.neoforge.client.network.ClientPacketDistributor
 
 /**
- * The inside of the item on an integration bench: its nodes, how much of each strain is on it and held, the room left and whether what was
- * added has settled. Shows the numbers, and leaves it to the player to see where a path leads.
+ * The inside of the item on an integration bench: its nodes, how much of each strain is on it and held, the room left and how far what was
+ * picked last is drawn in. Shows the numbers, and leaves it to the player to see where a path leads.
  */
 class LatticeScreen(menu: LatticeMenu, inventory: Inventory, title: Component) : FemtoScreen<LatticeMenu>(menu, inventory, title, WIDTH, HEIGHT) {
     private var selected: Identifier? = null
@@ -32,7 +32,6 @@ class LatticeScreen(menu: LatticeMenu, inventory: Inventory, title: Component) :
     private fun stack(): ItemStack = menu.stack()
     private fun lattice(): Lattice? = Lattices.of(stack())
     private fun state(): LatticeState = Lattices.state(stack())
-    private fun now(): Long = minecraft.level?.gameTime ?: 0
 
     private fun send(action: Int, data: Int = 0) = ClientPacketDistributor.sendToServer(MenuActionPayload(menu.containerId, action, data))
 
@@ -64,10 +63,12 @@ class LatticeScreen(menu: LatticeMenu, inventory: Inventory, title: Component) :
                 val node = lattice.nodes[id] ?: return null
                 val look = when {
                     id in state.nodes -> NodeState.DONE
+                    state.infusing.any { it.node == id } -> NodeState.AVAILABLE
                     lattice.canAdd(state, id) -> NodeState.AVAILABLE
                     else -> NodeState.LOCKED
                 }
-                return NodeLook(ItemStack(BuiltInRegistries.ITEM.getValue(node.icon)), look)
+                val infusion = state.infusing.firstOrNull { it.node == id }
+                return NodeLook(ItemStack(BuiltInRegistries.ITEM.getValue(node.icon)), look, infusion?.progress(node.cost) ?: 0f, glow = infusion?.let { WorldLattice.CAN })
             }
 
             override fun tooltip(id: Identifier): List<Component> = LatticeLooks.describe(lattice, state, id, menu.available)
@@ -77,7 +78,7 @@ class LatticeScreen(menu: LatticeMenu, inventory: Inventory, title: Component) :
     override fun extractContents(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
         val lattice = lattice() ?: return
         val state = state()
-        val room = Component.translatable("gui.femtocraft.lattice.room", state.nodes.size, lattice.room)
+        val room = Component.translatable("gui.femtocraft.lattice.room", state.nodes.size + state.infusing.size, lattice.room)
         text(graphics, room, WIDTH - 8 - font.width(room), 6)
 
         val node = selected?.let(lattice.nodes::get)
@@ -87,7 +88,7 @@ class LatticeScreen(menu: LatticeMenu, inventory: Inventory, title: Component) :
             LatticeLooks.effects(node).take(2).forEachIndexed { i, line -> text(graphics, line, 8, DETAILS_Y + 10 + 10 * i) }
             LatticeLooks.effects(node).drop(2).forEachIndexed { i, line -> text(graphics, line, 100, DETAILS_Y + 20 + 10 * i) }
             var x = 8
-            for (cost in LatticeLooks.costs(node, menu.available)) {
+            for (cost in LatticeLooks.costs(node, state.infusing.firstOrNull { it.node == node.id }?.got ?: menu.available)) {
                 if (cost.icon.isEmpty) {
                     text(graphics, cost.name, x, COSTS_Y + 4)
                     x += font.width(cost.name) + 4
@@ -114,10 +115,10 @@ class LatticeScreen(menu: LatticeMenu, inventory: Inventory, title: Component) :
             }
         }
 
-        val settling = Lattice.settling(state, now())
-        progress(graphics, 8, BUTTON_Y + 11, WIDTH - 16 - 70, 3, (state.settled - now()).coerceAtLeast(0).toDouble() / (Lattice.SETTLE * Lattice.SHATTERS_AT),
-            if (settling >= Lattice.SHATTERS_AT) UNHELD else Strain.HEAT.color)
-        val line = font.split(LatticeLooks.settling(settling), WIDTH - 16 - 68)
+        val infusing = state.infusing
+        progress(graphics, 8, BUTTON_Y + 11, WIDTH - 16 - 70, 3, infusing.firstOrNull()?.let { i -> lattice.nodes[i.node]?.let { i.progress(it.cost) } }?.toDouble() ?: 0.0,
+            if (infusing.size >= Lattice.SHATTERS_AT) UNHELD else WorldLattice.CAN)
+        val line = font.split(LatticeLooks.calm(infusing.size), WIDTH - 16 - 68)
         line.firstOrNull()?.let { graphics.text(font, it, leftPos + 8, topPos + BUTTON_Y, TEXT, false) }
     }
 

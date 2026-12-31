@@ -698,7 +698,7 @@ object ArtsGameTests {
         helper.assertValueEqual(bench.home()!!.available.nanites["Industry"] ?: 0, 50, "what clients are told there is")
         helper.assertFalse(act(BenchAction.ADD, id("nonsense")), "unknown node")
         helper.assertTrue(act(BenchAction.ADD, veins), "a node goes in")
-        settle(bench)
+        infuse(bench)
         helper.assertTrue(act(BenchAction.CLOSE), "it closes")
         helper.assertTrue(bench.stack().isEmpty && Lattices.state(player.mainHandItem).nodes == listOf(veins), "into the hand")
         helper.assertFalse(act(BenchAction.TAKE), "nothing left")
@@ -724,9 +724,23 @@ object ArtsGameTests {
         industry.fill(NaniteStack("Industry", 4), true)
         val cost = Lattices.PICKAXE.nodes.getValue(veins).cost
         helper.assertValueEqual(bench.add(player, veins), Added.STEADY, "with all of it")
+        val filaments = id("conductive_filaments")
+        fun left() = industry.amount to (DrawersBlockEntity.contents(drawers)[filaments] ?: 0)
+        fun got() = Lattices.state(bench.stack()).infusing.single().got.total
+        helper.assertValueEqual(left(), 5 to 10, "picking it takes nothing yet")
+        helper.assertTrue(bench.infuse() && bench.infuse(), "it comes bit by bit")
+        helper.assertValueEqual(left().first + left().second to got(), 13 to 2, "one at a time")
+        helper.assertTrue(Lattices.state(bench.stack()).nodes.isEmpty(), "not in before all of it is")
+        // Runs dry and goes on.
+        val rest = industry.drain(NaniteStack("Industry", 50), true).amount
+        infuse(bench)
+        helper.assertTrue(Lattices.state(bench.stack()).nodes.isEmpty() && got() < cost.total && !bench.infuse(), "it waits for what is missing")
+        industry.fill(NaniteStack("Industry", rest), true)
+        infuse(bench)
+        helper.assertTrue(Lattices.state(bench.stack()).let { it.nodes == listOf(veins) && it.infusing.isEmpty() }, "then it locks in")
         helper.assertValueEqual(industry.amount, 5 - cost.nanites.getValue("Industry"), "nanites left")
         helper.assertValueEqual(DrawersBlockEntity.contents(drawers)[id("conductive_filaments")]!!, 10 - cost.microstructures.getValue(id("conductive_filaments")), "filaments left")
-        settle(bench)
+        infuse(bench)
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack(Items.STICK))
         helper.assertTrue(com.itszuvalex.femtocraft.arts.LatticeMenu(1, player.inventory, bench).handleAction(player, com.itszuvalex.femtocraft.arts.LatticeMenu.ACTION_CLOSE, 0), "it closes")
         helper.assertTrue(bench.stack().isEmpty && player.inventory.contains { it.`is`(Items.IRON_PICKAXE) && Lattices.state(it).nodes == listOf(veins) && !Lattices.state(it).open }, "closing hands it over")
@@ -734,9 +748,10 @@ object ArtsGameTests {
         helper.succeed()
     }
 
-    /** Everything in the item on [bench] has long settled. */
-    private fun settle(bench: IntegrationBenchBlockEntity) =
-        bench.set(bench.stack().copy().also { it.set(LatticeState.COMPONENT.get(), Lattices.state(it).copy(settled = 0)) })
+    /** Draws in all that has been picked for the item on [bench], as far as it comes. */
+    private fun infuse(bench: IntegrationBenchBlockEntity) {
+        repeat(200) { if (!bench.infuse()) return }
+    }
 
     private fun use(helper: GameTestHelper, player: ServerPlayer, at: BlockPos): InteractionResult {
         val pos = helper.absolutePos(at)
@@ -781,7 +796,7 @@ object ArtsGameTests {
         val path = listOf("copper_veins", "aligned_grain", "cooling_fins", "swift_edge")
         for (node in path) {
             helper.assertValueEqual(bench.add(player, id(node)), Added.STEADY, node)
-            settle(bench)
+            infuse(bench)
         }
         helper.assertValueEqual(NaniteHost.archiveNanites(player), nanites - path.size, "nanites left")
         helper.assertFalse(Weaves.has(bench.stack(), id("swift_edge")), "nothing works before it is closed")
@@ -809,7 +824,7 @@ object ArtsGameTests {
         bench.open(player)
         for (node in listOf("aligned_grain", "self_mending")) {
             bench.add(player, id(node))
-            settle(bench)
+            infuse(bench)
         }
         bench.close(player)
         helper.assertValueEqual(Lattices.flaw(bench.stack(), Strain.TENSION), 1, "unheld tension")
@@ -825,14 +840,18 @@ object ArtsGameTests {
 
         bench.open(player)
         bench.add(player, id("braced_lattice"))
-        settle(bench)
+        infuse(bench)
         bench.close(player)
         helper.assertValueEqual(Lattices.flaw(bench.stack(), Strain.TENSION), 0, "a flaw can be mended later")
 
         bench.set(ItemStack(Items.DIAMOND_PICKAXE))
         give(player, "Archive", 10)
         bench.open(player)
-        val order = listOf("copper_veins", "aligned_grain", "cooling_fins", "swift_edge")
+        for (node in listOf("copper_veins", "aligned_grain")) {
+            bench.add(player, id(node))
+            infuse(bench)
+        }
+        val order = listOf("cooling_fins", "swift_edge", "braced_lattice", "self_mending")
         helper.assertValueEqual(order.map { bench.add(player, id(it)) }, listOf(Added.STEADY, Added.RUSHED, Added.RUSHED, Added.SHATTERED), "rushing")
         helper.assertTrue(bench.stack().isEmpty, "the pickaxe is gone")
         leave(helper, player)

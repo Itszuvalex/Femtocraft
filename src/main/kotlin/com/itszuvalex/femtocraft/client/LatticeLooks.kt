@@ -1,5 +1,6 @@
 package com.itszuvalex.femtocraft.client
 
+import com.itszuvalex.femtocraft.arts.Infusion
 import com.itszuvalex.femtocraft.arts.Lattice
 import com.itszuvalex.femtocraft.arts.LatticeNode
 import com.itszuvalex.femtocraft.arts.LatticeState
@@ -42,7 +43,11 @@ object LatticeLooks {
         val node = lattice.nodes[id] ?: return emptyList()
         return listOf(node.displayName) + effects(node) +
             if (id in state.nodes) listOf(Component.translatable("gui.femtocraft.lattice.in").withStyle(ChatFormatting.GREEN))
-            else costs(node, available).map { it.name.copy().append(" ").append(it.amount) } +
+            else state.infusing.firstOrNull { it.node == id }?.let { infusion ->
+                val drawing = Component.translatable(if (isStuck(node, infusion, available)) "gui.femtocraft.lattice.stuck" else "gui.femtocraft.lattice.drawing", (infusion.progress(node.cost) * 100).toInt())
+                listOf(drawing.withStyle(if (isStuck(node, infusion, available)) ChatFormatting.RED else ChatFormatting.YELLOW)) +
+                    costs(node, infusion.got).map { it.name.copy().append(" ").append(it.amount) }
+            } ?: costs(node, available).map { it.name.copy().append(" ").append(it.amount) } +
                 node.needs.filter { it !in state.nodes }.map { Component.translatable("gui.femtocraft.lattice.needs", lattice.nodes[it]?.displayName ?: it.toString()).withStyle(ChatFormatting.RED) }
     }
 
@@ -53,9 +58,12 @@ object LatticeLooks {
         return Component.translatable("gui.femtocraft.lattice.gauge", kind.displayName, strain, holds).withStyle(if (strain > holds) ChatFormatting.RED else ChatFormatting.WHITE)
     }
 
-    /** Whether what was added last has settled, for [settling] nodes that have not. */
-    fun settling(settling: Int): Component =
-        if (settling == 0) Component.translatable("gui.femtocraft.lattice.calm").withStyle(ChatFormatting.GREEN)
-        else if (settling < Lattice.SHATTERS_AT) Component.translatable("gui.femtocraft.lattice.settling").withStyle(ChatFormatting.YELLOW)
+    /** Whether nothing that [infusion] still lacks is [available]. */
+    fun isStuck(node: LatticeNode, infusion: Infusion, available: Materials): Boolean = infusion.next(node.cost, available) == null
+
+    /** Whether something can be added calmly while so many are still being drawn in. */
+    fun calm(infusing: Int): Component =
+        if (infusing == 0) Component.translatable("gui.femtocraft.lattice.calm").withStyle(ChatFormatting.GREEN)
+        else if (infusing < Lattice.SHATTERS_AT) Component.translatable("gui.femtocraft.lattice.infusing").withStyle(ChatFormatting.YELLOW)
         else Component.translatable("gui.femtocraft.lattice.breaking").withStyle(ChatFormatting.RED)
 }

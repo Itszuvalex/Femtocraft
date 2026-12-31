@@ -95,13 +95,17 @@ class ArtsTest {
     private val support = LatticeNode(a, a, emptyList(), emptyMap(), strains(Strain.HEAT to 2))
     private val ability = LatticeNode(b, b, listOf(a), strains(Strain.HEAT to 2, Strain.TENSION to 1), emptyMap(), weave = b)
 
+    /** [state] with everything picked drawn in. */
+    private fun all(lattice: Lattice, state: LatticeState): LatticeState =
+        generateSequence(state) { s -> lattice.infuse(s, Materials.NONE) { _, _ -> true }.takeIf { it != s } }.last()
+
     @Test
     fun Lattice_HoldsWhatItsSupportsHold() {
         val lattice = Lattice(listOf(support, ability), room = 2)
         val open = LatticeState(open = true)
-        assertEquals(Added.NOT_POSSIBLE, lattice.add(open, b, 0).first, "it needs the other first")
-        val one = lattice.add(open, a, 0).second
-        val two = lattice.add(one, b, Lattice.SETTLE.toLong())
+        assertEquals(Added.NOT_POSSIBLE, lattice.add(open, b).first, "it needs the other first")
+        val one = all(lattice, lattice.add(open, a).second)
+        val two = lattice.add(one, b).let { it.first to all(lattice, it.second) }
         assertEquals(Added.STEADY, two.first)
         assertEquals(0, lattice.unheld(two.second, Strain.HEAT))
         assertEquals(1, lattice.unheld(two.second, Strain.TENSION))
@@ -116,14 +120,31 @@ class ArtsTest {
         val nodes = (0..4).map { LatticeNode(Identifier.fromNamespaceAndPath("test", "n$it"), a, emptyList(), emptyMap(), emptyMap()) }
         val lattice = Lattice(nodes, 5)
         var state = LatticeState(open = true)
-        val came = nodes.take(4).map { n -> lattice.add(state, n.id, 10).also { state = it.second }.first }
+        val came = nodes.take(4).map { n -> lattice.add(state, n.id).also { state = it.second }.first }
         assertEquals(listOf(Added.STEADY, Added.RUSHED, Added.RUSHED, Added.SHATTERED), came)
         assertEquals(2, state.rushed)
-        assertEquals(3, Lattice.settling(state, 10))
-        assertEquals(1, Lattice.settling(state, 10 + 2L * Lattice.SETTLE))
-        assertEquals(0, Lattice.settling(state, 10 + 3L * Lattice.SETTLE))
-        assertEquals(5, lattice.close(state, 10).rushed, "closing leaves the heat of what has not settled")
-        assertEquals(2, lattice.close(state, 1000).rushed)
+        assertEquals(3, state.infusing.size)
+        assertEquals(LatticeState(rushed = 5), lattice.close(state), "closing loses what is not in yet, and leaves its heat")
+        assertEquals(2, lattice.close(all(lattice, state)).rushed)
+    }
+
+    @Test
+    fun Lattice_DrawsOneThingAtATimeAndWaits() {
+        val cost = Materials(mapOf(a to 4), mapOf("Industry" to 2))
+        val lattice = Lattice(listOf(LatticeNode(b, b, emptyList(), emptyMap(), emptyMap(), cost = cost)), 1)
+        var state = lattice.add(LatticeState(open = true), b).second
+        val drawn = ArrayList<Materials>()
+        fun step(available: Materials) = lattice.infuse(state, available) { unit, _ -> drawn.add(unit) }.also { state = it }
+        repeat(3) { step(cost) }
+        assertEquals(3, state.infusing.single().got.total)
+        assertEquals(1, state.infusing.single().got.nanites["Industry"], "every kind comes evenly")
+        val waiting = step(Materials.NONE)
+        assertEquals(waiting, step(Materials.NONE))
+        assertEquals(3, drawn.size, "nothing comes when there is nothing")
+        repeat(3) { step(cost) }
+        assertEquals(listOf(b), state.nodes)
+        assertEquals(cost, drawn.reduce(Materials::plus))
+        assertFalse(lattice.canAdd(state, b))
     }
 
     /** Every set of nodes the pickaxe can end up with, by what it gives. */

@@ -10,6 +10,7 @@ import net.minecraft.ChatFormatting
 import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.sounds.SoundEvent
 import net.minecraft.sounds.SoundEvents
@@ -109,12 +110,15 @@ object Lattices {
         return true
     }
 
-    /** Adds the node [id] to the open [stack], which floats [at], for [NANITES] of [player]'s Archive nanites and its cost out of [supply] (free in creative mode). A shattered stack is empty. */
+    /**
+     * Picks the node [id] to be drawn into the open [stack], which floats [at], for [NANITES] of [player]'s Archive nanites. Its cost, free
+     * in creative mode, must be in [supply] but comes bit by bit ([infuse]). A shattered stack is empty.
+     */
     fun add(player: ServerPlayer, stack: ItemStack, id: Identifier, at: Vec3, supply: Supply): Added {
         val lattice = of(stack) ?: return Added.NOT_POSSIBLE
-        val (result, next) = lattice.add(state(stack), id, player.level().gameTime)
+        val (result, next) = lattice.add(state(stack), id, player.abilities.instabuild)
         if (result == Added.NOT_POSSIBLE || NaniteHost.archiveNanites(player) < NANITES) return Added.NOT_POSSIBLE
-        if (!player.abilities.instabuild && !supply.take(player.level(), lattice.nodes.getValue(id).cost, at)) return Added.NOT_POSSIBLE
+        if (!player.abilities.instabuild && !supply.available.covers(lattice.nodes.getValue(id).cost)) return Added.NOT_POSSIBLE
         NaniteHost.drawTo(player, NANITES, player.level(), at)
         if (result == Added.SHATTERED) {
             player.sendSystemMessage(Component.translatable("message.femtocraft.lattice.shattered", stack.hoverName).withStyle(ChatFormatting.RED))
@@ -124,9 +128,28 @@ object Lattices {
         } else {
             stack.set(LatticeState.COMPONENT.get(), next)
             if (result == Added.RUSHED) sound(player, at, SoundEvents.FIRE_EXTINGUISH, 1.4f)
-            else sound(player, at, SoundEvents.AMETHYST_BLOCK_CHIME, .8f + .1f * next.nodes.size)
+            else sound(player, at, SoundEvents.BEACON_ACTIVATE, 1.8f)
         }
         return result
+    }
+
+    /** Draws a little more out of [supply] into what is on its way into [stack], which floats [at]. @return Whether anything changed. */
+    fun infuse(level: ServerLevel, stack: ItemStack, at: Vec3, supply: Supply): Boolean {
+        val lattice = of(stack) ?: return false
+        val state = state(stack)
+        if (!state.open || state.infusing.isEmpty()) return false
+        val next = lattice.infuse(state, supply.available) { unit, free -> if (free) true.also { supply.show(level, unit, at) } else supply.take(level, unit, at) }
+        if (next == state) return false
+        stack.set(LatticeState.COMPONENT.get(), next)
+        val locked = next.nodes.drop(state.nodes.size)
+        for (id in locked) {
+            sound(level, at, SoundEvents.AMETHYST_BLOCK_CHIME, .8f + .1f * next.nodes.size)
+            sound(level, at, SoundEvents.IRON_TRAPDOOR_CLOSE, 1.6f, .4f)
+            FemtoParticles.naniteBurst(level, at, lattice.nodes[id]?.strain?.maxByOrNull { it.value }?.key?.color?.and(0xFFFFFF) ?: NaniteHost.ARCHIVE_COLOR, 24)
+        }
+        // Rises as it fills.
+        if (locked.isEmpty()) next.infusing.maxOf { it.progress(lattice.nodes.getValue(it.node).cost) }.let { sound(level, at, SoundEvents.AMETHYST_BLOCK_HIT, .6f + it, .35f) }
+        return true
     }
 
     /** Closes [stack] as it is: it has its abilities now, and whatever flaws its lattice leaves. */
@@ -134,7 +157,7 @@ object Lattices {
         val lattice = of(stack) ?: return false
         val state = state(stack)
         if (!state.open) return false
-        val closed = lattice.close(state, player.level().gameTime)
+        val closed = lattice.close(state)
         if (closed.nodes.isEmpty()) stack.remove(LatticeState.COMPONENT.get()) else stack.set(LatticeState.COMPONENT.get(), closed)
         val weaves = Weaves.of(stack) + (lattice.weaves(closed) - Weaves.of(stack).toSet())
         if (weaves.isNotEmpty()) stack.set(Weaves.COMPONENT.get(), weaves)
@@ -157,7 +180,10 @@ object Lattices {
     fun digSpeed(stack: ItemStack): Float =
         if (state(stack).open) 0f else 1f + Weaves.of(stack).sumOf { ((Weaves[it] as? SwiftEdgeWeave)?.bonus ?: 0f).toDouble() }.toFloat()
 
-    private fun sound(player: ServerPlayer, at: Vec3, sound: SoundEvent, pitch: Float) = player.level().playSound(null, BlockPos.containing(at), sound, SoundSource.BLOCKS, .7f, pitch)
+    private fun sound(player: ServerPlayer, at: Vec3, sound: SoundEvent, pitch: Float) = sound(player.level(), at, sound, pitch)
+
+    private fun sound(level: ServerLevel, at: Vec3, sound: SoundEvent, pitch: Float, volume: Float = .7f) =
+        level.playSound(null, BlockPos.containing(at), sound, SoundSource.BLOCKS, volume, pitch)
 
     fun init() {
         LatticeState.COMPONENT

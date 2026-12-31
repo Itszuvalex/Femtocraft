@@ -57,8 +57,10 @@ object WorldLattice {
     private const val TEXT_BACK = 0xB0101418.toInt()
 
     private const val IN = 0xFF55D080.toInt()
-    private const val CAN = 0xFFF0D860.toInt()
+    internal const val CAN = 0xFFF0D860.toInt()
     private const val SHORT = 0xFFB07040.toInt()
+    private const val STUCK = 0xFFE04040.toInt()
+    private const val FILL = 0xFF2E7A50.toInt()
     private const val LOCKED = 0x70808890
 
     // Later: only to hosts who let the nanites change their eyes.
@@ -107,7 +109,7 @@ object WorldLattice {
 
     /** What a bench's renderer draws, worked out for one frame. */
     class State {
-        internal class Node(val x: Float, val y: Float, val color: Int, val size: Float, val icon: ItemStackRenderState)
+        internal class Node(val x: Float, val y: Float, val color: Int, val size: Float, val icon: ItemStackRenderState, val filled: Float)
         internal class Line(val from: Vec3, val to: Vec3, val color: Int)
         internal class Text(val x: Float, val y: Float, val text: FormattedCharSequence, val centered: Int)
 
@@ -145,7 +147,7 @@ object WorldLattice {
             state.texts += State.Text(x, y, line.visualOrderText, if (centered) font.width(line) else 0)
         }
         val time = FemtoRenderers.time(bench, partialTicks)
-        if (inside.open) drawTree(lattice, inside, bench, state, target?.node, time, level.gameTime, resolver, { x, y, line, centered -> text(x, y, line, centered) })
+        if (inside.open) drawTree(lattice, inside, bench, state, target?.node, time, resolver, { x, y, line, centered -> text(x, y, line, centered) })
         if (target != null && target.node == null) {
             val hints = if (inside.open) listOf("close") else listOf("open", "take")
             hints.forEachIndexed { i, hint -> text(0f, (IntegrationBenchBlockEntity.FLOATS_AT - MIDDLE - .4 - .13 * i).toFloat(), Component.translatable("message.femtocraft.bench.$hint").withStyle(ChatFormatting.AQUA), true) }
@@ -153,11 +155,10 @@ object WorldLattice {
     }
 
     private fun drawTree(
-        lattice: Lattice, inside: LatticeState, bench: IntegrationBenchBlockEntity, state: State, target: Identifier?, time: Float, now: Long,
+        lattice: Lattice, inside: LatticeState, bench: IntegrationBenchBlockEntity, state: State, target: Identifier?, time: Float,
         resolver: ItemModelResolver, text: (Float, Float, Component, Boolean) -> Unit,
     ) {
         val creative = Minecraft.getInstance().player?.abilities?.instabuild == true
-        val settling = Lattice.settling(inside, now)
         // Lines tremble under tension that nothing holds.
         val shaking = .012 * lattice.unheld(inside, Strain.TENSION).coerceAtMost(4)
         fun shaken(at: Vec3, i: Int) = at.add(shaking * Mth.sin(time * 1.9 + i * 2.1), shaking * Mth.sin(time * 2.3 + i * 1.3), 0.0)
@@ -166,12 +167,12 @@ object WorldLattice {
             val color = if (edge.from in inside.nodes && edge.to in inside.nodes) IN else if (edge.from in inside.nodes) CAN else LOCKED
             path.zipWithNext { a, b -> state.lines += State.Line(shaken(place(lattice, a), i), shaken(place(lattice, b), i + 1), color) }
         }
-        val unsettled = inside.nodes.takeLast(settling).toSet()
+        val infusing = inside.infusing.associateBy { it.node }
         for ((id, at) in lattice.layout.positions) {
             val node = lattice.nodes.getValue(id)
             val place = place(lattice, at)
             val color = when {
-                id in unsettled -> blend(IN, Strain.HEAT.color, .5f + .5f * Mth.sin(time * .5))
+                id in infusing -> if (LatticeLooks.isStuck(node, infusing.getValue(id), bench.available)) STUCK else blend(CAN, IN, .5f + .5f * Mth.sin(time * .3))
                 id in inside.nodes -> IN
                 !lattice.canAdd(inside, id) -> LOCKED
                 creative || bench.available.covers(node.cost) -> CAN
@@ -179,14 +180,14 @@ object WorldLattice {
             }
             val icon = ItemStackRenderState()
             resolver.updateForTopItem(icon, ItemStack(BuiltInRegistries.ITEM.getValue(node.icon)), ItemDisplayContext.GUI, bench.level, null, 0)
-            state.nodes += State.Node(place.x.toFloat(), place.y.toFloat(), color, HALF_NODE * if (id == target) 1.2f else 1f, icon)
+            state.nodes += State.Node(place.x.toFloat(), place.y.toFloat(), color, HALF_NODE * if (id == target) 1.2f else 1f, icon, infusing[id]?.progress(node.cost) ?: 0f)
         }
         // Over the tree, clear of the item under it.
         val high = (lattice.layout.height / 2 * ROW).toFloat() + .12f
         val lines = Strain.entries.map { LatticeLooks.strain(lattice, inside, it) }
         text(-.57f, high + .13f, lines[0], true)
         text(.57f, high + .13f, lines[1], true)
-        text(0f, high, LatticeLooks.settling(settling), true)
+        text(0f, high, LatticeLooks.calm(inside.infusing.size), true)
         if (target != null) {
             val about = LatticeLooks.describe(lattice, inside, target, bench.available) +
                 if (lattice.canAdd(inside, target) && (creative || bench.available.covers(lattice.nodes.getValue(target).cost))) listOf(Component.translatable("message.femtocraft.bench.add").withStyle(ChatFormatting.AQUA)) else emptyList()
@@ -216,6 +217,8 @@ object WorldLattice {
                 rect(pose, buffer, node.x - s, node.y - s, node.x + s, node.y + s, .004f, node.color)
                 val inner = s - .022f
                 rect(pose, buffer, node.x - inner, node.y - inner, node.x + inner, node.y + inner, .008f, 0xFF14181E.toInt())
+                // What is being drawn in fills it from below.
+                if (node.filled > 0) rect(pose, buffer, node.x - inner, node.y - inner, node.x + inner, node.y - inner + 2 * inner * node.filled, .011f, FILL)
             }
         }
         for (node in nodes) {
