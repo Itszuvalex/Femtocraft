@@ -114,9 +114,8 @@ keeps it that way: the power modules are ItszuLib modules with no NeoForge capab
 NeoForge's `Capabilities.Energy.BLOCK` (ItszuLib's `WrapperEnergyHandlerIBattery` already exists) is a one-line
 fragment per block if the maintainer wants interop.
 
-**Decision:** internal. The 2020 v3 design notes make power its own progression (crystals carried by hand and
-recharged in the dark, then wired, then wireless), which FE input would skip. Femtocraft exposes no NeoForge energy
-in either direction. Converting between Femtocraft power and other energy systems is left to a separate add-on mod,
+**Decision:** internal. Power is its own progression, which FE input would skip (its tiers: D33). Femtocraft exposes no
+NeoForge energy in either direction. Converting between Femtocraft power and other energy systems is left to a separate add-on mod,
 to be scoped later depending on which systems it should convert between.
 
 ## D11. Network messages — DECIDED (non-blocking)
@@ -1022,3 +1021,34 @@ animated machine, so the lit machines' colour layer is now drawn by `FemtoRender
   have no tint source; only the Archive Interface keeps the baked, tinted machine model.
 - The side configuration panel's 3D view draws block models only, so the lit machines add their colour layer to it
   through ItszuLib's `BlockSceneBlock.registerExtra` (the colour of the moment it opens).
+
+## D33. Power tiers and wired storage: the Micro Cube and Nano Cube — DECIDED (maintainer, 2026-12-31; numbers and costs proposed)
+
+**Power tiers** (maintainer): tier 0 is crystal mounts with raw crystals, tier 1 manufactured crystals, tier 2 wired
+power, and tier 3 Femtocraft's own replacement for the crystal mount, a drop-in with the crystal included. The 2020 v3
+notes opened instead with crystals carried between machines by hand, then wired, then wireless; that was dropped because
+"pulling crystals in and out of machines is a bit...much, to begin with". Crystal mounts never interface with wired power.
+
+**Wired storage** (`power/PowerCubes.kt`) is the 1.7.10 alpha's two cubes. A conduit network fills them with its surplus
+and draws on them when it runs short (`PowerStorageNodeType.STORAGE`); storage never refills storage.
+
+- **Micro Cube**: one block. It keeps its power on its item when broken; an empty one drops a plain item, which stacks
+  and is what a Nano Cube's frames take (a charged one is refused, so its power is never lost to a build).
+- **Nano Cube**: a 3x3x3 frame multiblock (maintainer), built around Micro Cubes. The battery is shared state on the home
+  block; a network counts the cube once however many conduits touch it. Broken, it packs into one item that keeps its
+  power, like the vaults (D23).
+- **No input or output sides** (maintainer): the alpha's port settings are gone, and every outer face connects. Choosing
+  input, output or none (or just connected or not) per side in the screen, as for items, is a later nice-to-have.
+- **Colour** (maintainer): the alpha's blue and green are now lights with the colour tab (D32), starting blue and green.
+  The Nano Cube has one colour for all its blocks, kept on the home block (`FragHomeColor`), so any block's screen sets it.
+  As for machines, the colour does not stay on a broken cube's item.
+- **Textures** are the alpha's, split by `gen_assets.py` (`power_cube_textures`) into a base with holes and a grey light
+  layer that keeps the alpha's animation; the originals are in `art/power_cubes`. The Nano Cube's picture spans each side,
+  so each block's state says which of the 27 it is (`FrameMultiblock.CELL`).
+- **Placeholders**: capacities (50,000 and 5,000,000; the alpha's were 10,000 and 2,000,000, but a charging array alone
+  holds 10,000 now), transfer rates (200 and 5,000 a tick), the Nano Cube's materials, and the recipes, including the
+  crystal power conduit's, which had none. Neither cube is behind research.
+
+**Not built yet** (maintainer's plan): blocks that join wired and wireless networks. Two one-way gates (wired into
+wireless, and wireless into wired), each a full wireless node, and a much more expensive block that balances the two,
+kept near half charge.

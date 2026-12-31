@@ -18,6 +18,8 @@ import com.itszuvalex.itszulib.api.multiblock.MultiblockManager
 import com.itszuvalex.itszulib.api.multiblock.MultiblockRoleRef
 import com.itszuvalex.itszulib.api.multiblock.MultiblockShape
 import net.minecraft.resources.Identifier
+import com.itszuvalex.femtocraft.power.NanoCubeState
+import com.itszuvalex.femtocraft.power.PowerContent
 import com.itszuvalex.itszulib.api.storage.DynamicIItemStorage
 import com.itszuvalex.itszulib.api.storage.IItemStorage
 import com.itszuvalex.itszulib.api.storage.ItemStorageArray
@@ -120,6 +122,7 @@ class FrameMultiblock(
         var state = block.defaultBlockState()
         if (state.hasProperty(HOME)) state = state.setValue(HOME, offset == BlockPos.ZERO)
         if (state.hasProperty(COLUMN)) state = state.setValue(COLUMN, offset.x + offset.z * size.first)
+        if (state.hasProperty(CELL)) state = state.setValue(CELL, offset.x + 3 * offset.y + 9 * offset.z)
         if (state.hasProperty(HorizontalFacing.FACING)) state = state.setValue(HorizontalFacing.FACING, facing)
         return state
     }
@@ -155,6 +158,14 @@ class FrameMultiblock(
         @JvmField
         val COLUMN: net.minecraft.world.level.block.state.properties.IntegerProperty =
             net.minecraft.world.level.block.state.properties.IntegerProperty.create("column", 0, 8)
+
+        /**
+         * On the blocks of a 3x3x3 machine whose faces join into one picture: which of its blocks this is, x + 3y + 9z
+         * from the anchor.
+         */
+        @JvmField
+        val CELL: net.minecraft.world.level.block.state.properties.IntegerProperty =
+            net.minecraft.world.level.block.state.properties.IntegerProperty.create("cell", 0, 26)
     }
 }
 
@@ -198,6 +209,12 @@ object FrameMultiblocks {
     val INTEGRATION_BENCH = register(FrameMultiblock("integration_bench", setOf(BASIC), Triple(3, 1, 3),
         { listOf(ItemStack(net.minecraft.world.item.Items.CRAFTING_TABLE), ItemStack(net.minecraft.world.item.Items.AMETHYST_SHARD, 8)) },
         { com.itszuvalex.femtocraft.arts.ArtsContent.BENCH.get() }, ::BenchState))
+
+    /** Wired power storage (DECISIONS D33), built around Micro Cubes. */
+    @JvmField
+    val NANO_CUBE = register(FrameMultiblock("nano_cube", setOf(BASIC), Triple(3, 3, 3),
+        { listOf(ItemStack(PowerContent.MICRO_CUBE.get(), 8), ItemStack(IndustryContent.PHASEMETAL_INGOT_ACTIVATED.get(), 8), ItemStack(IndustryContent.ENERGY_REGULATOR.get(), 4)) },
+        { PowerContent.NANO_CUBE.get() }, ::NanoCubeState, { PowerContent.NANO_CUBE_ITEM.get() }))
 
     fun register(multi: FrameMultiblock): FrameMultiblock = multi.also { all += it }
 

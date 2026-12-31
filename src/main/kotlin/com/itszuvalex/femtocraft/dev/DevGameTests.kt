@@ -49,6 +49,7 @@ object DevGameTests {
             helper.succeed()
         }
         PowerGameTests.register()
+        PowerCubeGameTests.register()
         IndustryGameTests.register()
         NaniteGameTests.register()
         LogisticsGameTests.register()

@@ -4,6 +4,8 @@ import com.itszuvalex.itszulib.api.Modules
 import com.itszuvalex.itszulib.api.adapters.IBlockEntity
 import com.itszuvalex.itszulib.api.adapters.IColorable
 import com.itszuvalex.itszulib.api.adapters.IModule
+import com.itszuvalex.itszulib.api.color.ColorEffect
+import com.itszuvalex.itszulib.api.color.IColorEffectHost
 import com.itszuvalex.itszulib.core.frag.BlockEntityFragment
 import com.itszuvalex.itszulib.core.frag.FragColorEffect
 import net.minecraft.network.chat.Component
@@ -60,6 +62,26 @@ fun crystalColorEffect(crystal: () -> Color): FragColorEffect = FragColorEffect(
     Component.translatable("gui.femtocraft.color.from_crystal"),
     missing = FragDerivedColor.NONE,
 )
+
+/**
+ * The one colour of a whole multiblock, exposed by each of its blocks: every read and change goes to the home block's
+ * effect ([home]), or to this block's [own] while there is none (not formed, or its chunk is not loaded). Add [own] with
+ * `addInternalFragment`, so that it is saved and synced without being exposed itself.
+ */
+class FragHomeColor(private val own: FragColorEffect, private val home: () -> FragColorEffect?) : BlockEntityFragment<IColorable>(), IColorEffectHost {
+    private val shared: FragColorEffect get() = home() ?: own
+
+    override val effect: ColorEffect get() = shared.effect
+    override fun setEffect(effect: ColorEffect) = shared.setEffect(effect)
+    override val sourceName: Component? get() = own.sourceName
+    override fun sourceColor(): Int? = shared.sourceColor()
+    override fun getColor(): Color = shared.getColor()
+    override fun setColor(color: Color) = shared.setColor(color)
+
+    override fun name(): String = "HomeColor"
+    override fun module(): IModule<IColorable> = Modules.COLORABLE
+    override fun faceToModuleMapper(be: IBlockEntity): (Direction?) -> IColorable? = { this }
+}
 
 /**
  * The level of the block entity hosting a fragment, if it is in one.

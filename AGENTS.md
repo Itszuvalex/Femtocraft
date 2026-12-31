@@ -176,7 +176,9 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   The alpha's atmospheric charging pole (`power/Atmospheric.kt`, D22): coils and a capacitor stacked on a base, more
   in rain and storms, and harmless (visual-only) lightning strikes on the capacitor during thunderstorms for bursts. Two poles topped with arcing horns
   (`power/Arcing.kt`; placing one needs the technology `Arcing.TECHNOLOGY`) have arcs between them now and then, a surge for both. Batteries are ItszuLib `IBattery`s; power crystals keep their battery in the
-  `femtocraft:power_crystal` component.
+  `femtocraft:power_crystal` component. Wired storage is the Micro Cube and the 3x3x3 Nano Cube (`power/PowerCubes.kt`,
+  DECISIONS D33): `STORAGE` leaves on every face. A multiblock with one colour exposes `FragHomeColor`, and one whose
+  picture spans its blocks has `FrameMultiblock.CELL` in its block state.
 - **Machines**: `ProcessingMachineBlockEntity` holds an `ItemStorageArray` behind ItszuLib sided configuration, item
   auto IO, a battery and a `Task`; subclasses supply the recipe and the start cost (power, crystal power, nanites).
   Recipes are Kotlin tables (DECISIONS D12); ore dictionary lookups are `c:ores/*`/`c:dusts/*` tags.
@@ -268,7 +270,7 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   on the player. `Lattices` is the first draft of the integration table's replacement: a host opens a pickaxe on an integration bench
   (`IntegrationBenchBlockEntity`, a 3x3x1 frame multiblock), adds nodes and closes it, in `LatticeScreen` or by looking and clicking in the world (`client/WorldLattice` draws and picks, `BenchHands` checks and acts on the server; setting `FemtoClientConfig`). Nodes cost microstructures and nanites from ports nearby (`Supply`). `Lattice` holds the pure rules (strain, holds, room, settling); the item keeps a `LatticeState`
   (component `femtocraft:lattice`, nodes in the order they went in). Nanites come from `NaniteSources` (hosts of the team, then hives). Try it: `/itszulib research unlock <player>
-  femtocraft:nanite_arts`, or `-Pshowcase=70` (the bench with an open pickaxe is view 74, its screen 75, a wall of drawers 76, the inside of a pickaxe in the world 77).
+  femtocraft:nanite_arts`, or `-Pshowcase=80` (the bench with an open pickaxe is view 84, its screen 85, a wall of drawers 86, the inside of a pickaxe in the world 87).
 - **Machine lights** (DECISIONS D32): machines with a crystal colour use `crystalColorEffect { ... }`
   (`fragList.addColorEffect`), ItszuLib's colour effect with "From crystal" as its source, so their screens get the
   "Col" colour tab (solid, pulse, fade, cycle length, picker). Test "no colour" with `FragDerivedColor.isNone`. Their
@@ -345,7 +347,7 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
 ## Game tests
 
 `dev/DevGameTests.kt` registers every test on `femtocraft:test_area` (empty 9x5x9). Tests are grouped by area:
-`PowerGameTests`, `IndustryGameTests`, `NaniteGameTests`, `LogisticsGameTests`, `CyberGameTests`, `ArchiveGameTests`,
+`PowerGameTests`, `PowerCubeGameTests`, `IndustryGameTests`, `NaniteGameTests`, `LogisticsGameTests`, `CyberGameTests`, `ArchiveGameTests`,
 `ComputationGameTests`, `AutocrafterGameTests` (autocrafter and conduit colour), `VaultGameTests`, `HiveGameTests` (hive data, discoveries, the hive stepped by hand), `HiveLinkGameTests` (machines linked to hives), `ArtsGameTests` (nanite arts, stepped by hand), `IntegrityGameTests` (ItszuLib's checks over everything registered: assets, save/load/sync, break behaviour, ticking, menus, capabilities; technologies and machine recipe tables are sound), `ReachabilityGameTests` (which items can be obtained; baseline in REVIEW O13), `InfrastructureGameTests` (frame requirement slots, chip data codecs). Add one with
 `DevGameTests.test("name", maxTicks, ::body)` from the group's `register()`; use `succeedWhen` for anything that needs
 ticks. Level-wide APIs need `helper.absolutePos(...)`. `GameTestHelper#assertValueEqual(value, expected, name)` takes

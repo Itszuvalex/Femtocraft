@@ -126,6 +126,100 @@ def machine_lights_textures():
         write_png(os.path.join(ASSETS, "textures", "block", f"{name}.png"), rows, derived=True)
 
 
+# The power cubes' textures (DECISIONS D33), split mechanically from the maintainer's 1.7.10 alpha originals
+# (art/power_cubes, whose blue and green are part of the picture): the base with holes where any frame has colour, and the
+# colour as light, relative to its brightest shade (PowerCubes.kt's COLORs) and keeping the original's animation, for the
+# renderer to tint. The light layer is grown by a texel, as the machine lights' is.
+POWER_CUBES = {"micro_cube": "MicroCube_output", "nano_cube_port": "BlockNanoCubePort_output",
+               **{f"nano_cube_{p}": f"BlockNanoCubeFrame_{p}"
+                  for p in ("top_left", "top", "top_right", "left", "right", "bot_left", "bot", "bot_right")}}
+POWER_CUBE_BRIGHTEST = {"micro_cube": 0xCD, "nano_cube": 0xC3}
+
+
+def power_cube_textures():
+    for name, source in POWER_CUBES.items():
+        path = os.path.join(ROOT, "..", "..", "..", "art", "power_cubes", f"{source}.png")
+        src = read_png(path)
+        w = len(src[0])
+        frames = [src[y:y + w] for y in range(0, len(src), w)]
+        brightest = next(v for k, v in POWER_CUBE_BRIGHTEST.items() if name.startswith(k))
+        cells = [(x, y) for y in range(w) for x in range(w)]
+
+        def lit(p):
+            return max(p[:3]) - min(p[:3]) > 60
+        # Coloured in any frame; the frames differ nowhere else.
+        colored = {(x, y) for f in frames for x, y in cells if lit(f[y][x])}
+        assert all(f[y][x] == frames[0][y][x] for f in frames for x, y in cells if (x, y) not in colored), source
+        base = [[(0, 0, 0, 0) if (x, y) in colored else frames[0][y][x] for x in range(w)] for y in range(w)]
+        rows = []
+        for f in frames:
+            def level(x, y):
+                return min(255, round(max(f[y][x][:3]) * 255 / brightest))
+            for y in range(w):
+                row = []
+                for x in range(w):
+                    near = [level(i, j) for j in range(y - 1, y + 2) for i in range(x - 1, x + 2) if (i, j) in colored]
+                    v = level(x, y) if (x, y) in colored else max(near, default=None)
+                    row.append((0, 0, 0, 0) if v is None else (v, v, v, 255))
+                rows.append(row)
+        out = os.path.join(ASSETS, "textures", "block")
+        write_png(os.path.join(out, f"{name}.png"), base, derived=True)
+        write_png(os.path.join(out, f"{name}_lights.png"), rows, derived=True)
+        if len(frames) > 1:
+            with open(f"{path}.mcmeta", encoding="utf-8") as f:
+                write(os.path.join(out, f"{name}_lights.png.mcmeta"), json.load(f))
+
+
+# Which way a face's picture runs, seen from outside: for (x, y, z) of 0 to 2 in the Nano Cube, its column from the left
+# and its row from the top (as vanilla lays a texture on each side).
+CUBE_FACES = {
+    "north": lambda x, y, z: (2 - x, 2 - y) if z == 0 else None,
+    "south": lambda x, y, z: (x, 2 - y) if z == 2 else None,
+    "west": lambda x, y, z: (z, 2 - y) if x == 0 else None,
+    "east": lambda x, y, z: (2 - z, 2 - y) if x == 2 else None,
+    "up": lambda x, y, z: (x, z) if y == 2 else None,
+    "down": lambda x, y, z: (x, 2 - z) if y == 0 else None,
+}
+CUBE_PARTS = [["top_left", "top", "top_right"], ["left", "port", "right"], ["bot_left", "bot", "bot_right"]]
+
+
+def nano_cube_cell(cell):
+    """The outer faces of block [cell] (FrameMultiblock.CELL: x + 3y + 9z) and the texture of each."""
+    at = (cell % 3, cell // 3 % 3, cell // 9)
+    faces = {}
+    for d, place in CUBE_FACES.items():
+        where = place(*at)
+        if where:
+            faces[d] = f"nano_cube_{CUBE_PARTS[where[1]][where[0]]}"
+    return faces
+
+
+def cube_lights(faces, inset, origin=(0, 0, 0), size=16):
+    """The colour layer of a cube's [faces] (direction to texture): a plane each, [inset] inside its face, tinted."""
+    x, y, z = origin
+    s = size
+    planes = {"north": [x, y, z + inset, x + s, y + s, z + inset], "south": [x, y, z + s - inset, x + s, y + s, z + s - inset],
+              "west": [x + inset, y, z, x + inset, y + s, z + s], "east": [x + s - inset, y, z, x + s - inset, y + s, z + s],
+              "down": [x, y + inset, z, x + s, y + inset, z + s], "up": [x, y + s - inset, z, x + s, y + s - inset, z + s]}
+    return [{"from": [round(v, 4) for v in planes[d][:3]], "to": [round(v, 4) for v in planes[d][3:]], "shade": False,
+             "faces": {d: {"texture": f"#{t}_lights", "uv": [0, 0, 16, 16], "tintindex": 0}}} for d, t in faces.items()]
+
+
+def cube_base(faces, origin=(0, 0, 0), size=16, cull=True):
+    """A cube's [faces] (direction to texture), without its colour."""
+    return [{"from": [round(v, 4) for v in origin], "to": [round(v + size, 4) for v in origin],
+             "faces": {d: {"texture": f"#{t}", "uv": [0, 0, 16, 16], **({"cullface": d} if cull else {})} for d, t in faces.items()}}]
+
+
+def cube_model(elements, particle):
+    used = sorted({f["texture"][1:] for e in elements for f in e["faces"].values()})
+    return {"parent": "minecraft:block/block", "render_type": "minecraft:cutout",
+            "textures": {"particle": tex(particle), **{t: tex(t) for t in used}}, "elements": elements}
+
+
+MICRO_CUBE_FACES = {d: "micro_cube" for d in CUBE_FACES}
+
+
 def tex(name):
     return f"{NS}:block/{name}"
 
@@ -150,6 +244,8 @@ def drop_count(name, item, lo, hi):
 
 
 # Block model kinds:
+#   ("micro_cube",), ("nano_cube",)   the power cubes: their faces without the colour, which their renderer draws; the Nano
+#                                     Cube's picture spans its 3x3x3 blocks, so it has a model per block (nano_cube_cell)
 #   ("cube_all", tex)                 one texture
 #   ("machine", front_overlay)        v3 machine: tinted colour cube, base cube with holes over it, the machine's front
 #                                     overlay; horizontal facing
@@ -179,6 +275,9 @@ BLOCKS = {
     "crystal_charging_array": ("Crystal Charging Array", ("machine", "crystalchargingarray_front"), "self", "pickaxe"),
     "crystal_storage_array": ("Crystal Storage Array", ("machine", "crystalstoragearray_front"), "self", "pickaxe"),
     "crystal_heat_exchanger": ("Crystal Heat Exchanger", ("machine", "crystalheatexchanger_front"), "self", "pickaxe"),
+    # Wired power storage (DECISIONS D33), the 1.7.10 alpha's; the Nano Cube is placed by frames or its packed item.
+    "micro_cube": ("Micro Cube", ("micro_cube",), "self", "pickaxe"),
+    "nano_cube": ("Nano Cube", ("nano_cube",), "none", "pickaxe", False),
     "power_conduit_crystal": ("Crystal Power Conduit", ("conduit_obj", "wire_thin_power", "wire_thin_power_color"), "self", "pickaxe"),
     "glow_stick": ("Glow Stick", ("glow_stick",), "self", None),
     # The 1.7.10 alpha's cryo-endothermal generator (DECISIONS D21), with its textures.
@@ -307,6 +406,7 @@ ITEMS = {
     "item_vault": ("Item Vault", "packed:item_vault"),
     "fluid_reservoir": ("Fluid Reservoir", "packed:fluid_reservoir"),
     "nanite_vault": ("Nanite Vault", "packed:nanite_vault"),
+    "nano_cube": ("Nano Cube", "packed:nano_cube"),
     "shift_test": ("Shift Device", "itemshifttest"),
     "nano_lash": ("Nano Lash", "itemnanolash"),
     "logistics_item_chip_basic": ("Basic Item Logistics Chip", "itemlogisticsitemchipbasic"),
@@ -604,6 +704,10 @@ LANG = {
     "multiblock.femtocraft.item_vault": "Item Vault",
     "multiblock.femtocraft.fluid_reservoir": "Fluid Reservoir",
     "multiblock.femtocraft.nanite_vault": "Nanite Vault",
+    "multiblock.femtocraft.nano_cube": "Nano Cube",
+    "gui.femtocraft.power_cube.stored": "%s / %s DE",
+    "gui.femtocraft.power_cube.rate": "Up to %s DE/t",
+    "tooltip.femtocraft.contents.power": "Power: %s / %s DE",
     "multiblock.femtocraft.archive": "Archive",
     "archive.femtocraft.contact.title": "WE ARE THE ARCHIVE",
     # AI-DESIGN: flavour-text
@@ -985,6 +1089,9 @@ RECIPES = {
     "autocrafter": shaped(["SCS", "TFT", "SRS"], {"S": f"{NS}:nanoweave_sheet", "C": f"{NS}:basic_circuit", "T": "minecraft:crafting_table", "F": f"{NS}:frame", "R": f"{NS}:energy_regulator"}, f"{NS}:autocrafter"),
     "crafting_template": shaped([" P ", "PCP", " P "], {"P": "minecraft:paper", "C": f"{NS}:basic_circuit"}, f"{NS}:crafting_template", 4),
     "archive_interface": shaped(["SDS", "CFC", "SCS"], {"S": f"{NS}:nanoweave_sheet", "D": f"{NS}:crackling_dust", "C": f"{NS}:basic_circuit", "F": f"{NS}:frame"}, f"{NS}:archive_interface"),
+    "power_conduit_crystal": shaped(["SSS", "DRD", "SSS"], {"S": f"{NS}:nanoweave_sheet", "D": f"{NS}:crackling_dust", "R": f"{NS}:energy_regulator"}, f"{NS}:power_conduit_crystal", 6),
+    # The alpha's pattern (batteries and tempered titanium).
+    "micro_cube": shaped(["BTB", "TBT", "BTB"], {"B": f"{NS}:crystal_battery", "T": f"{NS}:riftiron_ingot_devoid"}, f"{NS}:micro_cube"),
     "codex": shapeless(["minecraft:book", f"{NS}:crackling_dust"], f"{NS}:codex"),
     "hive_core_shell": shaped([" S ", "NDN", " S "], {"S": f"{NS}:nanoweave_sheet", "N": f"{NS}:nano_channel", "D": f"{NS}:crackling_dust"}, f"{NS}:hive_core_shell"),
     "hive": shaped(["SCS", "NFN", "SCS"], {"S": f"{NS}:nanoweave_sheet", "C": f"{NS}:basic_circuit", "N": f"{NS}:nano_channel", "F": f"{NS}:frame"}, f"{NS}:hive"),
@@ -1081,12 +1188,17 @@ def part_models():
     models = {name: obj_model(obj, textures, show(obj, groups)) for name, (obj, textures, groups) in parts.items()}
     for facing in ("north", "east", "south", "west"):
         models[f"machine_lights_{facing}"] = machine_lights_model(facing)
+    models["micro_cube_lights"] = cube_model(cube_lights(MICRO_CUBE_FACES, 0.01), "micro_cube")
+    for cell in range(27):
+        if nano_cube_cell(cell):
+            models[f"nano_cube_lights_{cell}"] = cube_model(cube_lights(nano_cube_cell(cell), 0.01), "nano_cube_port")
     return models
 
 
 # Block items whose item model is not the block model.
 # The frame's and mount's block models leave their renderers' parts out, so their items show the whole thing.
-ITEM_MODELS = {"crystal_cluster": "crystal_cluster_full", "frame": "frame_full", "crystal_mount": "crystal_mount_item"}
+ITEM_MODELS = {"crystal_cluster": "crystal_cluster_full", "frame": "frame_full", "crystal_mount": "crystal_mount_item",
+               "micro_cube": "micro_cube_item"}
 
 # Machines with lights (DECISIONS D32): a colour effect drawn by their block entity renderer
 # (client/FemtoRenderers.MachineLightsRenderer), so the block model leaves the colour layer out and the item has its own.
@@ -1132,6 +1244,11 @@ def extra_models(name, kind):
     k = kind[0]
     if k == "machine" and name in LIT_MACHINES:
         return {ITEM_MODELS[name]: machine_model(kind[1])}
+    if k == "micro_cube":
+        return {ITEM_MODELS[name]: cube_model(cube_base(MICRO_CUBE_FACES) + cube_lights(MICRO_CUBE_FACES, 0.05), "micro_cube")}
+    if k == "nano_cube":
+        return {f"{name}_{cell}": cube_model(cube_base(nano_cube_cell(cell)), "nano_cube_port") if nano_cube_cell(cell)
+                else {"textures": {"particle": tex("nano_cube_port")}} for cell in range(27)}
     if k == "mount_obj":
         # The item: the bottom plate with its grip and the crystal's shape, as a lone mount looks in the world (where the
         # renderer turns the grip and draws the crystal).
@@ -1251,6 +1368,17 @@ def block_model(name, kind):
     k = kind[0]
     if k == "arcing_horn":
         return arcing_horn()
+    if k == "micro_cube":
+        return cube_model(cube_base(MICRO_CUBE_FACES), "micro_cube")
+    if k == "nano_cube":
+        # The whole cube, a third as big: what its item shows.
+        elements = []
+        for cell in range(27):
+            origin = [v * 16 / 3 for v in (cell % 3, cell // 3 % 3, cell // 9)]
+            faces = nano_cube_cell(cell)
+            if faces:
+                elements += cube_base(faces, origin, 16 / 3, cull=False) + cube_lights(faces, 0.05, origin, 16 / 3)
+        return cube_model(elements, "nano_cube_port")
     if k == "charging_base":
         return charging_base()
     if k == "charging_coil":
@@ -1331,6 +1459,8 @@ def blockstate(name, kind):
         return {"multipart": [
             {"when": {"OR": [{"bottom": "true"}, {"top": "false"}]}, "apply": {"model": m}},
             {"when": {"top": "true"}, "apply": {"model": f"{m}_top"}}]}
+    if kind[0] == "nano_cube":
+        return {"variants": {f"cell={cell}": {"model": f"{m}_{cell}"} for cell in range(27)}}
     if kind[0] == "conduit_obj":
         return {"multipart": [{"apply": {"model": m}}] + [{"when": {d: "true"}, "apply": {"model": f"{m}_{d}"}} for d in CONDUIT_ARMS]}
     if kind[0] == "chamber_obj":
@@ -1367,6 +1497,8 @@ def loot(name, drops):
 
 # Tint index 0 of block items whose OBJ model has a tinted material: the block's default tint (client/FemtoTints.kt).
 ITEM_TINTS = {
+    "micro_cube": 0xFF0A00CD,
+    "nano_cube": 0xFF22C326,
     "glow_stick": 0xFFFFE0C0,
     "hive": 0xFF5AE6FF,
     "crystal_cluster": 0xFF73E6FF,
@@ -1917,6 +2049,7 @@ def main():
     chip_nodes()
     item_glyphs()
     machine_lights_textures()
+    power_cube_textures()
     front_glyphs()
     technologies(lang)
     tools = {}
@@ -1970,6 +2103,11 @@ def main():
             continue
         if texture.startswith("packed:"):
             block = texture[7:]
+            if block == "nano_cube":
+                write(os.path.join(ASSETS, "items", f"{name}.json"), {"model": {
+                    "type": "minecraft:model", "model": f"{NS}:block/{block}",
+                    "tints": [{"type": "minecraft:constant", "value": signed(ITEM_TINTS[name])}]}})
+                continue
             write(os.path.join(ASSETS, "models", "item", f"{name}.json"), packed_model(BLOCKS[block][1], 3))
             write(os.path.join(ASSETS, "items", f"{name}.json"), {"model": {"type": "minecraft:model", "model": f"{NS}:item/{name}"}})
             continue
