@@ -5,6 +5,8 @@ import com.itszuvalex.itszulib.api.adapters.IBattery
 import com.itszuvalex.itszulib.api.adapters.IModule
 import com.itszuvalex.itszulib.api.adapters.Module
 import com.itszuvalex.itszulib.api.utility.Loc4
+import com.itszuvalex.itszulib.core.Distributable
+import com.itszuvalex.itszulib.core.DistributableBattery
 import com.itszuvalex.itszulib.core.INetworkNode
 import net.minecraft.core.Direction
 import net.minecraft.resources.Identifier
@@ -36,6 +38,9 @@ interface IWirelessPowerStorageNode {
     fun transferRate(): Double
 
     val storageLoc: Loc4
+
+    /** Higher goes first among the storages of its role in the network (ItszuLib's `Distributable.priority`). */
+    val priority: Double get() = 0.0
 }
 
 /**
@@ -131,7 +136,13 @@ interface IWiredPowerLeafNode : IWiredPowerConnectable {
     val powerType: PowerStorageNodeType
 
     fun transferRate(): Double
+
+    /** Higher goes first among the storages of its role in the network (ItszuLib's `Distributable.priority`). */
+    val priority: Double get() = 0.0
 }
+
+/** [battery] as a participant in a network's distribution. */
+class PowerParticipant(battery: IBattery, rate: () -> Double, override val priority: Double) : Distributable by DistributableBattery(battery, rate)
 
 /**
  * Conduit tiers; conduits only connect to their own tier. Port of v3's `IConduitTier` (only the crystal tier had

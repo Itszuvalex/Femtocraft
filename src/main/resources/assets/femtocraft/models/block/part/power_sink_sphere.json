@@ -1,0 +1,17 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "femtocraft:models/block/obj/power_sink.obj",
+  "flip_v": true,
+  "textures": {
+    "particle": "femtocraft:block/obj/power_sink",
+    "texture": "femtocraft:block/obj/power_sink",
+    "color": "femtocraft:block/obj/power_sink_color"
+  },
+  "visibility": {
+    "Frame": false,
+    "Sphere": true,
+    "InnerTorus": false,
+    "OuterTorus": false
+  }
+}

@@ -246,6 +246,8 @@ def drop_count(name, item, lo, hi):
 # Block model kinds:
 #   ("micro_cube",), ("nano_cube",)   the power cubes: their faces without the colour, which their renderer draws; the Nano
 #                                     Cube's picture spans its 3x3x3 blocks, so it has a model per block (nano_cube_cell)
+#   ("gate_obj", groups)              the OBJ model named like the block, of which [groups] stand still (the renderer
+#                                     turns the rest) and the item shows all
 #   ("cube_all", tex)                 one texture
 #   ("machine", front_overlay)        v3 machine: tinted colour cube, base cube with holes over it, the machine's front
 #                                     overlay; horizontal facing
@@ -276,6 +278,9 @@ BLOCKS = {
     # Wired power storage (DECISIONS D33), the 1.7.10 alpha's; the Nano Cube is placed by frames or its packed item.
     "micro_cube": ("Micro Cube", ("micro_cube",), "self", "pickaxe"),
     "nano_cube": ("Nano Cube", ("nano_cube",), "none", "pickaxe", False),
+    # The one-way gates between wired and wireless power (DECISIONS D33), on models v3 made for blocks it never finished.
+    "power_pedestal": ("Power Pedestal", ("gate_obj", ["Box001"]), "self", "pickaxe"),
+    "power_sink": ("Power Sink", ("gate_obj", ["Frame"]), "self", "pickaxe"),
     "power_conduit_crystal": ("Crystal Power Conduit", ("conduit_obj", "wire_thin_power", "wire_thin_power_color"), "self", "pickaxe"),
     "glow_stick": ("Glow Stick", ("glow_stick",), "self", None),
     # The 1.7.10 alpha's cryo-endothermal generator (DECISIONS D21), with its textures.
@@ -545,6 +550,12 @@ LANG = {
     "multiblock.femtocraft.nano_cube": "Nano Cube",
     "gui.femtocraft.power_cube.stored": "%s / %s DE",
     "gui.femtocraft.power_cube.rate": "Up to %s DE/t",
+    "gui.femtocraft.power_gate.to_wireless": "Wired to wireless",
+    "gui.femtocraft.power_gate.to_wired": "Wireless to wired",
+    "block.femtocraft.power_pedestal.tooltip": "Sends wired power into the wireless network",
+    "block.femtocraft.power_pedestal.tooltip.conduits": "Conduits attach to its top and bottom",
+    "block.femtocraft.power_sink.tooltip": "Draws wireless power into the wired network",
+    "block.femtocraft.power_sink.tooltip.conduits": "Conduits attach to its bottom",
     "tooltip.femtocraft.contents.power": "Power: %s / %s DE",
     "multiblock.femtocraft.archive": "Archive",
     "archive.femtocraft.contact.title": "WE ARE THE ARCHIVE",
@@ -919,6 +930,8 @@ RECIPES = {
     "archive_interface": shaped(["SDS", "CFC", "SCS"], {"S": f"{NS}:nanoweave_sheet", "D": f"{NS}:crackling_dust", "C": f"{NS}:basic_circuit", "F": f"{NS}:frame"}, f"{NS}:archive_interface"),
     "power_conduit_crystal": shaped(["SSS", "DRD", "SSS"], {"S": f"{NS}:nanoweave_sheet", "D": f"{NS}:crackling_dust", "R": f"{NS}:energy_regulator"}, f"{NS}:power_conduit_crystal", 6),
     # The alpha's pattern (batteries and tempered titanium).
+    "power_pedestal": shaped(["SRS", " M ", "SCS"], {"S": f"{NS}:riftiron_ingot_devoid", "R": f"{NS}:energy_regulator", "M": f"{NS}:crystal_mount", "C": f"{NS}:power_conduit_crystal"}, f"{NS}:power_pedestal"),
+    "power_sink": shaped(["SMS", "R R", "SCS"], {"S": f"{NS}:riftiron_ingot_devoid", "R": f"{NS}:energy_regulator", "M": f"{NS}:crystal_mount", "C": f"{NS}:power_conduit_crystal"}, f"{NS}:power_sink"),
     "micro_cube": shaped(["BTB", "TBT", "BTB"], {"B": f"{NS}:crystal_battery", "T": f"{NS}:riftiron_ingot_devoid"}, f"{NS}:micro_cube"),
     "codex": shapeless(["minecraft:book", f"{NS}:crackling_dust"], f"{NS}:codex"),
     "hive_core_shell": shaped([" S ", "NDN", " S "], {"S": f"{NS}:nanoweave_sheet", "N": f"{NS}:nano_channel", "D": f"{NS}:crackling_dust"}, f"{NS}:hive_core_shell"),
@@ -996,6 +1009,10 @@ def chamber_facings(name, kind):
 CHAMBER_TEXTURES = {"texture": "germination_chamber", "color": "germination_chamber_color", "glass": "germination_chamber_glass"}
 
 
+def gate_textures(name):
+    return {"texture": name, "color": f"{name}_color"}
+
+
 def part_models():
     """
     Models of single OBJ groups that block entity renderers draw (client/ObjParts.kt), at models/block/part/<name>.json:
@@ -1007,6 +1024,9 @@ def part_models():
         "crystal_mount_bottom_grip": ("crystal_mount", mount, ["BottomGripBase"]),
         "crystal_mount_top_grip": ("crystal_mount", mount, ["TopGripBase"]),
     }
+    for part, obj, groups in [("power_pedestal_rods", "power_pedestal", ["Box002", "Box003", "Box004", "Box005"]), ("power_sink_sphere", "power_sink", ["Sphere"]),
+                              ("power_sink_inner_ring", "power_sink", ["InnerTorus"]), ("power_sink_outer_ring", "power_sink", ["OuterTorus"])]:
+        parts[part] = (obj, gate_textures(obj), groups)
     for i in range(1, 4):
         parts[f"germination_chamber_sprinkler{i}"] = ("germination_chamber", CHAMBER_TEXTURES, [f"Sprinkler{i}"])
     for i in range(1, 11):
@@ -1026,7 +1046,7 @@ def part_models():
 # Block items whose item model is not the block model.
 # The frame's and mount's block models leave their renderers' parts out, so their items show the whole thing.
 ITEM_MODELS = {"crystal_cluster": "crystal_cluster_full", "frame": "frame_full", "crystal_mount": "crystal_mount_item",
-               "micro_cube": "micro_cube_item"}
+               "micro_cube": "micro_cube_item", "power_pedestal": "power_pedestal_item", "power_sink": "power_sink_item"}
 
 # Machines with lights (DECISIONS D32): a colour effect drawn by their block entity renderer
 # (client/FemtoRenderers.MachineLightsRenderer), so the block model leaves the colour layer out and the item has its own.
@@ -1082,6 +1102,8 @@ def extra_models(name, kind):
         # renderer turns the grip and draws the crystal).
         return {f"{name}_top": obj_model("crystal_mount", {"texture": "crystal_mount"}, show("crystal_mount", ["TopMount"])),
                 ITEM_MODELS[name]: obj_model("crystal_mount", {"texture": "crystal_mount"}, show("crystal_mount", ["BottomMount", "BottomGripBase", "Crystal"]))}
+    if k == "gate_obj":
+        return {ITEM_MODELS[name]: obj_model(name, gate_textures(name))}
     if k == "animated_obj" and name in ITEM_MODELS:
         return {ITEM_MODELS[name]: obj_model(kind[1], {"texture": kind[1]})}
     if k == "conduit_obj":
@@ -1228,6 +1250,8 @@ def block_model(name, kind):
         # The bottom plate (also drawn when nothing is above or below), as in v3; the grips and crystal are drawn by
         # the renderer.
         return obj_model("crystal_mount", {"texture": "crystal_mount"}, show("crystal_mount", ["BottomMount"]))
+    if k == "gate_obj":
+        return obj_model(name, gate_textures(name), show(name, kind[1]))
     if k == "conduit_obj":
         return obj_model("wire_thin", {"texture": kind[1], "color": kind[2]}, {g: g == "Core_Cube" for g in WIRE_GROUPS})
     if k == "chamber_obj":
@@ -1300,6 +1324,8 @@ def loot(name, drops):
 ITEM_TINTS = {
     "micro_cube": 0xFF0A00CD,
     "nano_cube": 0xFF22C326,
+    "power_pedestal": 0xFF33CCFF,
+    "power_sink": 0xFF33CCFF,
     "glow_stick": 0xFFFFE0C0,
     "hive": 0xFF5AE6FF,
     "crystal_cluster": 0xFF73E6FF,

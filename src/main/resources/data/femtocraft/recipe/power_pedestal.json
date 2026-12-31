@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SRS",
+    " M ",
+    "SCS"
+  ],
+  "key": {
+    "S": "femtocraft:riftiron_ingot_devoid",
+    "R": "femtocraft:energy_regulator",
+    "M": "femtocraft:crystal_mount",
+    "C": "femtocraft:power_conduit_crystal"
+  },
+  "result": {
+    "id": "femtocraft:power_pedestal",
+    "count": 1
+  }
+}

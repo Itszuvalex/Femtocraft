@@ -219,6 +219,7 @@ class FragWirelessPowerStorageNode(
     private val batteryOf: () -> IBattery,
     override val storageType: PowerStorageNodeType,
     private val rate: () -> Double,
+    override val priority: Double = 0.0,
 ) : LocatedFragment<IWirelessPowerStorageNode>(), IWirelessPowerStorageNode {
     override val battery: IBattery get() = batteryOf()
     override fun transferRate(): Double = rate()
@@ -329,12 +330,14 @@ fun BlockEntityFragmentCollection.addWirelessLeaf(leaf: FragWirelessPowerLeafNod
 }
 
 /**
- * A battery reached through wired power conduits on any face. Port of v3's `ModuleWiredPowerLeafNode`. The faces a
- * conduit is attached to are saved and synced (key `Con`).
+ * A battery reached through wired power conduits on any face, or those that [connects] allows. Port of v3's
+ * `ModuleWiredPowerLeafNode`. The faces a conduit is attached to are saved and synced (key `Con`).
  */
 class FragWiredPowerLeafNode(
     private val batteryOf: () -> IBattery,
     override val powerType: PowerStorageNodeType,
+    override val priority: Double = 0.0,
+    private val connects: (Direction) -> Boolean = { true },
     private val rate: () -> Double,
 ) : BlockEntityFragment<IWiredPowerLeafNode>(), IWiredPowerLeafNode {
     @JvmField
@@ -343,7 +346,7 @@ class FragWiredPowerLeafNode(
     override val battery: IBattery get() = batteryOf()
     override fun transferRate(): Double = rate()
     override fun isConnectedWiredPower(face: Direction): Boolean = connections[face]
-    override fun canConnectWiredPower(face: Direction): Boolean = true
+    override fun canConnectWiredPower(face: Direction): Boolean = connects(face)
 
     override fun connectWiredPower(face: Direction): Boolean {
         if (!connections[face]) {

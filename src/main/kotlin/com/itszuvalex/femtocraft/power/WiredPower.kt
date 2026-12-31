@@ -2,7 +2,6 @@ package com.itszuvalex.femtocraft.power
 
 import com.itszuvalex.femtocraft.core.LeafConduit
 import com.itszuvalex.itszulib.api.adapters.IModule
-import com.itszuvalex.itszulib.core.DistributableBattery
 import com.itszuvalex.itszulib.core.DistributingTileNetwork
 import com.itszuvalex.itszulib.core.DistributionParticipant
 import com.itszuvalex.itszulib.core.DistributionRole
@@ -63,6 +62,6 @@ class WiredPowerConduit(val tier: ConduitTier) :
             PowerStorageNodeType.CONSUMER -> DistributionRole.CONSUMER
             PowerStorageNodeType.NONE -> return@mapNotNull null
         }
-        DistributionParticipant(key, role, DistributableBattery(leaf.battery, leaf::transferRate))
+        DistributionParticipant(key, role, PowerParticipant(leaf.battery, leaf::transferRate, leaf.priority))
     }
 }

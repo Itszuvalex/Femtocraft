@@ -1,0 +1,18 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "femtocraft:models/block/obj/power_pedestal.obj",
+  "flip_v": true,
+  "textures": {
+    "particle": "femtocraft:block/obj/power_pedestal",
+    "texture": "femtocraft:block/obj/power_pedestal",
+    "color": "femtocraft:block/obj/power_pedestal_color"
+  },
+  "visibility": {
+    "Box001": true,
+    "Box002": false,
+    "Box003": false,
+    "Box004": false,
+    "Box005": false
+  }
+}
