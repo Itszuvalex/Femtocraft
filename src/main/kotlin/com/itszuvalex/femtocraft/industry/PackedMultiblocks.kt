@@ -17,7 +17,6 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.TooltipFlag
 import net.minecraft.world.item.component.CustomData
 import net.minecraft.world.item.component.TooltipDisplay
-import net.minecraft.world.item.context.BlockPlaceContext
 import net.minecraft.world.item.context.UseOnContext
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.Block
@@ -98,16 +97,15 @@ object PackedMultiblocks {
  * A storage multiblock as one item: using it where a frame would go builds the whole machine at once, if there is room,
  * with the contents it carries. Dropped by the machine when it is broken or wrenched ([PackedState]).
  */
-class PackedMultiblockItem(private val multiblock: () -> FrameMultiblock, properties: Properties) : Item(properties) {
+class PackedMultiblockItem(val multiblock: () -> FrameMultiblock, properties: Properties) : Item(properties) {
     override fun useOn(context: UseOnContext): InteractionResult {
         val level = context.level
         val multi = multiblock()
-        val clicked = context.clickedPos
-        val anchor = if (level.getBlockState(clicked).canBeReplaced(BlockPlaceContext(context))) clicked else clicked.relative(context.clickedFace)
+        val anchor = MultiblockPlacement.anchor(level, context.clickedPos, context.clickedFace)
         if (!multi.canPlaceAt(level, anchor)) return InteractionResult.FAIL
         if (level.isClientSide) return InteractionResult.SUCCESS
         val stack = context.itemInHand
-        multi.formAt(level, anchor)
+        multi.formAt(level, anchor, MultiblockPlacement.facing(context.player))
         PackedMultiblocks.restore(level, multi, anchor, stack)
         if (context.player?.abilities?.instabuild != true) stack.shrink(1)
         level.playSound(null, anchor, SoundEvents.STONE_PLACE, SoundSource.BLOCKS, 1f, 0.8f)
@@ -119,5 +117,6 @@ class PackedMultiblockItem(private val multiblock: () -> FrameMultiblock, proper
         val (x, y, z) = multi.size
         builder.accept(Component.translatable("tooltip.femtocraft.packed.size", x, y, z).withStyle(ChatFormatting.GRAY))
         PackedMultiblocks.read(multi, stack, context.registries())?.describe()?.forEach { builder.accept(it.copy().withStyle(ChatFormatting.GRAY)) }
+        MultiblockPlacement.describe(multi, builder)
     }
 }

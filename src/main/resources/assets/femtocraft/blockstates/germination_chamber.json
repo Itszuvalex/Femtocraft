@@ -1,10 +1,19 @@
 {
   "variants": {
-    "home=true": {
-      "model": "femtocraft:block/germination_chamber"
-    },
     "home=false": {
       "model": "femtocraft:block/germination_chamber_part"
+    },
+    "home=true,facing=north": {
+      "model": "femtocraft:block/germination_chamber"
+    },
+    "home=true,facing=east": {
+      "model": "femtocraft:block/germination_chamber_east"
+    },
+    "home=true,facing=south": {
+      "model": "femtocraft:block/germination_chamber_south"
+    },
+    "home=true,facing=west": {
+      "model": "femtocraft:block/germination_chamber_west"
     }
   }
 }

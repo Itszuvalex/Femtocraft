@@ -486,6 +486,22 @@ contents restored (`PackedMultiblocks.restore`). The item's tooltip says what it
 Not checked in a client. Other frame multiblocks (archive, chambers, mainframe) still drop their contents; they
 become packable by implementing `PackedState` and giving their `FrameMultiblock` a `packedItem`.
 
+**Addendum: turning and previewing multiblocks (maintainer's requests, 2026-12-31; details proposed).** A multiblock can
+be turned while it is placed, so that its model faces the way the player wants, and a packed storage multiblock shows a
+preview before it is placed, as a stack of frames does.
+- A multiblock with a front faces the player, as a furnace does; a key (R by default, `key.femtocraft.turn_multiblock`)
+  turns it a quarter clockwise from there and says which way it faces. The choice stays until the player changes it, dies
+  or leaves (`MultiblockPlacement.TURNS`, a synced attachment that is not saved).
+- The preview shows the machine itself, see-through, inside the outline, facing as it will; reddened where it does not
+  fit. Frames remember the facing until the machine is built (`FrameState.facing`), and the model taking shape in them
+  shows it.
+- Only the germination chamber has a front so far. The storage multiblocks, the Archive and the focusing chamber look
+  the same from every side; pressing the key with one says so. To give one a front, add `HorizontalFacing.FACING` to its
+  block and a model per facing: placing, frames and preview follow (`FrameMultiblock.rotatable`).
+- Turning changes the model and the side configuration's front, never which blocks are taken, so a multiblock that turns
+  must be as wide as it is deep (`multiblocks_with_a_front_have_square_footprints`). One that is not would need a shape
+  per facing.
+
 The **wrench** (`femtocraft:wrench`, shaped from iron ingots) is in ItszuLib's `itszulib:wrenches` tag: a sneaking player
 using it on any `EntityBlockCore` block (every Femtocraft machine) breaks it at once with its drops, kept contents
 included, whatever the tool rules and mining time. It is a dismantler, not a configurator.
