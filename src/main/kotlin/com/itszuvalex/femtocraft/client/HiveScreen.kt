@@ -419,7 +419,8 @@ private const val LINE = 10
 private const val BLOCKED = 0xFFFF6B5E.toInt()
 private const val HOVER = 0x30FFFFFF
 
-private fun click() = Minecraft.getInstance().soundManager.play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1f))
+/** The sound of a pressed button, for things clicked that are not buttons. */
+internal fun click() = Minecraft.getInstance().soundManager.play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1f))
 
 /** What a hive was told to leave alone, one line each; a click allows it again ([allow]). */
 class SkippedPanel(private val skipped: () -> Map<Identifier, Component>, private val allow: (Identifier) -> Unit) : ScreenComponent(HiveScreen.PANEL_W, ROWS * LINE) {

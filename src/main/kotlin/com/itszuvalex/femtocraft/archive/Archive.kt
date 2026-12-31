@@ -21,11 +21,13 @@ import com.itszuvalex.itszulib.core.frag.addTickableFragment
 import com.itszuvalex.itszulib.menu.MenuSyncs
 import com.itszuvalex.itszulib.menu.MenuSync
 import com.itszuvalex.itszulib.research.TechnologyResearchedEvent
+import com.itszuvalex.itszulib.team.Research
 import com.itszuvalex.itszulib.team.TeamMembershipChangedEvent
 import net.minecraft.core.GlobalPos
 import net.minecraft.world.phys.Vec3
 import net.neoforged.neoforge.common.NeoForge
 import com.itszuvalex.itszulib.research.TechTree
+import com.itszuvalex.itszulib.research.Technologies
 import net.minecraft.core.BlockPos
 import net.minecraft.core.RegistryAccess
 import net.minecraft.core.UUIDUtil
@@ -358,7 +360,8 @@ class ArchiveMenu(containerId: Int, inventory: Inventory, be: ArchiveBlockEntity
 
 /**
  * Research actions shared by the Archive and the Codex: queue a technology of Femtocraft's tree (after its missing
- * prerequisites) or take it off the player's team's queue, sent with the technology's synced registry id.
+ * prerequisites) or take it off the player's team's queue, sent with the technology's synced registry id, or take
+ * the whole tree off it.
  */
 object ArchiveResearch {
     const val ACTION_QUEUE = 0
@@ -367,8 +370,12 @@ object ArchiveResearch {
     /** Hand in what the team's focus still needs of its items, from the player's inventory. */
     const val ACTION_DELIVER = 2
 
+    /** Take everything of Femtocraft's tree off the queue. */
+    const val ACTION_CLEAR = 3
+
     fun handleAction(player: Player, action: Int, data: Int): Boolean {
         if (action == ACTION_DELIVER) return deliver(player) > 0
+        if (action == ACTION_CLEAR) return clear(player)
         if (action != ACTION_QUEUE && action != ACTION_UNQUEUE) return false
         val server = player.level().server ?: return false
         val tech = byNetworkId(player.level().registryAccess(), data) ?: return false
@@ -376,6 +383,31 @@ object ArchiveResearch {
         val team = ItszuLib.TEAMS.state.teamOf(player.uuid) ?: return false
         if (action == ACTION_QUEUE) TechTree.queue(server, team.id, tech) else TechTree.unqueue(server, team.id, tech)
         return true
+    }
+
+    /** What [research] has queued of Femtocraft's tree, in order. */
+    fun queued(technologies: Technologies, research: Research): List<Identifier> =
+        research.queue.filter { technologies[it]?.tree == ArchiveContent.TREE }
+
+    /** Takes all of Femtocraft's tree off [player]'s team's queue; other trees' technologies stay unless they need it. */
+    private fun clear(player: Player): Boolean {
+        val technologies = TechTree.of(player.level().registryAccess())
+        val team = ItszuLib.TEAMS.state.teamOf(player.uuid) ?: return false
+        val research = team[Research.TYPE]
+        val updated = queued(technologies, research).fold(research) { r, id -> technologies.unqueue(id, r) }
+        if (updated == research) return false
+        ItszuLib.TEAMS.change { it.update(team.id, Research.TYPE) { updated } }
+        return true
+    }
+
+    /**
+     * Whether [action] on [technology] would change the queue of a team with [research]: not when queuing what is
+     * researched or already queued, nor when taking off what is not queued. The screens click when it does.
+     */
+    fun changesQueue(technologies: Technologies, research: Research, action: Int, technology: Identifier): Boolean = when (action) {
+        ACTION_QUEUE -> research.enqueue(technologies.pathTo(technology, research)) != research
+        ACTION_UNQUEUE -> technologies.unqueue(technology, research) != research
+        else -> false
     }
 
     /**
