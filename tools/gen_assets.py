@@ -475,6 +475,13 @@ LANG = {
     "gui.femtocraft.conduit.chips.settings": "Face %s: %s, via %s side",
     "key.category.femtocraft.femtocraft": "Femtocraft",
     "key.femtocraft.host": "Nanite host",
+    "key.femtocraft.turn_multiblock": "Turn multiblock to place",
+    "message.femtocraft.multiblock.north": "%s: facing north",
+    "message.femtocraft.multiblock.east": "%s: facing east",
+    "message.femtocraft.multiblock.south": "%s: facing south",
+    "message.femtocraft.multiblock.west": "%s: facing west",
+    "message.femtocraft.multiblock.no_front": "%s looks the same from every side",
+    "tooltip.femtocraft.multiblock.turn": "Faces you when placed; press %s to turn it",
     "gui.femtocraft.host.title": "Nanite Host",
     "gui.femtocraft.host.points": "Talent points: %s / %s",
     "gui.femtocraft.host.integrate": "Integrate",
@@ -856,6 +863,20 @@ def show(obj, groups):
     return {g: g in groups for g in obj_groups(obj)}
 
 
+# The chamber's facings besides north, and how far each turns its model about the vertical axis (degrees).
+CHAMBER_TURNS = {"east": -90, "south": 180, "west": 90}
+
+
+def chamber_facings(name, kind):
+    """
+    The chamber's model turned towards each facing. A blockstate's "y" turns a model about its own block's middle, which
+    would swing this 2x2 wide model out of the structure, so these turn it about the chamber's middle with a NeoForge
+    root transform (whose origin counts from the middle of the block: the chamber's middle is half a block further).
+    """
+    return {f"{name}_{f}": {**block_model(name, kind), "transform": {"rotation": {"y": turn}, "origin": [0.5, 0, 0.5]}}
+            for f, turn in CHAMBER_TURNS.items()}
+
+
 CHAMBER_TEXTURES = {"texture": "germination_chamber", "color": "germination_chamber_color", "glass": "germination_chamber_glass"}
 
 
@@ -943,7 +964,7 @@ def extra_models(name, kind):
                 for d in CONDUIT_ARMS}
     if k == "chamber_obj":
         # Blocks other than the home block draw nothing; the home block's model covers the whole chamber.
-        return {f"{name}_part": {"textures": {"particle": obj_tex(kind[1])}}}
+        return {f"{name}_part": {"textures": {"particle": obj_tex(kind[1])}}, **chamber_facings(name, kind)}
     return {}
 
 
@@ -1092,7 +1113,8 @@ def blockstate(name, kind):
     if kind[0] == "conduit_obj":
         return {"multipart": [{"apply": {"model": m}}] + [{"when": {d: "true"}, "apply": {"model": f"{m}_{d}"}} for d in CONDUIT_ARMS]}
     if kind[0] == "chamber_obj":
-        return {"variants": {"home=true": {"model": m}, "home=false": {"model": f"{m}_part"}}}
+        return {"variants": {"home=false": {"model": f"{m}_part"}, "home=true,facing=north": {"model": m},
+                             **{f"home=true,facing={f}": {"model": f"{m}_{f}"} for f in CHAMBER_TURNS}}}
     if kind[0] in ("machine", "orientable"):
         return {"variants": {f"facing={f}": ({"model": m, "y": y} if y else {"model": m})
                              for f, y in [("north", 0), ("east", 90), ("south", 180), ("west", 270)]}}

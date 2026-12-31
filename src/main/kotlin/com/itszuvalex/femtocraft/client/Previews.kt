@@ -2,7 +2,7 @@ package com.itszuvalex.femtocraft.client
 
 import com.itszuvalex.femtocraft.Femtocraft
 import com.itszuvalex.femtocraft.industry.FrameItem
-import com.itszuvalex.femtocraft.industry.FrameMultiblocks
+import com.itszuvalex.femtocraft.industry.MultiblockPlacement
 import com.itszuvalex.femtocraft.industry.ShiftItem
 import com.mojang.blaze3d.pipeline.RenderPipeline
 import net.minecraft.client.Minecraft
@@ -24,14 +24,17 @@ import org.joml.Vector3f
 import java.util.Optional
 
 /**
- * Previews of where held items act (v3's `IPreviewable` items): a frame item outlines the multiblock it would place
- * where the player is looking, green where it fits and red where it does not (v3 `FramePreviewableRenderer`); a shift
+ * Previews of where held items act (v3's `IPreviewable` items): a frame item, or a multiblock packed into its item,
+ * shows the multiblock it would place where the player is looking, outlined green where it fits and red where it does
+ * not (v3 `FramePreviewableRenderer`), with the machine inside, turned as it will be ([MultiblockPlacement]); a shift
  * device outlines where it would put the player (v3 `ItemShiftTest`'s previewable), drawn over terrain so the
  * destination shows on the far side of walls.
  */
 object Previews {
     private const val FITS = 0xFF40FF40.toInt()
     private const val BLOCKED = 0xFFFF4040.toInt()
+    private const val GHOST_FITS = 0x90FFFFFF.toInt()
+    private const val GHOST_BLOCKED = 0x90FF6060.toInt()
     private const val INNER_ALPHA = 0x60000000
     private const val SHIFT = 0xFF40E0FF.toInt()
 
@@ -60,18 +63,25 @@ object Previews {
         val camera = event.levelRenderState.cameraRenderState.pos
         val held = listOf(player.mainHandItem, player.offhandItem)
 
-        held.firstOrNull { it.item is FrameItem }?.let { stack ->
-            if (player.isShiftKeyDown) return@let
-            val multi = FrameMultiblocks.get(FrameItem.selection(stack)) ?: return@let
+        MultiblockPlacement.held(player)?.let { (stack, multi) ->
+            // Sneaking with a frame opens its selection instead.
+            if (stack.item is FrameItem && player.isShiftKeyDown) return@let
             val hit = mc.hitResult as? BlockHitResult ?: return@let
             if (hit.type != HitResult.Type.BLOCK) return@let
-            val anchor = if (level.getBlockState(hit.blockPos).canBeReplaced()) hit.blockPos else hit.blockPos.relative(hit.direction)
-            val color = if (multi.canPlaceAt(level, anchor) && hasFrames(player, stack, multi.numFrames)) FITS else BLOCKED
+            val anchor = MultiblockPlacement.anchor(level, hit.blockPos, hit.direction)
+            val fits = multi.canPlaceAt(level, anchor) && (stack.item !is FrameItem || hasFrames(player, stack, multi.numFrames))
+            val color = if (fits) FITS else BLOCKED
             val (x, y, z) = multi.size
             val boxes = ArrayList<Pair<AABB, Int>>()
             boxes += AABB(anchor).expandTowards(x - 1.0, y - 1.0, z - 1.0) to color
             multi.takenLocations(anchor).forEach { boxes += AABB(it).deflate(.05) to ((color and 0xFFFFFF) or INNER_ALPHA) }
             lines(event, camera, boxes)
+            // The machine itself, see-through, facing the way it will.
+            val pose = event.poseStack
+            pose.pushPose()
+            pose.translate(anchor.x - camera.x, anchor.y - camera.y, anchor.z - camera.z)
+            MultiblockGhost.of(level, multi, anchor, MultiblockPlacement.facing(player)).submit(pose, event.submitNodeCollector, if (fits) GHOST_FITS else GHOST_BLOCKED)
+            pose.popPose()
             return
         }
 

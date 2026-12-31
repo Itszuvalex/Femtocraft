@@ -90,6 +90,7 @@ object IndustryContent {
         FemtoFluids.FLUID_TYPES.register(modBus)
         FemtoFluids.FLUIDS.register(modBus)
         FrameItem.SELECTION
+        MultiblockPlacement.init()
         ConfiguratorItem.MODE
         CraftingTemplateItem.PATTERN
     }

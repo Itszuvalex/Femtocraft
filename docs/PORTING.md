@@ -202,6 +202,10 @@ clients advance it between syncs). Block tints are baked into the chunk mesh, so
 checks its colour twice a second on the client and asks for a rebuild when it changed. `-Pshowcase=7` shows a
 germination chamber taking shape in its frames (checked headless).
 
+Both frames and packed storage multiblocks now also show the machine itself inside the placement outline
+(`client/MultiblockGhost.kt`, shared with the build preview), turned as it will be placed (DECISIONS D26, turning and
+previewing multiblocks). `-Pshowcase=61` to `65` show the previews and the germination chamber facing each way.
+
 Known limits: the chamber model is lit by its home block only.
 
 **After the port: research visuals** (DECISIONS D16). Power conduits give off power particles in their tier's colour,

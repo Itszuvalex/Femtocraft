@@ -55,8 +55,9 @@ import com.itszuvalex.itszulib.core.frag.addFluidStorage
 import com.itszuvalex.itszulib.core.frag.addItemStorage
 import com.itszuvalex.itszulib.core.frag.addTickableFragment
 import com.itszuvalex.itszulib.util.Task
+import com.itszuvalex.itszulib.api.utility.DirectionUtil
+import com.itszuvalex.itszulib.core.HorizontalFacing
 import net.minecraft.core.BlockPos
-import net.minecraft.core.Direction
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.item.ItemStack
@@ -271,19 +272,19 @@ class GerminationChamberBlockEntity(pos: BlockPos, state: BlockState) :
         fragList.addFragment(FragSidedConfiguration<SidedItemStorageConfiguration>(
             "ItemConfig",
             MultiblockSidedItemStorageConfiguration({ level?.let(ILevel::of) }, { blockPos }, part, NONE, { INPUT },
-                mapOf(NONE to IItemStorage.Empty, INPUT to input, OUTPUT to output), { Direction.NORTH }),
+                mapOf(NONE to IItemStorage.Empty, INPUT to input, OUTPUT to output), { HorizontalFacing.front(blockState) }),
             Modules.ITEM_STORAGE_CONFIGURABLE,
         ))
         fragList.addFragment(FragSidedConfiguration<SidedFluidStorageConfiguration>(
             "FluidConfig",
             MultiblockSidedFluidStorageConfiguration({ level?.let(ILevel::of) }, { blockPos }, part, NONE, { TANK },
-                mapOf(NONE to IFluidStorage.Empty, TANK to tank), { Direction.NORTH }),
+                mapOf(NONE to IFluidStorage.Empty, TANK to tank), { HorizontalFacing.front(blockState) }),
             Modules.FLUID_STORAGE_CONFIGURABLE,
         ))
         fragList.addFragment(FragSidedConfiguration<SidedNaniteStorageConfiguration>(
             "NaniteConfig",
             MultiblockSidedNaniteStorageConfiguration({ level?.let(ILevel::of) }, { blockPos }, part, NONE, { TANK },
-                mapOf(NONE to INaniteTank.EMPTY, TANK to nanites), { Direction.NORTH }),
+                mapOf(NONE to INaniteTank.EMPTY, TANK to nanites), { HorizontalFacing.front(blockState) }),
             NaniteModules.NANITE_STORAGE_CONFIGURABLE,
         ))
         fragList.addFragment(FragNaniteTank(nanites, persist = false))
@@ -325,14 +326,16 @@ class GerminationChamberBlockEntity(pos: BlockPos, state: BlockState) :
 /**
  * A germination chamber block. The home block's model draws the whole chamber (v3's `growth chamber.obj`), so the
  * other blocks draw nothing: [FrameMultiblock.formAt] sets [FrameMultiblock.HOME] on the anchor only.
+ * The model turns with the chamber's facing, about the chamber's middle (a model per facing, `chamber_facings` in
+ * tools/gen_assets.py).
  */
 class GerminationChamberBlock(p: BlockBehaviour.Properties) : FemtoEntityBlock<GerminationChamberBlockEntity>(p, { IndustryContent.GERMINATION_CHAMBER_BE.get() }) {
     init {
-        registerDefaultState(stateDefinition.any().setValue(FrameMultiblock.HOME, false))
+        registerDefaultState(stateDefinition.any().setValue(FrameMultiblock.HOME, false).setValue(HorizontalFacing.FACING, DirectionUtil.DEFAULT_HORIZONTAL_FACING))
     }
 
     override fun createBlockStateDefinition(builder: net.minecraft.world.level.block.state.StateDefinition.Builder<net.minecraft.world.level.block.Block, BlockState>) {
-        builder.add(FrameMultiblock.HOME)
+        builder.add(FrameMultiblock.HOME, HorizontalFacing.FACING)
     }
 }
 

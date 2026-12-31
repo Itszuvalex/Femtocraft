@@ -35,6 +35,15 @@ import com.itszuvalex.itszulib.api.color.ColorMode
 import com.itszuvalex.itszulib.core.frag.FragColorEffect
 import com.itszuvalex.femtocraft.core.FragDerivedColor
 import com.itszuvalex.itszulib.menu.MenuSideConfig
+import net.minecraft.world.InteractionHand
+import net.minecraft.world.phys.BlockHitResult
+import net.minecraft.world.item.context.UseOnContext
+import net.minecraft.world.level.storage.TagValueInput
+import net.minecraft.world.level.storage.TagValueOutput
+import net.minecraft.util.ProblemReporter
+import com.itszuvalex.itszulib.core.HorizontalFacing
+import com.itszuvalex.femtocraft.industry.MultiblockPlacement
+import com.itszuvalex.femtocraft.industry.FrameState
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.gametest.framework.GameTestHelper
@@ -55,6 +64,8 @@ object IndustryGameTests {
     private val CENTER = BlockPos(4, 1, 4)
 
     fun register() {
+        DevGameTests.test("frames_build_the_machine_facing_as_it_was_placed", 400, ::frameFacing)
+        DevGameTests.test("multiblocks_with_a_front_have_square_footprints", body = ::rotatableFootprints)
         DevGameTests.test("nano_furnace_smelts", 400, ::nanoFurnaceSmelts)
         DevGameTests.test("machine_lights_follow_the_crystal_and_the_color_tab", body = ::machineLights)
         DevGameTests.test("demolisher_grinds_cobblestone", 400, ::demolisherGrinds)
@@ -228,6 +239,53 @@ object IndustryGameTests {
             helper.assertTrue(far.state() === be.state() && be.state() != null, "every block reaches the shared state")
             helper.assertTrue(be.blockState.getValue(FrameMultiblock.HOME) && !far.blockState.getValue(FrameMultiblock.HOME), "only the home block draws the chamber")
         }
+    }
+
+    /**
+     * A placed multiblock faces the player, plus the quarter turns they chose; the frames keep that until the machine
+     * is built, also through a save.
+     */
+    private fun frameFacing(helper: GameTestHelper) {
+        val chamber = FrameMultiblocks.GERMINATION_CHAMBER
+        helper.setBlock(FRAME_AT.below(), Blocks.STONE)
+        val player = helper.makeMockServerPlayerInLevel()
+        player.setGameMode(GameType.SURVIVAL)
+        player.snapTo(Vec3.atBottomCenterOf(helper.absolutePos(FRAME_AT.north(2))), 0f, 0f) // looks south
+        helper.assertValueEqual(MultiblockPlacement.facing(player), Direction.NORTH, "faces the player")
+        MultiblockPlacement.setTurns(player, 5)
+        helper.assertValueEqual(MultiblockPlacement.facing(player), Direction.EAST, "turned a quarter clockwise")
+
+        val stack = FrameItem.withSelection(ItemStack(IndustryContent.FRAME_ITEM.get(), 20), chamber.id)
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack)
+        helper.assertTrue(MultiblockPlacement.held(player)?.second === chamber, "the preview shows the chamber")
+        val ground = helper.absolutePos(FRAME_AT.below())
+        val hit = BlockHitResult(ground.center.add(0.0, 0.5, 0.0), Direction.UP, ground, false)
+        helper.assertTrue(stack.useOn(UseOnContext(player, InteractionHand.MAIN_HAND, hit)).consumesAction(), "frames placed")
+        helper.assertValueEqual(stack.count, 20 - chamber.numFrames, "frames used")
+
+        val state = helper.getBlockEntity(FRAME_AT, FrameBlockEntity::class.java).frameState()!!
+        val saved = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, helper.level.registryAccess()).also(state::serialize).buildResult()
+        val loaded = FrameState(chamber) {}
+        loaded.deserialize(TagValueInput.create(ProblemReporter.DISCARDING, helper.level.registryAccess(), saved))
+        helper.assertValueEqual(loaded.facing, Direction.EAST, "facing kept through a save")
+
+        MultiblockPlacement.setTurns(player, 0) // turning later changes nothing already placed
+        state.insert(ItemStack(IndustryContent.RIFTIRON_INGOT_ACTIVATED.get(), 10))
+        helper.succeedWhen {
+            for (loc in chamber.takenLocations(FRAME_AT)) {
+                helper.assertBlockPresent(IndustryContent.GERMINATION_CHAMBER.get(), loc)
+                helper.assertValueEqual(HorizontalFacing.front(helper.getBlockState(loc)), Direction.EAST, "facing at $loc")
+            }
+            val be = helper.getBlockEntity(FRAME_AT, GerminationChamberBlockEntity::class.java)
+            helper.assertTrue(be.isHome && be.blockState.getValue(FrameMultiblock.HOME), "anchored where the frames were")
+        }
+    }
+
+    /** Turning a multiblock turns its model only, so its blocks must take the same places whichever way it faces. */
+    private fun rotatableFootprints(helper: GameTestHelper) {
+        helper.assertTrue(FrameMultiblocks.GERMINATION_CHAMBER.rotatable, "the germination chamber has a front")
+        for (multi in FrameMultiblocks.all().filter { it.rotatable }) helper.assertValueEqual(multi.size.first, multi.size.third, "${multi.id}'s width and depth")
+        helper.succeed()
     }
 
     /**
