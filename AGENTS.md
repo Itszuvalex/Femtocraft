@@ -241,7 +241,8 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   game time: compare it, never count ticks; a hive clears it (`settle`). `hastenSwarm` makes a restless hive swarm at once
   (tests, showcase); in play, `/tick sprint 10m` skips the wait. Eating a core (`HiveCoreItem`, warning in
   `client/CoreEatingOverlay`) may only give back what went into that very core (`eatenNanites`, `eatenExperience`), so that
-  free swarm copies are no farm.
+  free swarm copies are no farm. `HiveBlockEntity.choose` sets what the coming swarm brings (technology `Swarms.GUIDED`); the
+  hive screen pulses what it could bring (`NodeLook.glow`, `TalentTrees.SWARM`).
 - **Machine lights** (DECISIONS D32): machines with a crystal colour use `crystalColorEffect { ... }`
   (`fragList.addColorEffect`), ItszuLib's colour effect with "From crystal" as its source, so their screens get the
   "Col" colour tab (solid, pulse, fade, cycle length, picker). Test "no colour" with `FragDerivedColor.isNone`. Their

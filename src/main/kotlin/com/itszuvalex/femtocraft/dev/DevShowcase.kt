@@ -123,8 +123,11 @@ object DevShowcase {
         Vec3(2.6, 1.9, -16.8) to Vec3(1.6, 0.5, -19.5),
         Vec3(2.6, 1.9, -16.8) to Vec3(1.6, 0.5, -19.5),
         Vec3(2.6, 1.9, -16.8) to Vec3(1.6, 0.5, -19.5),
+        // 52 also shows what its swarm could bring, pulsing; 56: the same once that can be chosen; 57: with one chosen
         // 55: eating a hive core, with the warning (out of reach of the hives, which would take the click)
         Vec3(2.6, 1.9, -14.5) to Vec3(1.6, 1.4, -19.5),
+        Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
+        Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
     )
 
     private const val ITEMS_VIEW = 22
@@ -556,6 +559,19 @@ object DevShowcase {
             swarming?.hastenSwarm(level)
         }
         if (view == HIVES_VIEW + 12 && t == MENU_DELAY) open(hive(1))
+        if (view == EATING_VIEW + 1 && t == 1) p.closeContainer()
+        if (view == EATING_VIEW + 1 && t == MENU_DELAY) {
+            // The Fauna hive has not swarmed yet; it gets more to choose from.
+            val team = com.itszuvalex.itszulib.ItszuLib.TEAMS.state.teamOf(p.uuid)?.id ?: return
+            com.itszuvalex.itszulib.research.TechTree.unlock(level.server, team, com.itszuvalex.femtocraft.hive.Swarms.GUIDED)
+            for (subject in com.itszuvalex.femtocraft.hive.HiveSubjects.REGISTRY.of(level.registryAccess()).all.keys.filter { it.path.startsWith("fauna/") }) {
+                com.itszuvalex.itszulib.team.TeamKnowledge.learn(level.server, team, com.itszuvalex.femtocraft.hive.Discoveries.CATEGORY, subject)
+            }
+            open(hive(5))
+        }
+        if (view == EATING_VIEW + 2 && t == MENU_DELAY) (level.getBlockEntity(hive(5)) as? com.itszuvalex.femtocraft.hive.HiveBlockEntity)?.let { be ->
+            com.itszuvalex.femtocraft.host.Talents.of(level.registryAccess()).inArchetype("Fauna").keys.sorted().any(be::choose)
+        }
         if (view == EATING_VIEW && t == 1) {
             p.closeContainer()
             p.setGameMode(GameType.SURVIVAL)

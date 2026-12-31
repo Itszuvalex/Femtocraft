@@ -382,7 +382,7 @@ Each is gated by a technology in the archive tree (`gen_assets.py` technologies)
 | Swarm collector | Block beside a hive that catches pushed-out cores into its inventory (`IItemStorage`, auto IO) |
 | Show the likely talent | Hive screen lists the weighted odds from `Hives.swarmWeights` |
 | Choose who stays | Screen choice before `swarmAt`: copy or original |
-| Lock the talent | Screen pick among affordable talents; suppresses the wild pick |
+| Lock the talent (built: Guided Swarms) | Screen pick among affordable talents; suppresses the wild pick |
 | Reveal temperament | Hive screen and Codex show the core's per-aspect biases |
 
 ### Screens and Codex

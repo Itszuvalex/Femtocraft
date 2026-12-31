@@ -604,5 +604,15 @@
    "growth_hives",
    "potentiality"
   ]
+ },
+ {
+  "id": "guided_swarms",
+  "name": "Guided Swarms",
+  "description": "Choose which talent a restless hive gains when it swarms.",
+  "level": "nano",
+  "prerequisites": [
+   "growth_hives",
+   "pattern_recognition"
+  ]
  }
 ]

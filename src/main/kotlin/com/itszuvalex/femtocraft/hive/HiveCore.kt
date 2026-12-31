@@ -10,6 +10,7 @@ import com.itszuvalex.femtocraft.host.Talents
 import com.mojang.serialization.Codec
 import com.mojang.serialization.codecs.RecordCodecBuilder
 import net.minecraft.ChatFormatting
+import net.minecraft.core.BlockPos
 import net.minecraft.core.UUIDUtil
 import net.minecraft.core.component.DataComponentType
 import net.minecraft.network.RegistryFriendlyByteBuf
@@ -33,8 +34,11 @@ import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.ItemUseAnimation
 import net.minecraft.world.item.TooltipFlag
+import net.minecraft.world.item.component.Consumable
+import net.minecraft.world.item.component.Consumables
 import net.minecraft.world.item.component.TooltipDisplay
 import net.minecraft.world.level.Level
+import net.minecraft.world.level.LevelReader
 import net.neoforged.neoforge.registries.DeferredHolder
 import java.util.Optional
 import java.util.UUID
@@ -151,25 +155,31 @@ class HiveCoreItem(properties: Properties) : Item(properties) {
         return InteractionResult.CONSUME
     }
 
+    /** A hive always takes the click, sneaking or not, so that nobody eats a core they meant to put in one. */
+    override fun doesSneakBypassUse(stack: ItemStack, level: LevelReader, pos: BlockPos, player: Player): Boolean =
+        level.getBlockState(pos).`is`(HiveContent.HIVE.get())
+
     override fun getUseDuration(stack: ItemStack, user: LivingEntity): Int = if (HiveCore.of(stack) != null) EAT_TICKS else 0
 
     override fun getUseAnimation(stack: ItemStack): ItemUseAnimation = ItemUseAnimation.EAT
 
     override fun onUseTick(level: Level, user: LivingEntity, stack: ItemStack, ticksRemaining: Int) {
+        // As with any food: both sides, since a player's own sounds and crumbs are their client's.
+        if (EATING.shouldEmitParticlesAndSounds(ticksRemaining)) EATING.emitParticlesAndSounds(user.random, user, stack, 5)
         if (level !is ServerLevel || ticksRemaining % 5 != 0) return
         val hand = user.eyePosition.add(user.lookAngle.scale(.6)).add(0.0, -.3, 0.0)
         FemtoParticles.naniteFlow(level, hand, user.position().add(0.0, user.bbHeight * .6, 0.0), HiveCore.of(stack)?.kind?.color ?: 0xFFFFFF, 3)
-        level.playSound(null, user.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, .8f, 1.4f - .8f * ticksRemaining / EAT_TICKS)
     }
 
     override fun finishUsingItem(stack: ItemStack, level: Level, user: LivingEntity): ItemStack {
         val core = HiveCore.of(stack) ?: return stack
+        EATING.emitParticlesAndSounds(user.random, user, stack, 16)
         if (level is ServerLevel && user is Player && !core.isDead(level.gameTime)) {
             val nanites = if (core.eatenNanites > 0) NaniteHost.give(user, core.eatenNanites) else 0
             if (core.eatenExperience > 0) ExperienceOrb.award(level, user.position(), core.eatenExperience)
             val color = core.kind?.color ?: 0xFFFFFF
             FemtoParticles.naniteSwarm(level, user.boundingBox, color, 24)
-            level.playSound(null, user.blockPosition(), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.PLAYERS, 1f, .6f)
+            level.playSound(null, user.x, user.y, user.z, SoundEvents.PLAYER_BURP, SoundSource.PLAYERS, .5f, .9f + .1f * level.random.nextFloat())
             val name = core.archetypeName.copy().withColor(color)
             user.sendOverlayMessage(
                 if (nanites > 0) Component.translatable("message.femtocraft.hive_core.eaten.nanites", name, core.version, nanites)
@@ -219,6 +229,9 @@ class HiveCoreItem(properties: Properties) : Item(properties) {
     companion object {
         /** How long use must be held to eat a core: long enough to read the warning and let go. */
         const val EAT_TICKS = 60
+
+        /** How eating one sounds and looks: like any food. */
+        private val EATING: Consumable = Consumables.defaultFood().consumeSeconds(EAT_TICKS / 20f).build()
 
         /** [seconds] as minutes and seconds. */
         fun time(seconds: Int): String = "%d:%02d".format(java.util.Locale.ROOT, seconds / 60, seconds % 60)

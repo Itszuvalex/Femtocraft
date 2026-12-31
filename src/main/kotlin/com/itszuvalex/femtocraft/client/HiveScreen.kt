@@ -26,6 +26,7 @@ import com.itszuvalex.itszulib.client.screen.NodeRequirement
 import com.itszuvalex.itszulib.client.screen.NodeState
 import com.itszuvalex.itszulib.client.screen.NodeTreeModel
 import com.itszuvalex.itszulib.client.screen.NodeTreeView
+import com.itszuvalex.itszulib.client.screen.Pulse
 import com.itszuvalex.itszulib.client.screen.ScreenComponent
 import com.itszuvalex.itszulib.client.screen.ScreenStyle
 import com.itszuvalex.itszulib.client.screen.SidePanel
@@ -42,6 +43,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
 import net.minecraft.sounds.SoundEvents
+import net.minecraft.util.Util
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
@@ -68,25 +70,31 @@ object TalentTrees {
 
     /**
      * A hive core's talent with the aspects it needs under it, each lit once there is that much [free]. Never framed as
-     * something to click.
+     * something to click, unless it is [choosable] for the coming swarm.
      */
-    fun hiveLook(talent: Talent, held: Boolean, free: Map<Identifier, Int>, aspects: Aspects): NodeLook = NodeLook(
-        talent.iconStack(), if (held) NodeState.DONE else NodeState.LOCKED,
+    fun hiveLook(talent: Talent, held: Boolean, free: Map<Identifier, Int>, aspects: Aspects, choosable: Boolean = false, glow: Int? = null): NodeLook = NodeLook(
+        talent.iconStack(), if (held) NodeState.DONE else if (choosable) NodeState.AVAILABLE else NodeState.LOCKED,
         requirements = talent.aspects.toSortedMap().map { (aspect, n) ->
             NodeRequirement(aspects[aspect]?.iconStack() ?: ItemStack.EMPTY, n.toString(), (free[aspect] ?: 0) >= n, aspects.displayName(aspect))
         },
         badge = if (talent.taught) TAUGHT else null,
         exclusiveGroup = talent.exclusiveGroup.orElse(null),
+        glow = glow,
     )
+
+    /** What pulses around a restless hive's tree and what its swarm could bring: the colour of the word "restless". */
+    const val SWARM = 0xFF55FF
 
     /** Marks a talent that a hive learns from a rare subject. */
     const val TAUGHT = "\u2605"
 
     /**
-     * One line under a tree saying what its frames mean. Yellow is always for what a click would choose, so only the host's
-     * own tree has it: a hive gains its talents by itself.
+     * One line under a tree saying what its frames mean. Yellow is always for what a click would choose: in the host's own
+     * tree, and in a hive's while a swarm's talent can be chosen ([choosable]). Otherwise a hive gains its talents by itself.
+     *
+     * @param restless Whether the hive will swarm soon: what it could gain then pulses.
      */
-    fun key(graphics: GuiGraphicsExtractor, font: Font, x: Int, y: Int, hostTree: Boolean) {
+    fun key(graphics: GuiGraphicsExtractor, font: Font, x: Int, y: Int, hostTree: Boolean, restless: Boolean = false, choosable: Boolean = false) {
         var at = x
         fun entry(color: Int, name: String) {
             graphics.fill(at, y, at + 7, y + 7, color)
@@ -101,8 +109,10 @@ object TalentTrees {
             entry(NodeTreeView.AVAILABLE, "choose")
             entry(NodeTreeView.LOCKED, "locked")
         } else {
-            entry(NodeTreeView.LOCKED, "grows")
-            graphics.text(font, Component.literal("$TAUGHT ").append(Component.translatable("gui.femtocraft.talents.key.taught")), at, y, ScreenStyle.TEXT, false)
+            if (restless) entry(Pulse.color(SWARM, Pulse.at(Util.getMillis())), "swarm") else entry(NodeTreeView.LOCKED, "grows")
+            if (choosable) entry(NodeTreeView.AVAILABLE, "choose")
+            // No room for both.
+            else graphics.text(font, Component.literal("$TAUGHT ").append(Component.translatable("gui.femtocraft.talents.key.taught")), at, y, ScreenStyle.TEXT, false)
         }
     }
 }
@@ -123,7 +133,7 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
     private fun founded(): HiveCore? = menu.core()?.takeIf { !it.isUnfounded }
 
     override fun addComponents() {
-        addComponent(object : NodeTreeView(WIDTH - 16, TREE_H, ::model) {
+        addComponent(object : NodeTreeView(WIDTH - 16, TREE_H, ::model, { menu.chosen }, ::choose) {
             override val visible: Boolean get() = founded() != null
         }, 8, TREE_Y)
         addComponent(button("take", HiveMenu.ACTION_TAKE) { menu.bred.isNotEmpty() }, WIDTH - 8 - BUTTON_W, NANITES_Y)
@@ -143,6 +153,16 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
                     StatRow(stat.displayName, { Component.literal(stat.format(talents().stat(stat, menu.core()?.talents.orEmpty()))) }, PANEL_W)
                 }, gap = 3)),
             icon = ItemStack(Items.SPYGLASS), accent = ButtonAccents.INFO))
+    }
+
+    /** Whether a click chooses what the coming swarm brings. */
+    private fun choosable(): Boolean = menu.restless && minecraft.player?.let { TechTree.isResearched(it, Swarms.GUIDED) } == true
+
+    private fun choose(talent: Identifier) {
+        val core = founded()?.takeIf { choosable() } ?: return
+        if (talent !in Swarms.choices(core, teamAspects(), talents())) return
+        click()
+        send(HiveMenu.ACTION_CHOOSE, HiveMenu.key(talent))
     }
 
     private fun send(action: Int, data: Int) = ClientPacketDistributor.sendToServer(MenuActionPayload(menu.containerId, action, data))
@@ -165,15 +185,22 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
         val team = teamAspects()
         val used = talents.aspectsUsed(core.talents)
         val free = team.mapValues { (aspect, n) -> n - (used[aspect] ?: 0) }
-        val affordable = talents.affordable(core.archetype, core.talents, team).toSet()
+        val affordable = Swarms.choices(core, team, talents).toSet()
+        val restless = menu.restless
+        val choosable = choosable()
+        val chosen = menu.chosen
         return object : NodeTreeModel {
             override val layout = talents.layout(core.archetype)
+
+            override val rimGlow: Int? = if (restless) TalentTrees.SWARM else null
 
             override fun look(id: Identifier): NodeLook? {
                 val talent = talents[id] ?: return null
                 // What it has needs nothing more.
                 if (id in core.talents) return NodeLook(talent.iconStack(), NodeState.DONE, exclusiveGroup = talent.exclusiveGroup.orElse(null))
-                return TalentTrees.hiveLook(talent, false, free, aspects)
+                val coming = restless && id in affordable
+                // Once one is chosen, only that one is coming.
+                return TalentTrees.hiveLook(talent, false, free, aspects, choosable && coming, if (coming && (chosen == null || chosen == id)) TalentTrees.SWARM else null)
             }
 
             override fun tooltip(id: Identifier): List<Component> {
@@ -183,6 +210,7 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
                 val state = when {
                     held -> Component.translatable("gui.femtocraft.hive.talent.held").withStyle(ChatFormatting.GREEN)
                     talent.taught -> Component.translatable("gui.femtocraft.host.taught").withStyle(ChatFormatting.LIGHT_PURPLE)
+                    restless && id in affordable -> Component.translatable("gui.femtocraft.hive.talent.${if (id == chosen) "chosen" else if (choosable) "choose" else "coming"}").withStyle(ChatFormatting.LIGHT_PURPLE)
                     id in affordable -> Component.translatable("gui.femtocraft.hive.talent.within_reach").withStyle(ChatFormatting.YELLOW)
                     else -> null
                 }
@@ -207,7 +235,7 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
         line(graphics, statusLine(), 32, 28, BUTTON_W + 4)
         progress(graphics, 8, 40, WIDTH - 16, 3, menu.progress, (core?.kind ?: NaniteArchetypes.ARCHIVE).color or (0xFF shl 24))
         if (founded() != null) {
-            TalentTrees.key(graphics, font, leftPos + 8, topPos + TREE_Y + TREE_H + 3, hostTree = false)
+            TalentTrees.key(graphics, font, leftPos + 8, topPos + TREE_Y + TREE_H + 3, hostTree = false, restless = menu.restless, choosable = choosable())
             eats(graphics, core!!, mouseX, mouseY)
         } else if (core != null || !menu.shell().isEmpty) feeder(graphics)
         if (founded() != null || menu.bred.isNotEmpty()) bred(graphics, core, mouseX, mouseY)
