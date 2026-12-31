@@ -1,0 +1,25 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "itszulib:dev_environment"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "itszulib"
+    }
+  ],
+  "match": {
+    "blocks": [
+      "itszulib:dev_machine"
+    ]
+  },
+  "studied_by": [
+    "Industry",
+    "Archive"
+  ],
+  "founds": "Industry",
+  "aspects": {
+    "femtocraft:heat": 1,
+    "femtocraft:metal": 1
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "match": {
+    "block_tags": [
+      "femtocraft:hive_study/fauna"
+    ],
+    "entity_tags": [
+      "femtocraft:hive_study/fauna"
+    ]
+  },
+  "studied_by": [
+    "Fauna",
+    "Archive"
+  ],
+  "founds": "Fauna",
+  "aspects": {
+    "femtocraft:herd": 1
+  }
+}

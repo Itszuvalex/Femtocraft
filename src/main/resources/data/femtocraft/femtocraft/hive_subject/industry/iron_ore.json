@@ -1,7 +1,8 @@
 {
   "match": {
     "block_tags": [
-      "minecraft:iron_ores"
+      "minecraft:iron_ores",
+      "c:ores/iron"
     ]
   },
   "studied_by": [

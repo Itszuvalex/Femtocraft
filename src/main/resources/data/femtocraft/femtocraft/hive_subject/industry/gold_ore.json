@@ -1,7 +1,8 @@
 {
   "match": {
     "block_tags": [
-      "minecraft:gold_ores"
+      "minecraft:gold_ores",
+      "c:ores/gold"
     ]
   },
   "studied_by": [

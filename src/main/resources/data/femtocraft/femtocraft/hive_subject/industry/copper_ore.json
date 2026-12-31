@@ -1,7 +1,8 @@
 {
   "match": {
     "block_tags": [
-      "minecraft:copper_ores"
+      "minecraft:copper_ores",
+      "c:ores/copper"
     ]
   },
   "studied_by": [

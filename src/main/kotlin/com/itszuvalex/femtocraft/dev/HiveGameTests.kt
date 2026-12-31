@@ -17,6 +17,7 @@ import com.itszuvalex.femtocraft.hive.HiveRecord
 import com.itszuvalex.femtocraft.hive.HiveRegistry
 import com.itszuvalex.femtocraft.hive.HiveStatus
 import com.itszuvalex.femtocraft.hive.HiveSubjects
+import com.itszuvalex.femtocraft.hive.Hives
 import com.itszuvalex.femtocraft.hive.SwarmClusterBlock
 import com.itszuvalex.femtocraft.hive.SwarmClusterBlockEntity
 import com.itszuvalex.femtocraft.hive.Swarms
@@ -71,6 +72,7 @@ object HiveGameTests {
         DevGameTests.test("hive_fills_a_core_shell_from_a_host", body = ::shell)
         DevGameTests.test("archive_core_founds_growth_and_discovers_wheat", body = ::founds)
         DevGameTests.test("locked_archetype_is_not_founded", body = ::locked)
+        DevGameTests.test("other_mods_add_hive_subjects", body = ::otherMods)
         DevGameTests.test("rare_subject_teaches_its_talent", body = ::teaches)
         DevGameTests.test("hive_studies_an_animal", body = ::animal)
         DevGameTests.test("hive_study_stops_when_the_subject_goes", body = ::vanishes)
@@ -105,6 +107,7 @@ object HiveGameTests {
         helper.assertValueEqual(Aspects.REGISTRY.problems(access) + HiveSubjects.REGISTRY.problems(access) + Talents.REGISTRY.problems(access), emptyList<String>(), "data problems")
         val problems = ArrayList<String>()
         for ((id, s) in subjects.all.toSortedMap()) {
+            if (id.path.endsWith("/various")) continue // Tags for others to fill: see otherMods.
             for (tag in s.match.blockTags) if (BuiltInRegistries.BLOCK.getTagOrEmpty(TagKey.create(Registries.BLOCK, tag)).none()) problems += "$id: block tag $tag is empty"
             for (tag in s.match.entityTags) if (BuiltInRegistries.ENTITY_TYPE.getTagOrEmpty(TagKey.create(Registries.ENTITY_TYPE, tag)).none()) problems += "$id: entity tag $tag is empty"
         }
@@ -125,6 +128,32 @@ object HiveGameTests {
         helper.assertValueEqual(block(Blocks.STONE), "none", "stone")
         helper.assertValueEqual(index.forEntity(EntityType.COW)?.id?.path ?: "none", "fauna/cow", "cow")
         helper.assertValueEqual(index.forEntity(EntityType.ZOMBIE)?.id?.path ?: "none", "none", "zombie")
+        helper.succeed()
+    }
+
+    /**
+     * What docs/COMPAT.md tells other mods to do: put a block in a `hive_study` tag, use the common ore tags, or bring a
+     * subject of their own. ItszuLib's dev blocks stand in for theirs.
+     */
+    private fun otherMods(helper: GameTestHelper) {
+        val subjects = HiveSubjects.REGISTRY.of(helper.level.registryAccess())
+        fun block(b: String) = subjects.index.forBlock(BuiltInRegistries.BLOCK.getValue(Identifier.parse(b)).defaultBlockState())?.id?.toString() ?: "none"
+        helper.assertValueEqual(block("itszulib:dev_frag_block"), "femtocraft:industry/various", "a block in the tag")
+        helper.assertValueEqual(block("itszulib:dev_machine"), "femtocraft_compat_test:machine", "a subject from another namespace")
+        val missing = ArrayList<String>()
+        for (archetype in listOf("growth", "fauna", "industry", "energy")) {
+            val tag = id("hive_study/$archetype")
+            if (BuiltInRegistries.BLOCK.get(TagKey.create(Registries.BLOCK, tag)).isEmpty) missing += "block $tag"
+            if (BuiltInRegistries.ENTITY_TYPE.get(TagKey.create(Registries.ENTITY_TYPE, tag)).isEmpty) missing += "entity type $tag"
+            val match = subjects[id("$archetype/various")]?.match
+            helper.assertTrue(match != null && tag in match.blockTags && tag in match.entityTags, "$archetype reads $tag")
+        }
+        helper.assertValueEqual(missing, emptyList<String>(), "missing tags")
+
+        // The tagged block founds an Industry core like any other subject.
+        val talents = Talents.of(helper.level.registryAccess())
+        val core = Hives.studied(id("industry/various"), HiveCore.fresh(), subjects, talents)
+        helper.assertValueEqual(core.archetype, "Industry", "founded")
         helper.succeed()
     }
 
