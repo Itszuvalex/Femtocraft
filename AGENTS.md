@@ -262,7 +262,7 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   vessels and the risk (`Integrations.instability`), `step` runs a tick and `roll` is its luck (set it in tests). Catalysts go
   at the end or on a slip. Lasting abilities on items are `Weave`s (`Weaves.register`, component `femtocraft:weaves`), ticked
   on the player. Nanites come from `NaniteSources` (hosts of the team, then hives). Try it: `/itszulib research unlock <player>
-  femtocraft:nanite_arts`, or `-Pshowcase=61`.
+  femtocraft:nanite_arts`, or `-Pshowcase=70`.
 - **Machine lights** (DECISIONS D32): machines with a crystal colour use `crystalColorEffect { ... }`
   (`fragList.addColorEffect`), ItszuLib's colour effect with "From crystal" as its source, so their screens get the
   "Col" colour tab (solid, pulse, fade, cycle length, picker). Test "no colour" with `FragDerivedColor.isNone`. Their

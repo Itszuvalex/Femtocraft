@@ -132,13 +132,21 @@ object DevShowcase {
         Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
         Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
         Vec3(5.0, 3.2, -14.0) to Vec3(5.0, 0.3, -19.5),
-        // 61: nanite arts (D30): an integration under way; 62: the basin close up, with something it dissolves and
-        // something the team does not know; 63: the table's screen during the run; 64: with the next one ready, showing its risk
+    )
+
+    /** Views apart from the others, by number, so that adding to [VIEWS] does not move them. */
+    const val ARTS_VIEW = 70
+    private var artsBuilt = false
+    private val ARTS_VIEWS = listOf(
+        // 70: nanite arts (D30): an integration under way; 71: the basin close up, with something it dissolves and
+        // something the team does not know; 72: the table's screen during the run; 73: with the next one ready, showing its risk
         Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
         Vec3(1.2, 2.2, -30.6) to Vec3(.5, 0.6, -32.5),
         Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
         Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
     )
+
+    private fun camera(view: Int): Pair<Vec3, Vec3>? = VIEWS.getOrNull(view) ?: ARTS_VIEWS.getOrNull(view - ARTS_VIEW)
 
     private const val ITEMS_VIEW = 22
     private const val HAND_VIEW = 23
@@ -181,8 +189,6 @@ object DevShowcase {
     const val EATING_VIEW = 55
     const val CHOOSING_VIEW = 58
     const val LINKS_VIEW = 56
-    const val ARTS_VIEW = 61
-    private var artsBuilt = false
 
     /** The colour tab (D32) and machines with their lights set. */
     const val LIGHTS_VIEW = 38
@@ -227,6 +233,7 @@ object DevShowcase {
         if (ticks < BUILD_AT) return
         building()?.progress = 0
         val view = firstView + (ticks - BUILD_AT) / VIEW_TICKS
+        if (view >= ARTS_VIEW) artsViews(p, level, view, (ticks - BUILD_AT) % VIEW_TICKS)
         // The side configuration view opens the crystal liquifier's screen, with its 3D side configuration panel, a
         // little after the view starts (once the client has the block entity).
         if (view == SIDE_CONFIG_VIEW && (ticks - BUILD_AT) % VIEW_TICKS == MENU_DELAY) {
@@ -318,10 +325,9 @@ object DevShowcase {
         if (view >= ITEMS_VIEW) extraViews(p, level, view, viewTicks)
         if (view >= AUTOCRAFTER_VIEW) autocrafterViews(p, level, view, viewTicks)
         if (view >= HIVES_VIEW) hiveViews(p, level, view, viewTicks)
-        if (view >= ARTS_VIEW) artsViews(p, level, view, viewTicks)
         if ((ticks - BUILD_AT) % VIEW_TICKS != 0) return
-        if (view >= VIEWS.size) {
-            if (view == VIEWS.size) Femtocraft.LOGGER.info("SHOWCASE done")
+        if (camera(view) == null) {
+            if (camera(view - 1) != null) Femtocraft.LOGGER.info("SHOWCASE done")
             return
         }
         // The last view also fills the player's nanites, so the HUD shows the nanite gauge sliding in, and hands the
@@ -600,6 +606,76 @@ object DevShowcase {
         }
     }
 
+    /** Two Industry hives, one of them with talents, and five furnaces with nanites around it. */
+    private fun linkedMachines(p: ServerPlayer, level: ServerLevel) {
+        fun id(path: String) = net.minecraft.resources.Identifier.fromNamespaceAndPath(Femtocraft.ID, path)
+        p.closeContainer()
+        for ((at, talents) in listOf(BASE.offset(5, 0, -17) to listOf("industry/hot_forge", "industry/true_bearings"), BASE.offset(12, 0, -16) to emptyList())) {
+            level.setBlockAndUpdate(at, com.itszuvalex.femtocraft.hive.HiveContent.HIVE.get().defaultBlockState())
+            val hive = level.getBlockEntity(at) as? com.itszuvalex.femtocraft.hive.HiveBlockEntity ?: continue
+            hive.claim(p.uuid)
+            hive.seat(com.itszuvalex.femtocraft.hive.HiveCore.stack(com.itszuvalex.femtocraft.hive.HiveCore(java.util.UUID.randomUUID(), "Industry", talents.map(::id), talents.size)))
+            hive.step(level)
+        }
+        com.itszuvalex.femtocraft.nanite.PlayerNanites.tank(p).let {
+            it.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Industry", 14), true)
+            com.itszuvalex.femtocraft.nanite.PlayerNanites.save(p, it)
+        }
+        for (x in listOf(2, 3, 7, 8, 10)) {
+            val at = BASE.offset(x, 0, -16)
+            level.setBlockAndUpdate(at, com.itszuvalex.femtocraft.industry.IndustryContent.NANO_FURNACE.get().defaultBlockState())
+            val furnace = level.getBlockEntity(at) as? com.itszuvalex.femtocraft.industry.NanoFurnaceBlockEntity ?: continue
+            furnace.hiveLinks.claim(p.uuid)
+            furnace.boost.tank.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Industry", 12), true)
+            furnace.battery.setStorage(4000.0)
+            furnace.inventory.setSlot(0, IItemStack.of(net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.RAW_IRON, 32)))
+            furnace.hiveLinks.look()
+        }
+    }
+
+    private fun host(p: ServerPlayer, level: ServerLevel) {
+        com.itszuvalex.femtocraft.archive.NaniteHost.contact(p)
+        val team = com.itszuvalex.itszulib.ItszuLib.TEAMS.state.teamOf(p.uuid)?.id ?: return
+        val techs = com.itszuvalex.itszulib.research.TechTree.of(level.registryAccess())
+        techs.inTree(com.itszuvalex.femtocraft.archive.ArchiveContent.TREE).filterValues { !it.unlockedByDefault }.keys.sorted().take(14)
+            .forEach { com.itszuvalex.itszulib.research.TechTree.unlock(level.server, team, it) }
+        for (path in listOf("deep_reservoir", "quickened_breeding", "dense_thought", "flash_of_insight")) {
+            com.itszuvalex.femtocraft.host.HostStrains.unlock(p, net.minecraft.resources.Identifier.fromNamespaceAndPath(Femtocraft.ID, "archive/$path"))
+        }
+        com.itszuvalex.femtocraft.archive.NaniteHost.draw(p, 4)
+        com.itszuvalex.femtocraft.archive.NaniteHost.give(p, 6)
+        com.itszuvalex.femtocraft.core.FemtoNetwork.openScreen(p, com.itszuvalex.femtocraft.host.HostMenu.SCREEN)
+    }
+
+    private fun codex(p: ServerPlayer, level: ServerLevel) {
+        val team = com.itszuvalex.itszulib.ItszuLib.TEAMS.state.teamOf(p.uuid)?.id ?: return
+        val tech = { path: String -> net.minecraft.resources.Identifier.fromNamespaceAndPath(Femtocraft.ID, path) }
+        com.itszuvalex.itszulib.research.TechTree.queue(level.server, team, tech("machining"))
+        com.itszuvalex.itszulib.research.TechTree.queue(level.server, team, tech("basic_circuits"))
+        com.itszuvalex.itszulib.research.TechTree.focus(level.server, team, com.itszuvalex.femtocraft.archive.ArchiveContent.TREE)
+            ?.let { com.itszuvalex.itszulib.research.TechTree.addProgress(level.server, team, it, 12) }
+        val archive = { x: Int, status: com.itszuvalex.femtocraft.archive.ArchiveStatus ->
+            com.itszuvalex.femtocraft.archive.ArchiveRegistry.report(
+                com.itszuvalex.femtocraft.archive.ArchiveRecord(net.minecraft.core.GlobalPos.of(level.dimension(), BASE.offset(x, 0, 12)), p.uuid, status))
+        }
+        archive(0, com.itszuvalex.femtocraft.archive.ArchiveStatus.RESEARCHING)
+        archive(6, com.itszuvalex.femtocraft.archive.ArchiveStatus.NO_HOST)
+        com.itszuvalex.femtocraft.archive.CodexItem.open(p)
+    }
+
+    private fun look(p: ServerPlayer, view: Int) {
+        val (eye, target) = camera(view) ?: return
+        val from = Vec3.atLowerCornerOf(BASE).add(eye)
+        val to = Vec3.atLowerCornerOf(BASE).add(target)
+        val d = to.subtract(from)
+        val yaw = Math.toDegrees(atan2(-d.x, d.z)).toFloat()
+        val pitch = (-Math.toDegrees(atan2(d.y, sqrt(d.x * d.x + d.z * d.z)))).toFloat()
+        p.teleportTo(p.level() as ServerLevel, from.x, from.y - p.eyeHeight, from.z, setOf(), yaw, pitch, true)
+    }
+
+    private fun building(): com.itszuvalex.femtocraft.industry.FrameState? =
+        (player?.level()?.getBlockEntity(BASE.offset(10, 0, 5)) as? com.itszuvalex.femtocraft.industry.FrameBlockEntity)?.frameState()
+
     /** A basin with vessels beside it, and an integration table among its stands and vessels. */
     private fun artsViews(p: ServerPlayer, level: ServerLevel, view: Int, t: Int) {
         val arts = com.itszuvalex.femtocraft.arts.ArtsContent
@@ -678,76 +754,6 @@ object DevShowcase {
             be.getModule(com.itszuvalex.itszulib.api.Modules.MENU, null)?.let { p.openMenu(it, it.menuPos()) }
         }
     }
-
-    /** Two Industry hives, one of them with talents, and five furnaces with nanites around it. */
-    private fun linkedMachines(p: ServerPlayer, level: ServerLevel) {
-        fun id(path: String) = net.minecraft.resources.Identifier.fromNamespaceAndPath(Femtocraft.ID, path)
-        p.closeContainer()
-        for ((at, talents) in listOf(BASE.offset(5, 0, -17) to listOf("industry/hot_forge", "industry/true_bearings"), BASE.offset(12, 0, -16) to emptyList())) {
-            level.setBlockAndUpdate(at, com.itszuvalex.femtocraft.hive.HiveContent.HIVE.get().defaultBlockState())
-            val hive = level.getBlockEntity(at) as? com.itszuvalex.femtocraft.hive.HiveBlockEntity ?: continue
-            hive.claim(p.uuid)
-            hive.seat(com.itszuvalex.femtocraft.hive.HiveCore.stack(com.itszuvalex.femtocraft.hive.HiveCore(java.util.UUID.randomUUID(), "Industry", talents.map(::id), talents.size)))
-            hive.step(level)
-        }
-        com.itszuvalex.femtocraft.nanite.PlayerNanites.tank(p).let {
-            it.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Industry", 14), true)
-            com.itszuvalex.femtocraft.nanite.PlayerNanites.save(p, it)
-        }
-        for (x in listOf(2, 3, 7, 8, 10)) {
-            val at = BASE.offset(x, 0, -16)
-            level.setBlockAndUpdate(at, com.itszuvalex.femtocraft.industry.IndustryContent.NANO_FURNACE.get().defaultBlockState())
-            val furnace = level.getBlockEntity(at) as? com.itszuvalex.femtocraft.industry.NanoFurnaceBlockEntity ?: continue
-            furnace.hiveLinks.claim(p.uuid)
-            furnace.boost.tank.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Industry", 12), true)
-            furnace.battery.setStorage(4000.0)
-            furnace.inventory.setSlot(0, IItemStack.of(net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.RAW_IRON, 32)))
-            furnace.hiveLinks.look()
-        }
-    }
-
-    private fun host(p: ServerPlayer, level: ServerLevel) {
-        com.itszuvalex.femtocraft.archive.NaniteHost.contact(p)
-        val team = com.itszuvalex.itszulib.ItszuLib.TEAMS.state.teamOf(p.uuid)?.id ?: return
-        val techs = com.itszuvalex.itszulib.research.TechTree.of(level.registryAccess())
-        techs.inTree(com.itszuvalex.femtocraft.archive.ArchiveContent.TREE).filterValues { !it.unlockedByDefault }.keys.sorted().take(14)
-            .forEach { com.itszuvalex.itszulib.research.TechTree.unlock(level.server, team, it) }
-        for (path in listOf("deep_reservoir", "quickened_breeding", "dense_thought", "flash_of_insight")) {
-            com.itszuvalex.femtocraft.host.HostStrains.unlock(p, net.minecraft.resources.Identifier.fromNamespaceAndPath(Femtocraft.ID, "archive/$path"))
-        }
-        com.itszuvalex.femtocraft.archive.NaniteHost.draw(p, 4)
-        com.itszuvalex.femtocraft.archive.NaniteHost.give(p, 6)
-        com.itszuvalex.femtocraft.core.FemtoNetwork.openScreen(p, com.itszuvalex.femtocraft.host.HostMenu.SCREEN)
-    }
-
-    private fun codex(p: ServerPlayer, level: ServerLevel) {
-        val team = com.itszuvalex.itszulib.ItszuLib.TEAMS.state.teamOf(p.uuid)?.id ?: return
-        val tech = { path: String -> net.minecraft.resources.Identifier.fromNamespaceAndPath(Femtocraft.ID, path) }
-        com.itszuvalex.itszulib.research.TechTree.queue(level.server, team, tech("machining"))
-        com.itszuvalex.itszulib.research.TechTree.queue(level.server, team, tech("basic_circuits"))
-        com.itszuvalex.itszulib.research.TechTree.focus(level.server, team, com.itszuvalex.femtocraft.archive.ArchiveContent.TREE)
-            ?.let { com.itszuvalex.itszulib.research.TechTree.addProgress(level.server, team, it, 12) }
-        val archive = { x: Int, status: com.itszuvalex.femtocraft.archive.ArchiveStatus ->
-            com.itszuvalex.femtocraft.archive.ArchiveRegistry.report(
-                com.itszuvalex.femtocraft.archive.ArchiveRecord(net.minecraft.core.GlobalPos.of(level.dimension(), BASE.offset(x, 0, 12)), p.uuid, status))
-        }
-        archive(0, com.itszuvalex.femtocraft.archive.ArchiveStatus.RESEARCHING)
-        archive(6, com.itszuvalex.femtocraft.archive.ArchiveStatus.NO_HOST)
-        com.itszuvalex.femtocraft.archive.CodexItem.open(p)
-    }
-
-    private fun look(p: ServerPlayer, view: Int) {
-        val (eye, target) = VIEWS[view]
-        val from = Vec3.atLowerCornerOf(BASE).add(eye)
-        val to = Vec3.atLowerCornerOf(BASE).add(target)
-        val d = to.subtract(from)
-        val yaw = Math.toDegrees(atan2(-d.x, d.z)).toFloat()
-        val pitch = (-Math.toDegrees(atan2(d.y, sqrt(d.x * d.x + d.z * d.z)))).toFloat()
-        p.teleportTo(p.level() as ServerLevel, from.x, from.y - p.eyeHeight, from.z, setOf(), yaw, pitch, true)
-    }
-
-    private fun building(): com.itszuvalex.femtocraft.industry.FrameState? =
-        (player?.level()?.getBlockEntity(BASE.offset(10, 0, 5)) as? com.itszuvalex.femtocraft.industry.FrameBlockEntity)?.frameState()
 
     private fun mountCrystal(level: ServerLevel, pos: BlockPos, color: Int) {
         val stack = net.minecraft.world.item.ItemStack(PowerContent.POWER_CRYSTAL.get())
