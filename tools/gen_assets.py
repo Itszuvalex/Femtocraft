@@ -633,6 +633,7 @@ LANG = {
     "gui.femtocraft.hive.nanites": "%s %s/%s",
     "gui.femtocraft.hive.bred": "Bred %s/%s",
     "gui.femtocraft.hive.bred.kind": "%s nanites: %s",
+    "gui.femtocraft.hive.next_nanite": "Next nanite: %s%%",
     "gui.femtocraft.hive.bred.tip": "A hive breeds nanites of its core's kind",
     "message.femtocraft.hive.taken": "+%s %s nanites",
     "gui.femtocraft.hive.take": "Take",

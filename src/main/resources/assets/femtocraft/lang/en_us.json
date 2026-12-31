@@ -159,6 +159,7 @@
   "gui.femtocraft.hive.machines.unsupported": "Gets nothing from this hive now: it supports no more machines, or no longer reaches this one",
   "gui.femtocraft.hive.nanites": "%s %s/%s",
   "gui.femtocraft.hive.needs": "Needs %s",
+  "gui.femtocraft.hive.next_nanite": "Next nanite: %s%%",
   "gui.femtocraft.hive.no_core": "No core",
   "gui.femtocraft.hive.not_feeding": "Not feeding",
   "gui.femtocraft.hive.power": "Power %s/%s",

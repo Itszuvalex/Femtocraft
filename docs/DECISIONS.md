@@ -741,6 +741,10 @@ Built (plan milestone M3, swarming; every number is a first guess, not confirmed
   click one of them (yellow then, as everywhere) so that the swarm brings that one and no other; a second click leaves it
   to chance again. Which core stays is still chance. Where the technology sits (after Growth Hives and Pattern
   Recognition), its level and its text are an AI's first guess.
+- **A bigger tree** (the maintainer's request, 2026-12-31). A button in the corner of the hive screen's tree lets the tree
+  fill the screen; the same button puts it back.
+- **Breeding bar** (the maintainer's request, 2026-12-31). Under the hive's count of nanites a bar in their colour fills until
+  the next one is bred; it stops where it is while the hive is hungry, full or not feeding.
 - **Handling cores** (the maintainer's requests). A core's icon shows its version where a stack's count would be. A hive
   takes a core only while it is empty: with one inside, a click with another core opens the screen, and the two do not swap
   there either.

@@ -42,6 +42,7 @@ import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.client.resources.sounds.SimpleSoundInstance
+import net.minecraft.client.renderer.Rect2i
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
 import net.minecraft.sounds.SoundEvents
@@ -135,7 +136,7 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
     private fun founded(): HiveCore? = menu.core()?.takeIf { !it.isUnfounded }
 
     override fun addComponents() {
-        addComponent(object : NodeTreeView(WIDTH - 16, TREE_H, ::model, { menu.chosen }, ::choose) {
+        addComponent(object : NodeTreeView(WIDTH - 16, TREE_H, ::model, { menu.chosen }, ::choose, expandable = true) {
             override val visible: Boolean get() = founded() != null
         }, 8, TREE_Y)
         addComponent(button("take", HiveMenu.ACTION_TAKE) { menu.bred.isNotEmpty() }, WIDTH - 8 - BUTTON_W, NANITES_Y)
@@ -164,6 +165,9 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
                 }, gap = 3)),
             icon = ItemStack(Items.SPYGLASS), accent = ButtonAccents.INFO))
     }
+
+    /** The tree expands down to the line that explains its frames. */
+    override fun expandedArea(): Rect2i = super.expandedArea().let { Rect2i(it.x, it.y, it.width, KEY_Y - 4 - it.y) }
 
     /** Whether a click chooses what the coming swarm brings. */
     private fun choosable(): Boolean = menu.restless && minecraft.player?.let { TechTree.isResearched(it, Swarms.GUIDED) } == true
@@ -230,6 +234,7 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
     }
 
     override fun extractContents(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
+        if (expanded != null) return treeKey(graphics, KEY_Y)
         val core = menu.core()
         val shell = menu.shell()
         val heading = if (!shell.isEmpty) Component.translatable("gui.femtocraft.hive.shell", HiveCoreShellItem.fill(shell), HiveCoreShellItem.COST)
@@ -245,11 +250,14 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
         line(graphics, statusLine(), 32, 28, BUTTON_W + 4)
         progress(graphics, 8, 40, WIDTH - 16, 3, menu.progress, (core?.kind ?: NaniteArchetypes.ARCHIVE).color or (0xFF shl 24))
         if (founded() != null) {
-            TalentTrees.key(graphics, font, leftPos + 8, topPos + TREE_Y + TREE_H + 3, hostTree = false, restless = menu.restless, choosable = choosable())
+            treeKey(graphics, TREE_Y + TREE_H + 3)
             eats(graphics, core!!, mouseX, mouseY)
         } else if (core != null || !menu.shell().isEmpty) feeder(graphics)
         if (founded() != null || menu.bred.isNotEmpty()) bred(graphics, core, mouseX, mouseY)
     }
+
+    private fun treeKey(graphics: GuiGraphicsExtractor, y: Int) =
+        TalentTrees.key(graphics, font, leftPos + 8, topPos + y, hostTree = false, restless = menu.restless, choosable = choosable())
 
     /** What the swarm in the heading means, and what the next one may bring. */
     private fun swarmTip(graphics: GuiGraphicsExtractor, core: HiveCore?, mouseX: Int, mouseY: Int) {
@@ -279,7 +287,7 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
         else if (!menu.feeds) Component.translatable("gui.femtocraft.hive.not_feeding").withStyle(ChatFormatting.GOLD)
         else Component.translatable(if (menu.hungry) "gui.femtocraft.hive.needs" else "gui.femtocraft.hive.eats", Component.translatable("gui.femtocraft.hive.food.$kind"))
         if (menu.hungry) text.withStyle(ChatFormatting.RED)
-        text(graphics, text, EATS_X, NANITES_Y + 3)
+        text(graphics, text, EATS_X, NANITES_Y + 1)
         if (mouseX - leftPos !in EATS_X until EATS_X + font.width(text) || mouseY - topPos !in NANITES_Y until NANITES_Y + 13) return
         graphics.setTooltipForNextFrame(font, font.split(Component.translatable("gui.femtocraft.hive.food.$kind.tip"), 180), mouseX, mouseY)
     }
@@ -297,9 +305,13 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
         val archetype = first?.archetype ?: core?.takeIf { !it.isUnfounded }?.archetype
         val capacity = HiveBlockEntity.BRED_CAPACITY
         val label = if (archetype == null) Component.translatable("gui.femtocraft.hive.bred", 0, capacity) else nanites(archetype, first?.amount ?: 0, capacity)
-        text(graphics, label, BRED_X, NANITES_Y + 3)
-        if (mouseX - leftPos !in BRED_X until EATS_X || mouseY - topPos !in NANITES_Y until NANITES_Y + 13) return
+        text(graphics, label, BRED_X, NANITES_Y + 1)
+        // The next nanite on its way, in its colour.
+        val breeds = core?.kind?.takeIf { !core.isUnfounded }
+        if (breeds != null) progress(graphics, BRED_X, NANITES_Y + 12, EATS_X - BRED_X - 6, 2, menu.breeding, breeds.color or (0xFF shl 24))
+        if (mouseX - leftPos !in BRED_X until EATS_X || mouseY - topPos !in NANITES_Y until NANITES_Y + 15) return
         val lines = menu.bred.map { Component.translatable("gui.femtocraft.hive.bred.kind", kindName(it.archetype), it.amount) } +
+            listOfNotNull(breeds?.let { Component.translatable("gui.femtocraft.hive.next_nanite", (menu.breeding * 100).toInt()) }) +
             Component.translatable("gui.femtocraft.hive.bred.tip").withStyle(ChatFormatting.GRAY)
         graphics.setTooltipForNextFrame(font, lines.map { it.visualOrderText }, mouseX, mouseY)
     }
@@ -397,6 +409,9 @@ class HiveScreen(menu: HiveMenu, inventory: Inventory, title: Component) : Femto
         const val BRED_X = 30
         const val HEIGHT = HiveMenu.INVENTORY_Y + 76 + 7
         const val PANEL_W = 130
+
+        /** The tree's key while the tree is expanded. */
+        const val KEY_Y = HEIGHT - 15
     }
 }
 

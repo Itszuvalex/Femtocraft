@@ -362,7 +362,9 @@ object HiveGameTests {
         helper.assertTrue(be.hungry, "hungry")
         helper.assertTrue(!be.food.canInsert(0, IItemStack.of(ItemStack(Items.WHEAT))), "it does not eat plants")
         be.food.setSlot(0, IItemStack.of(ItemStack(Items.BEEF, 1)))
-        repeat(41) { be.step(helper.level) }
+        repeat(10) { be.step(helper.level) }
+        helper.assertTrue(kotlin.math.abs(be.breeding - .5) < 1e-6 && be.tank.bred.amount == 0, "halfway to the first nanite, but ${be.breeding}")
+        repeat(31) { be.step(helper.level) }
         helper.assertValueEqual(be.tank.bred.contents(), listOf(NaniteStack("Fauna", 2)), "Regrowth breeds twice as fast: 2 in 200 ticks")
         helper.assertTrue(be.food.get(0).isEmpty() && !be.hungry, "one meal lasts three nanites")
         repeat(60) { be.step(helper.level) }

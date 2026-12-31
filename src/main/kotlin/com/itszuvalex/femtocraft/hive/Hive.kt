@@ -284,7 +284,9 @@ class HiveBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(HiveC
     var feeds = true
         private set
 
-    private var breeding = 0.0
+    /** How far along the next nanite is, 0 to 1: it waits there while the hive is hungry, full or told not to feed. */
+    var breeding = 0.0
+        private set
     private val sweep = AreaSweep(TalentStats.STUDY_RADIUS.base.toInt(), AreaSweep.Shape.SPHERE)
 
     private class Candidate(val subject: Identifier, val target: HiveTarget, val interest: Interest, val times: Int, val distance: Double) {
@@ -1067,6 +1069,10 @@ class HiveMenu(containerId: Int, inventory: Inventory, be: HiveBlockEntity?) :
     var looseSeconds = -1
         private set
 
+    /** How far along the next nanite is, 0 to 1. */
+    var breeding = 0.0
+        private set
+
     /** The host whose Archive nanites the core is using; empty for none. */
     var feeder: Component = Component.empty()
         private set
@@ -1088,6 +1094,7 @@ class HiveMenu(containerId: Int, inventory: Inventory, be: HiveBlockEntity?) :
         addSync(MenuSyncs.int({ (be?.status ?: HiveStatus.EMPTY).ordinal }, { status = HiveStatus.entries.getOrElse(it) { HiveStatus.EMPTY } }))
         addSync(MenuSync({ be?.subjectName ?: Component.empty() }, { subjectName = it }, ComponentSerialization.STREAM_CODEC))
         addSync(MenuSyncs.double({ be?.progress() ?: 0.0 }, { progress = it }))
+        addSync(MenuSyncs.double({ be?.breeding ?: 0.0 }, { breeding = it }))
         addSync(MenuSyncs.int({ if (be?.hungry == true) 1 else 0 }, { hungry = it != 0 }))
         addSync(MenuSyncs.int({ if (be?.studies != false) 1 else 0 }, { studies = it != 0 }))
         addSync(MenuSyncs.int({ if (be?.feeds != false) 1 else 0 }, { feeds = it != 0 }))
