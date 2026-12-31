@@ -47,7 +47,7 @@ enum class BasinStatus { IDLE, WORKING, UNKNOWN, FULL, NO_NANITES, UNCLAIMED }
  *
  * One nanite pays for [TICKS_PER_NANITE] ticks of work: one from its own small tank, which a hive can fill, or else an
  * Archive nanite of a host of the team nearby ([NaniteSources]). Without one, or with no room for what is in it, the thing just floats.
- * Every [DECANT_TICKS] ticks it fills the [VesselBlockEntity]s standing around it.
+ * Every [DECANT_TICKS] ticks it fills the [VesselBlockEntity]s within [VESSEL_RADIUS] blocks.
  */
 class NaniteBasinBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(ArtsContent.BASIN_BE.get(), pos, state), Owned {
     override val ownership = FragOwner()
@@ -180,12 +180,13 @@ class NaniteBasinBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntit
         return NaniteSources.draw(level, blockPos, team, NaniteStack(NaniteArchetypes.ARCHIVE.id, 1)) > 0
     }
 
-    /** Pours what it holds into the vessels around it: those that hold a kind already first, then those labelled for it, then empty ones. */
+    /** Pours what it holds into the vessels nearby: those that hold a kind already first, then those labelled for it, then empty ones, the nearest first. */
     fun decant(level: ServerLevel) {
         if (tank.amount <= 0) return
-        val vessels = BlockPos.betweenClosed(blockPos.offset(-1, 0, -1), blockPos.offset(1, 0, 1)).mapNotNull { at ->
-            if (!level.isLoaded(at)) null else level.getBlockEntity(at) as? VesselBlockEntity
-        }
+        val r = VESSEL_RADIUS
+        val vessels = BlockPos.betweenClosed(blockPos.offset(-r, -r, -r), blockPos.offset(r, r, r)).mapNotNull { at ->
+            if (!level.isLoaded(at) || !level.getBlockState(at).hasBlockEntity()) null else level.getBlockEntity(at) as? VesselBlockEntity
+        }.sortedBy { it.blockPos.distSqr(blockPos) }
         for ((kind, _) in tank.contents()) {
             for (vessel in vessels.filter { it.tank.accepts(kind) && it.tank.room > 0 }.sortedBy { if (it.tank.amount > 0) 0 else if (it.tank.label != null) 1 else 2 }) {
                 val moved = vessel.tank.fill(kind, tank[kind])
@@ -229,6 +230,9 @@ class NaniteBasinBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntit
         /** Ticks of taking things apart that one nanite pays for. */
         const val TICKS_PER_NANITE = 200
         const val DECANT_TICKS = 20
+
+        /** How far away a vessel may stand to be filled, in every direction. */
+        const val VESSEL_RADIUS = 3
 
         /** The height of the surface things float at. */
         const val SURFACE = .8

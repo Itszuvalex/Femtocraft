@@ -435,7 +435,7 @@ LANG = {
     # --- arts ---
     "message.femtocraft.basin.unknown": "Your hives have not studied this yet: %s",
     "message.femtocraft.basin.no_nanites": "The nanites are spent. Stand near it as a host, or let a hive fill it",
-    "message.femtocraft.basin.full": "No room for more: put microstructure vessels beside it",
+    "message.femtocraft.basin.full": "No room for more: put microstructure vessels within 3 blocks",
     "message.femtocraft.basin.empty": "Nanites wait in it. Throw something in that your hives have studied",
     "message.femtocraft.basin.holds": "Holds %s (of %s)",
     "message.femtocraft.vessel.labelled": "This vessel is for %s",
@@ -443,7 +443,7 @@ LANG = {
     "message.femtocraft.vessel.holds": "%s: %s / %s",
     "message.femtocraft.vessel.cleared": "This vessel takes anything again",
     "message.femtocraft.vessel.for": "Empty, for %s. Sneak and use it to clear that",
-    "message.femtocraft.vessel.empty": "Empty. A basin beside it fills it; use something dissolvable on it to say with what",
+    "message.femtocraft.vessel.empty": "Empty. A basin within 3 blocks fills it; use something dissolvable on it to say with what",
     "message.femtocraft.conversion.unknown": "The nanites do not know what to make of this: research Nanite Arts",
     "message.femtocraft.conversion.nanites": "This takes %s Archive nanites, and you carry %s",
     "message.femtocraft.table.not_yours": "This table belongs to another team",

@@ -13,6 +13,8 @@ import com.mojang.serialization.codecs.RecordCodecBuilder
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Registry
 import net.minecraft.core.registries.BuiltInRegistries
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket
+import net.minecraft.world.level.ChunkPos
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
 import net.minecraft.resources.ResourceKey
@@ -128,7 +130,13 @@ class Conversions(val all: Map<Identifier, Conversion>) {
             val block = (conversion.to as? BlockItem)?.block ?: return
             if (conversion.above.isPresent) level.removeBlock(pos.above(), false)
             level.setBlockAndUpdate(pos, block.defaultBlockState())
-            (level.getBlockEntity(pos) as? Owned)?.ownership?.claim(host.uuid)
+            val made = level.getBlockEntity(pos)
+            (made as? Owned)?.ownership?.claim(host.uuid)
+            // Clients hear of a changed block a tick later. A click in between would open its screen before they have the block.
+            for (watcher in level.chunkSource.chunkMap.getPlayers(ChunkPos.containing(pos), false)) {
+                watcher.connection.send(ClientboundBlockUpdatePacket(level, pos))
+                made?.updatePacket?.let(watcher.connection::send)
+            }
             FemtoParticles.naniteBurst(level, pos.center, NaniteHost.ARCHIVE_COLOR, 40)
             level.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, .8f, 1.5f)
         }

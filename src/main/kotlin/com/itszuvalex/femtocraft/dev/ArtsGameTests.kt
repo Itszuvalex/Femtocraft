@@ -72,6 +72,7 @@ object ArtsGameTests {
         DevGameTests.test("basin_waits_without_nanites_or_room", body = ::basinWaits)
         DevGameTests.test("things_float_and_mobs_sink_in_a_basin", maxTicks = 100, body = ::floats)
         DevGameTests.test("basin_fills_vessels_by_kind", body = ::decants)
+        DevGameTests.test("basin_pours_into_vessels_on_its_own", maxTicks = 100, body = ::poursAlone)
         DevGameTests.test("host_converts_blocks_by_touch", body = ::converts)
         DevGameTests.test("touch_conversion_ends_when_the_host_leaves", body = ::convertCancelled)
         DevGameTests.test("host_converts_a_bottle_in_hand", body = ::convertsHeld)
@@ -260,6 +261,25 @@ object ArtsGameTests {
         helper.succeed()
     }
 
+    /** Left to tick by itself, at each place a player would put a vessel, labelled or not. */
+    private fun poursAlone(helper: GameTestHelper) {
+        val fibre = id("fibre_scaffold")
+        val basin = helper.place<NaniteBasinBlockEntity>(AT, ArtsContent.BASIN.get())
+        // Touching, a step away, higher up and at the edge of its reach.
+        val vessels = listOf(AT.north(), AT.south(2), AT.east(2).above(), AT.west(3)).map { helper.place<VesselBlockEntity>(it, ArtsContent.VESSEL.get()) }
+        vessels[1].tank.label(fibre)
+        vessels[2].tank.fill(id("gel_matrix"), 1)
+        vessels[3].tank.fill(id("capillaries"), 1)
+        basin.tank.fill(fibre, 40)
+        basin.tank.fill(id("gel_matrix"), 5)
+        basin.tank.fill(id("capillaries"), 5)
+        helper.runAfterDelay(30) {
+            helper.assertValueEqual(basin.tank.amount, 0, "left in the basin")
+            helper.assertValueEqual(vessels.map { it.tank.amount }, listOf(0, 40, 6, 6), "in the vessels: labelled before empty, and like to like")
+            helper.succeed()
+        }
+    }
+
     /** [player] clicks the block at [at] with what is in their hand, sneaking. */
     private fun sneakClick(helper: GameTestHelper, player: ServerPlayer, at: BlockPos): InteractionResult {
         val pos = helper.absolutePos(at)
@@ -295,6 +315,9 @@ object ArtsGameTests {
         sneakClick(helper, player, table.above())
         repeat(120) { Conversions.tick(helper.level) }
         helper.assertBlockPresent(ArtsContent.TABLE.get(), table)
+        // The button is often still held when it is done. (Opening a screen for a mock player would throw.)
+        sneakClick(helper, player, table)
+        helper.assertTrue(player.containerMenu === player.inventoryMenu, "the touch that made it does not open it")
         helper.assertBlockPresent(Blocks.AIR, table.above())
         leave(helper, player)
         helper.succeed()

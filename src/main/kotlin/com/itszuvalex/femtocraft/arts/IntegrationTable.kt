@@ -456,6 +456,8 @@ class IntegrationTableBlock(properties: BlockBehaviour.Properties) : FemtoEntity
     override fun getShape(state: BlockState, level: BlockGetter, pos: BlockPos, context: CollisionContext): VoxelShape = SHAPE
 
     override fun useWithoutItem(state: BlockState, level: Level, pos: BlockPos, player: Player, hitResult: BlockHitResult): InteractionResult {
+        // The touch that makes a table: a button still held must not open its screen.
+        if (player.isShiftKeyDown) return InteractionResult.PASS
         val be = level.getBlockEntity(pos) as? IntegrationTableBlockEntity ?: return InteractionResult.PASS
         if (!level.isClientSide) {
             if (!be.ownership.canAccess(player)) {

@@ -861,7 +861,7 @@ Built (plan milestones A1 to A3; numbers, names and items are placeholders, AI-D
 - **Touch**: a host who has researched Nanite Arts sneak-clicks a block with an empty hand, or a glass bottle in hand
   (`Conversions`). Nanites are drawn as it goes on, and the change is given up if the host leaves.
 - **Basin** (`NaniteBasinBlockEntity`): takes apart what floats in it one at a time, using nanites of its own or a host's or
-  hive's nearby, and pours into vessels beside it.
+  hive's nearby, and pours into vessels within 3 blocks.
 - **Vessels** hold one kind and keep it when broken; an item clicked onto an empty one labels it.
 - **Integration table**: takes catalysts from stands within 3 blocks, microstructures from vessels within 4, wireless power, and
   nanites from hosts and hives. Risk = the recipe's own, plus foreign vessels and catalysts and weaves the item already
