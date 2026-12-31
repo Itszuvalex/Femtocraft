@@ -1,7 +1,8 @@
 {
   "match": {
     "block_tags": [
-      "minecraft:redstone_ores"
+      "minecraft:redstone_ores",
+      "c:ores/redstone"
     ]
   },
   "studied_by": [

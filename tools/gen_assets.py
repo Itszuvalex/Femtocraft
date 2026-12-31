@@ -704,6 +704,11 @@ LANG = {
 TAGS = {
     # (registry, namespace, path): values
     ("item", NS, "power_crystals"): [f"{NS}:power_crystal"],
+    # Empty tags for other mods and packs to fill (docs/COMPAT.md); itszulib's block exists only in dev runs and stands in for
+    # another mod's in the game tests.
+    ("block", NS, "hive_study/industry"): [{"id": "itszulib:dev_frag_block", "required": False}],
+    **{("block", NS, f"hive_study/{a}"): [] for a in ("growth", "fauna", "energy")},
+    **{("entity_type", NS, f"hive_study/{a}"): [] for a in ("growth", "fauna", "industry", "energy")},
     # ItszuLib: a sneaking player using one of these on a machine breaks it at once.
     ("item", "itszulib", "wrenches"): [f"{NS}:wrench"],
     # Ore dictionary names (v3 registerOre) become common tags; the demolisher grinds c:ores/<x> into c:dusts/<x>.
@@ -1336,17 +1341,24 @@ HIVE_SUBJECTS = {
     "fauna/sniffer": ({"entities": mc("sniffer")}, {"hunt": 1}, rare("Fauna", "fauna/ancient_scent")),
     "fauna/axolotl": ({"entities": mc("axolotl")}, {"tide": 1}, rare("Fauna", "fauna/regrowth")),
 
-    "industry/iron_ore": ({"block_tags": mc("iron_ores")}, {"metal": 1}, founding("Industry")),
-    "industry/copper_ore": ({"block_tags": mc("copper_ores")}, {"metal": 1}, founding("Industry")),
-    "industry/gold_ore": ({"block_tags": mc("gold_ores")}, {"metal": 1}, founding("Industry")),
-    "industry/coal_ore": ({"block_tags": mc("coal_ores")}, {"heat": 1}, founding("Industry")),
-    "industry/furnace": ({"blocks": mc("furnace", "blast_furnace", "smoker")}, {"heat": 1, "metal": 1}, founding("Industry")),
+    "industry/iron_ore": ({"block_tags": [*mc("iron_ores"), "c:ores/iron"]}, {"metal": 1}, founding("Industry")),
+    "industry/copper_ore": ({"block_tags": [*mc("copper_ores"), "c:ores/copper"]}, {"metal": 1}, founding("Industry")),
+    "industry/gold_ore": ({"block_tags": [*mc("gold_ores"), "c:ores/gold"]}, {"metal": 1}, founding("Industry")),
+    "industry/coal_ore": ({"block_tags": [*mc("coal_ores"), "c:ores/coal"]}, {"heat": 1}, founding("Industry")),
+    "industry/furnace": ({"blocks": mc("furnace", "blast_furnace", "smoker"), "block_tags": ["c:player_workstations/furnaces"]}, {"heat": 1, "metal": 1}, founding("Industry")),
 
-    "energy/redstone_ore": ({"block_tags": mc("redstone_ores")}, {"charge": 1}, founding("Energy")),
+    "energy/redstone_ore": ({"block_tags": [*mc("redstone_ores"), "c:ores/redstone"]}, {"charge": 1}, founding("Energy")),
     "energy/lightning_rod": ({"block_tags": mc("lightning_rods")}, {"charge": 1, "metal": 1}, founding("Energy")),
     "energy/crystal_cluster": ({"blocks": [f"{NS}:crystal_cluster"]}, {"charge": 1}, founding("Energy")),
     "energy/magma": ({"blocks": mc("magma_block")}, {"heat": 1}, founding("Energy")),
 }
+
+# The easy way for other mods and packs to add to hives (docs/COMPAT.md): whatever is in the block or entity type tag
+# femtocraft:hive_study/<archetype> is a subject of that archetype, one subject for the whole tag. The aspect each gives is
+# a first guess.
+for _archetype, _aspect in {"Growth": "growth", "Fauna": "herd", "Industry": "metal", "Energy": "charge"}.items():
+    _tag = f"{NS}:hive_study/{_archetype.lower()}"
+    HIVE_SUBJECTS[f"{_archetype.lower()}/various"] = ({"block_tags": [_tag], "entity_tags": [_tag]}, {_aspect: 1}, founding(_archetype))
 
 # What hives breed their nanites from, by archetype (data/femtocraft/femtocraft/hive_food): items, and nanites from one of
 # them. Energy hives draw power instead. First guesses.
@@ -1462,6 +1474,10 @@ def hives(lang):
     clear_json(folder)
     for key, (archetype, match, nanites) in HIVE_FOODS.items():
         write(os.path.join(folder, f"{key}.json"), {"archetype": archetype, "match": match, "nanites": nanites})
+    # Another mod's own subject, as in docs/COMPAT.md, loaded only in dev runs for the game tests.
+    write(os.path.join(ROOT, "data", "femtocraft_compat_test", NS, "hive_subject", "machine.json"), {
+        "neoforge:conditions": [{"type": "itszulib:dev_environment"}, {"type": "neoforge:mod_loaded", "modid": "itszulib"}],
+        "match": {"blocks": ["itszulib:dev_machine"]}, **founding("Industry"), "aspects": ids({"metal": 1, "heat": 1})})
 
 
 def talents(lang):

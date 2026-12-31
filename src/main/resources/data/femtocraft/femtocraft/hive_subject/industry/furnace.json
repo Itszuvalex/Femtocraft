@@ -4,6 +4,9 @@
       "minecraft:furnace",
       "minecraft:blast_furnace",
       "minecraft:smoker"
+    ],
+    "block_tags": [
+      "c:player_workstations/furnaces"
     ]
   },
   "studied_by": [

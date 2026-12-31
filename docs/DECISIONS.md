@@ -621,6 +621,9 @@ agreed. Nothing is built yet.
   aspects. It can be limited to specific strains (`requires` talents: nether flora only studied by a heat-hardened
   strain). When several entries match, the most specific one (a block over a tag) applies. Talents gain an aspect
   requirement. Data problems are logged at server start like talents'.
+- **Open to other mods** (maintainer, 2026-12-30: other mods' blocks must be able to count for industry, plants and so on).
+  It is data only: `femtocraft:hive_study/<archetype>` tags for blocks and entity types, the shared `c:` tags, or a subject,
+  food, aspect or talent in any namespace ([COMPAT.md](COMPAT.md)).
 - **Seeing what a hive does.** The hive's screen shows what it is studying and its progress, its talents and the
   aspects they use against the team's, the next talents and what they still need, and how close it is to swarming.
   The Codex lists the team's discoveries and unlocked aspects.
