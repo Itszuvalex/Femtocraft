@@ -820,6 +820,14 @@ object DevShowcase {
         if (view in ARTS_VIEW + 4..ARTS_VIEW + 5 && t == 1) {
             p.closeContainer()
             FrameMultiblocks.INTEGRATION_BENCH.formAt(level, bench)
+            val west = com.itszuvalex.itszulib.core.HorizontalFacing.FACING to net.minecraft.core.Direction.WEST
+            level.setBlockAndUpdate(at(12, 0, -40), arts.DRAWERS.get().defaultBlockState().setValue(west.first, west.second))
+            level.setBlockAndUpdate(at(12, 0, -39), arts.DRAWER_PORT.get().defaultBlockState())
+            (level.getBlockEntity(at(12, 0, -40)) as? com.itszuvalex.femtocraft.arts.DrawersBlockEntity)?.tanks?.zip(listOf("mineral_mesh", "crystal_grains", "conductive_filaments", "capillaries"))
+                ?.forEach { (tank, kind) -> tank.fill(id(kind), 48) }
+            level.setBlockAndUpdate(at(12, 0, -37), arts.NANITE_PORT.get().defaultBlockState())
+            level.setBlockAndUpdate(at(12, 1, -37), LogisticsContent.NANITE_REPOSITORY.get().defaultBlockState().setValue(west.first, west.second))
+            (level.getBlockEntity(at(12, 1, -37)) as? com.itszuvalex.femtocraft.logistics.NaniteRepositoryBlockEntity)?.naniteTank?.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Industry", 60), true)
             (level.getBlockEntity(bench) as? com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity)?.let { be ->
                 be.set(stack(net.minecraft.world.item.Items.IRON_PICKAXE))
                 com.itszuvalex.femtocraft.archive.NaniteHost.give(p, 10)

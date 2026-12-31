@@ -23,6 +23,9 @@ import com.itszuvalex.femtocraft.arts.SelfMendingWeave
 import com.itszuvalex.femtocraft.arts.TableStatus
 import com.itszuvalex.femtocraft.arts.VesselBlockEntity
 import com.itszuvalex.femtocraft.arts.DrawersBlock
+import com.itszuvalex.femtocraft.arts.FragDrawers
+import com.itszuvalex.femtocraft.logistics.LogisticsContent
+import com.itszuvalex.femtocraft.logistics.NaniteRepositoryBlockEntity
 import com.itszuvalex.femtocraft.arts.DrawersBlockEntity
 import com.itszuvalex.itszulib.core.HorizontalFacing
 import com.itszuvalex.femtocraft.arts.WaryLanternBlock
@@ -98,6 +101,7 @@ object ArtsGameTests {
         DevGameTests.test("integration_bench_holds_an_item", body = ::benchHolds)
         DevGameTests.test("pickaxe_is_opened_worked_on_and_closed", body = ::lattice)
         DevGameTests.test("rushing_a_lattice_leaves_flaws_then_shatters_it", body = ::rushes)
+        DevGameTests.test("bench_draws_on_ports", body = ::benchDraws)
         DevGameTests.test("self_mending_item_repairs_itself", body = ::mends)
         DevGameTests.test("capillary_bucket_fills_and_pours", body = ::bucket)
         DevGameTests.test("wary_lantern_warns_of_monsters", body = ::lantern)
@@ -658,6 +662,48 @@ object ArtsGameTests {
         return helper.getBlockEntity(BENCH.offset(2, 0, 1), IntegrationBenchBlockEntity::class.java).also { it.set(stack) }
     }
 
+    /** Drawers with [each] of everything and nanites of three kinds, behind ports a bench reaches. */
+    private fun stockBench(helper: GameTestHelper, each: Int = 64): Pair<List<DrawersBlockEntity>, List<NaniteRepositoryBlockEntity>> {
+        val kinds = Microstructures.REGISTRY.of(helper.level.registryAccess()).all.keys.toList()
+        val drawers = (1..3).map { helper.place<DrawersBlockEntity>(BlockPos(1, 1, 5 + it), ArtsContent.DRAWERS.get()) }
+        kinds.forEachIndexed { i, kind -> drawers[i / 4].tanks[i % 4].fill(kind, each) }
+        helper.setBlock(BlockPos(1, 2, 8), ArtsContent.DRAWER_PORT.get())
+        val port = BlockPos(6, 1, 7)
+        helper.setBlock(port, ArtsContent.NANITE_PORT.get())
+        val tanks = mapOf("Industry" to port.above(), "Growth" to port.east(), "Energy" to port.south()).map { (archetype, at) ->
+            helper.place<NaniteRepositoryBlockEntity>(at, LogisticsContent.NANITE_REPOSITORY.get()).also { it.naniteTank.fill(NaniteStack(archetype, 50), true) }
+        }
+        return drawers to tanks
+    }
+
+    private fun benchDraws(helper: GameTestHelper) {
+        val (player, team) = host(helper)
+        TechTree.unlock(helper.level.server, team, ARTS)
+        val bench = bench(helper, ItemStack(Items.IRON_PICKAXE))
+        bench.open(player)
+        give(player, "Industry", 10)
+        val veins = id("copper_veins")
+        val own = NaniteHost.archiveNanites(player)
+        helper.assertValueEqual(bench.add(player, veins), Added.NOT_POSSIBLE, "with nothing around, whatever the host carries")
+        val (drawers, tanks) = stockBench(helper, 10)
+        val industry = tanks[0].naniteTank
+        industry.drain(NaniteStack("Industry", 49), true)
+        helper.assertValueEqual(bench.add(player, veins), Added.NOT_POSSIBLE, "a nanite short")
+        helper.assertValueEqual(DrawersBlockEntity.contents(drawers)[id("conductive_filaments")]!!, 10, "nothing is taken then")
+        helper.assertValueEqual(NaniteHost.archiveNanites(player), own, "nor from the host")
+        industry.fill(NaniteStack("Industry", 4), true)
+        val cost = Lattices.PICKAXE.nodes.getValue(veins).cost
+        helper.assertValueEqual(bench.add(player, veins), Added.STEADY, "with all of it")
+        helper.assertValueEqual(industry.amount, 5 - cost.nanites.getValue("Industry"), "nanites left")
+        helper.assertValueEqual(DrawersBlockEntity.contents(drawers)[id("conductive_filaments")]!!, 10 - cost.microstructures.getValue(id("conductive_filaments")), "filaments left")
+        settle(bench)
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack(Items.STICK))
+        helper.assertTrue(com.itszuvalex.femtocraft.arts.LatticeMenu(1, player.inventory, bench).handleAction(player, com.itszuvalex.femtocraft.arts.LatticeMenu.ACTION_CLOSE, 0), "it closes")
+        helper.assertTrue(bench.stack().isEmpty && player.inventory.contains { it.`is`(Items.IRON_PICKAXE) && Lattices.state(it).nodes == listOf(veins) && !Lattices.state(it).open }, "closing hands it over")
+        leave(helper, player)
+        helper.succeed()
+    }
+
     /** Everything in the item on [bench] has long settled. */
     private fun settle(bench: IntegrationBenchBlockEntity) =
         bench.set(bench.stack().copy().also { it.set(LatticeState.COMPONENT.get(), Lattices.state(it).copy(settled = 0)) })
@@ -695,6 +741,7 @@ object ArtsGameTests {
     private fun lattice(helper: GameTestHelper) {
         val (player, team) = host(helper)
         val bench = bench(helper, ItemStack(Items.IRON_PICKAXE))
+        stockBench(helper)
         helper.assertFalse(bench.open(player), "nobody opens one without the technology")
         TechTree.unlock(helper.level.server, team, ARTS)
         helper.assertTrue(bench.open(player), "the pickaxe opens")
@@ -728,6 +775,7 @@ object ArtsGameTests {
         val (player, team) = host(helper)
         TechTree.unlock(helper.level.server, team, ARTS)
         val bench = bench(helper, ItemStack(Items.IRON_PICKAXE))
+        stockBench(helper)
         bench.open(player)
         for (node in listOf("aligned_grain", "self_mending")) {
             bench.add(player, id(node))
@@ -767,7 +815,7 @@ object MicrostructureContentsProbe : BlockEntityContents.Probe {
     private val KIND = Identifier.fromNamespaceAndPath(Femtocraft.ID, "gel_matrix")
 
     private fun tanks(be: BlockEntityCore, behaviors: Set<BreakBehavior>) =
-        be.contentFragments().filter { it.breakBehavior in behaviors }.filterIsInstance<FragMicrostructureTank>().map { it.tank }
+        be.contentFragments().filter { it.breakBehavior in behaviors }.flatMap { (it as? FragMicrostructureTank)?.let { f -> listOf(f.tank) } ?: (it as? FragDrawers)?.tanks.orEmpty() }
 
     override fun fill(be: BlockEntityCore, behaviors: Set<BreakBehavior>): Boolean = tanks(be, behaviors).map { it.fill(KIND, 23) > 0 }.any { it }
 

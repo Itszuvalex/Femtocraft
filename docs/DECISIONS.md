@@ -905,6 +905,15 @@ Built for that (`arts/Drawers.kt`): Microstructure Drawers (two by two slots of 
 basins and tables see. Merging goes by touch, whichever way blocks face (`DrawerWalls`); only the look needs the same front.
 Microstructures an integration has no use for never add to its risk, in drawers or vessels (maintainer, 2026-12-31). Vessels stay until the drawers have been played.
 
+- The integration step needs raw nanites too, from a tank or port, besides those the basin uses.
+
+Built for that (`arts/Supplies.kt`): every node costs microstructures and nanites (`LatticeNode.cost`), drawn from vessels, drawer ports and
+Nanite Ports within 4 blocks of the bench (`Supply`). A nanite port reaches the nanite tanks and hives that touch it. What hosts carry does not
+count, but each node also takes one Archive nanite of the player who adds it. Free in creative mode.
+
+- Next: an item must not stay open for free. Looking is fine, but holding it open drains something (power, heat); progress and
+  additions to the table let weaker items be held open, while later items have a time limit.
+
 First draft built (`Lattices`, AI-DESIGN `arts-lattice`): one hand-placed tree for every pickaxe, on the screen of the
 integration bench (`IntegrationBench.kt`, nine frames; anyone can put an item on it or take it off, also while it is open). Abilities add heat and
 tension, supports hold them, seven nodes fit and none come out. Each takes 3 s to settle: adding sooner leaves heat for good,

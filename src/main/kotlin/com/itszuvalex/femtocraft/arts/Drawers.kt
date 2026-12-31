@@ -80,7 +80,7 @@ object DrawerWalls {
 }
 
 /** Saves drawers' [tanks], sends them to clients and keeps them on the broken block's item. */
-class FragDrawers(private val tanks: List<VesselTank>) : InternalBlockEntityFragment(), IBreakContents {
+class FragDrawers(val tanks: List<VesselTank>) : InternalBlockEntityFragment(), IBreakContents {
     override val breakBehavior: BreakBehavior get() = BreakBehavior.KEEP
     override fun isContentEmpty(): Boolean = tanks.all { it.isBlank }
     override fun describe(): List<Component> = listOf(Component.translatable("tooltip.femtocraft.contents.microstructures", tanks.sumOf { it.amount }, tanks.sumOf { it.capacity }))

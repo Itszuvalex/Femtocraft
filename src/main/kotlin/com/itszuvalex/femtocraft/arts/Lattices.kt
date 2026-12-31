@@ -41,7 +41,7 @@ object Lattices {
     @JvmField val SWIFT_EDGE = Weaves.register(SwiftEdgeWeave(id("swift_edge"), .5f))
     @JvmField val KEEN_EDGE = Weaves.register(SwiftEdgeWeave(id("keen_edge"), 1f))
 
-    /** Archive nanites to add a node. */
+    /** Archive nanites of the player's own to add a node, besides its cost. */
     const val NANITES = 1
 
     /** The chance to burn, for each block dug and point of unheld heat. */
@@ -56,6 +56,9 @@ object Lattices {
     /** The share of its durability an item loses for each point of tension it is closed with. */
     const val CLOSING_DAMAGE = .08f
 
+    /** So many [nanites] of an archetype, and so much of each of [microstructures]. */
+    private fun cost(nanites: Pair<String, Int>, vararg microstructures: Pair<String, Int>) = Materials(microstructures.associate { (kind, n) -> id(kind) to n }, mapOf(nanites))
+
     /**
      * Either ability alone is easy, both together take six nodes and no mistakes, a keen edge the whole room, and everything never fits.
      */
@@ -64,14 +67,14 @@ object Lattices {
         val heat = Strain.HEAT
         val tension = Strain.TENSION
         Lattice(listOf(
-            LatticeNode(id("copper_veins"), mc("copper_ingot"), emptyList(), emptyMap(), mapOf(heat to 2), position = Point(0f, .5f)),
-            LatticeNode(id("aligned_grain"), mc("iron_ingot"), emptyList(), emptyMap(), mapOf(tension to 2), position = Point(0f, 2.5f)),
-            LatticeNode(id("swift_edge"), mc("golden_pickaxe"), listOf(id("copper_veins")), mapOf(heat to 3, tension to 1), emptyMap(), SWIFT_EDGE.id, Point(1f, 0f)),
-            LatticeNode(id("cooling_fins"), mc("packed_ice"), listOf(id("copper_veins")), mapOf(tension to 1), mapOf(heat to 3), position = Point(1f, 1f)),
-            LatticeNode(id("braced_lattice"), mc("iron_bars"), listOf(id("aligned_grain")), mapOf(heat to 1), mapOf(tension to 3), position = Point(1f, 2f)),
-            LatticeNode(id("self_mending"), mc("slime_ball"), listOf(id("aligned_grain")), mapOf(heat to 1, tension to 3), emptyMap(), SelfMendingWeave.id, Point(1f, 3f)),
-            LatticeNode(id("keen_edge"), mc("diamond_pickaxe"), listOf(id("swift_edge")), mapOf(heat to 4, tension to 2), emptyMap(), KEEN_EDGE.id, Point(2f, 0f)),
-            LatticeNode(id("phase_core"), mc("amethyst_shard"), listOf(id("cooling_fins"), id("braced_lattice")), emptyMap(), mapOf(heat to 3, tension to 3), position = Point(2f, 1.5f)),
+            LatticeNode(id("copper_veins"), mc("copper_ingot"), emptyList(), emptyMap(), mapOf(heat to 2), position = Point(0f, .5f), cost = cost("Industry" to 2, "conductive_filaments" to 4)),
+            LatticeNode(id("aligned_grain"), mc("iron_ingot"), emptyList(), emptyMap(), mapOf(tension to 2), position = Point(0f, 2.5f), cost = cost("Industry" to 2, "mineral_mesh" to 8)),
+            LatticeNode(id("swift_edge"), mc("golden_pickaxe"), listOf(id("copper_veins")), mapOf(heat to 3, tension to 1), emptyMap(), SWIFT_EDGE.id, Point(1f, 0f), cost = cost("Industry" to 4, "conductive_filaments" to 8, "crystal_grains" to 4)),
+            LatticeNode(id("cooling_fins"), mc("packed_ice"), listOf(id("copper_veins")), mapOf(tension to 1), mapOf(heat to 3), position = Point(1f, 1f), cost = cost("Industry" to 2, "capillaries" to 6, "gel_matrix" to 4)),
+            LatticeNode(id("braced_lattice"), mc("iron_bars"), listOf(id("aligned_grain")), mapOf(heat to 1), mapOf(tension to 3), position = Point(1f, 2f), cost = cost("Industry" to 2, "mineral_mesh" to 8, "fibre_scaffold" to 8)),
+            LatticeNode(id("self_mending"), mc("slime_ball"), listOf(id("aligned_grain")), mapOf(heat to 1, tension to 3), emptyMap(), SelfMendingWeave.id, Point(1f, 3f), cost = cost("Growth" to 4, "protein_strands" to 12, "gel_matrix" to 8)),
+            LatticeNode(id("keen_edge"), mc("diamond_pickaxe"), listOf(id("swift_edge")), mapOf(heat to 4, tension to 2), emptyMap(), KEEN_EDGE.id, Point(2f, 0f), cost = cost("Industry" to 8, "crystal_grains" to 16, "mineral_mesh" to 8)),
+            LatticeNode(id("phase_core"), mc("amethyst_shard"), listOf(id("cooling_fins"), id("braced_lattice")), emptyMap(), mapOf(heat to 3, tension to 3), position = Point(2f, 1.5f), cost = cost("Energy" to 4, "crystal_grains" to 12, "luminous_cells" to 8)),
         ), room = 7)
     }
 
@@ -106,11 +109,12 @@ object Lattices {
         return true
     }
 
-    /** Adds the node [id] to the open [stack], which floats [at], for [NANITES] of [player]'s Archive nanites. A shattered stack is empty. */
-    fun add(player: ServerPlayer, stack: ItemStack, id: Identifier, at: Vec3): Added {
+    /** Adds the node [id] to the open [stack], which floats [at], for [NANITES] of [player]'s Archive nanites and its cost out of [supply] (free in creative mode). A shattered stack is empty. */
+    fun add(player: ServerPlayer, stack: ItemStack, id: Identifier, at: Vec3, supply: Supply): Added {
         val lattice = of(stack) ?: return Added.NOT_POSSIBLE
         val (result, next) = lattice.add(state(stack), id, player.level().gameTime)
         if (result == Added.NOT_POSSIBLE || NaniteHost.archiveNanites(player) < NANITES) return Added.NOT_POSSIBLE
+        if (!player.abilities.instabuild && !supply.take(player.level(), lattice.nodes.getValue(id).cost, at)) return Added.NOT_POSSIBLE
         NaniteHost.drawTo(player, NANITES, player.level(), at)
         if (result == Added.SHATTERED) {
             player.sendSystemMessage(Component.translatable("message.femtocraft.lattice.shattered", stack.hoverName).withStyle(ChatFormatting.RED))

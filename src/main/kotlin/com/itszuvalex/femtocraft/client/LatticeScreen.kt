@@ -6,8 +6,10 @@ import com.itszuvalex.femtocraft.arts.LatticeMenu
 import com.itszuvalex.femtocraft.arts.LatticeNode
 import com.itszuvalex.femtocraft.arts.LatticeState
 import com.itszuvalex.femtocraft.arts.Lattices
+import com.itszuvalex.femtocraft.arts.Microstructures
 import com.itszuvalex.femtocraft.arts.Strain
 import com.itszuvalex.femtocraft.arts.Weaves
+import com.itszuvalex.femtocraft.host.NaniteArchetypes
 import com.itszuvalex.itszulib.client.screen.ButtonAccents
 import com.itszuvalex.itszulib.client.screen.ButtonComponent
 import com.itszuvalex.itszulib.client.screen.NodeLook
@@ -42,10 +44,14 @@ class LatticeScreen(menu: LatticeMenu, inventory: Inventory, title: Component) :
     private fun canAdd(): Boolean {
         val id = selected ?: return false
         val player = minecraft.player ?: return false
-        return lattice()?.canAdd(state(), id) == true && NaniteHost.archiveNanites(player) >= Lattices.NANITES
+        return lattice()?.canAdd(state(), id) == true && (player.abilities.instabuild || menu.available.covers(lattice()!!.nodes.getValue(id).cost)) && NaniteHost.archiveNanites(player) >= Lattices.NANITES
     }
 
     override fun addComponents() {
+        // Goes on with an item where it was left; a new one starts with the explanation.
+        if (selected == null && state().nodes.isNotEmpty()) selected = lattice()?.let { l -> l.nodes.keys.firstOrNull { l.canAdd(state(), it) } }
+        addComponent(ButtonComponent(64, 14, { Component.translatable("gui.femtocraft.lattice.take") }, { send(LatticeMenu.ACTION_TAKE) },
+            Component.translatable("gui.femtocraft.lattice.take.tip"), ButtonAccents.IO), WIDTH - 8 - 64, BUTTON_Y - 17)
         addComponent(NodeTreeView(WIDTH - 16, TREE_H, ::model, { selected }, { selected = it }), 8, TREE_Y)
         addComponent(ButtonComponent(40, 14, { Component.translatable("gui.femtocraft.lattice.add") }, { selected?.let { id -> send(LatticeMenu.ACTION_ADD, lattice()?.nodes?.keys?.indexOf(id) ?: -1) } },
             Component.translatable("gui.femtocraft.lattice.add.tip"), ButtonAccents.UPGRADE, ::canAdd), WIDTH - 8 - 40, DETAILS_Y)
@@ -71,7 +77,7 @@ class LatticeScreen(menu: LatticeMenu, inventory: Inventory, title: Component) :
 
             override fun tooltip(id: Identifier): List<Component> {
                 val node = lattice.nodes[id] ?: return emptyList()
-                return listOf(node.displayName) + effects(node) + when {
+                return listOf(node.displayName) + effects(node) + costs(node) + when {
                     id in state.nodes -> listOf(Component.translatable("gui.femtocraft.lattice.in").withStyle(ChatFormatting.GREEN))
                     else -> node.needs.filter { it !in state.nodes }.map { Component.translatable("gui.femtocraft.lattice.needs", lattice.nodes[it]?.displayName ?: it.toString()).withStyle(ChatFormatting.RED) }
                 }
@@ -86,6 +92,22 @@ class LatticeScreen(menu: LatticeMenu, inventory: Inventory, title: Component) :
         for ((kind, n) in node.holds) add(Component.translatable("gui.femtocraft.lattice.holds", n, kind.displayName).withStyle(ChatFormatting.GREEN))
     }
 
+    private class Cost(val icon: ItemStack, val name: Component, val color: Int, val have: Int, val need: Int) {
+        val amount: Component get() = Component.literal("$have/$need").withStyle(if (have >= need) ChatFormatting.WHITE else ChatFormatting.RED)
+    }
+
+    private fun costsOf(node: LatticeNode): List<Cost> {
+        val kinds = minecraft.level?.registryAccess()?.let(Microstructures.REGISTRY::of) ?: return emptyList()
+        return node.cost.microstructures.map { (kind, n) -> Cost(kinds[kind]?.iconStack() ?: ItemStack.EMPTY, kinds.displayName(kind), kinds.color(kind), menu.available.microstructures[kind] ?: 0, n) } +
+            node.cost.nanites.map { (id, n) ->
+                val archetype = NaniteArchetypes.byId(id)
+                val color = archetype?.color ?: 0xFFFFFF
+                Cost(ItemStack.EMPTY, Component.translatable("gui.femtocraft.table.nanites", archetype?.displayName ?: Component.literal(id)).withColor(color), color, menu.available.nanites[id] ?: 0, n)
+            }
+    }
+
+    private fun costs(node: LatticeNode): List<Component> = costsOf(node).map { it.name.copy().append(" ").append(it.amount) }
+
     override fun extractContents(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
         val lattice = lattice() ?: return
         val state = state()
@@ -98,6 +120,18 @@ class LatticeScreen(menu: LatticeMenu, inventory: Inventory, title: Component) :
             text(graphics, node.displayName, 8, DETAILS_Y)
             effects(node).take(2).forEachIndexed { i, line -> text(graphics, line, 8, DETAILS_Y + 10 + 10 * i) }
             effects(node).drop(2).forEachIndexed { i, line -> text(graphics, line, 100, DETAILS_Y + 20 + 10 * i) }
+            var x = 8
+            for (cost in costsOf(node)) {
+                if (cost.icon.isEmpty) {
+                    text(graphics, cost.name, x, COSTS_Y + 4)
+                    x += font.width(cost.name) + 4
+                } else {
+                    graphics.item(cost.icon, leftPos + x, topPos + COSTS_Y)
+                    x += 18
+                }
+                text(graphics, cost.amount, x, COSTS_Y + 4)
+                x += font.width(cost.amount) + 8
+            }
         }
 
         Strain.entries.forEachIndexed { i, kind ->
@@ -129,9 +163,10 @@ class LatticeScreen(menu: LatticeMenu, inventory: Inventory, title: Component) :
     companion object {
         const val WIDTH = 256
         const val TREE_Y = 18
-        const val TREE_H = 112
+        const val TREE_H = 114
         const val DETAILS_Y = TREE_Y + TREE_H + 5
-        const val GAUGES_Y = DETAILS_Y + 42
+        const val COSTS_Y = DETAILS_Y + 30
+        const val GAUGES_Y = COSTS_Y + 19
         const val BUTTON_Y = GAUGES_Y + 30
         const val HEIGHT = BUTTON_Y + 20
         private const val UNHELD = 0xFFE04040.toInt()

@@ -11,8 +11,10 @@ import com.itszuvalex.itszulib.api.adapters.ILevel
 import com.itszuvalex.itszulib.api.multiblock.IMultiblockState
 import com.itszuvalex.itszulib.api.storage.ItemStorageArray
 import com.itszuvalex.itszulib.api.utility.NBTSerializationScope
+import com.itszuvalex.itszulib.menu.MenuSync
 import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
+import net.minecraft.network.codec.ByteBufCodecs
 import net.minecraft.resources.Identifier
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.sounds.SoundEvents
@@ -89,11 +91,23 @@ class IntegrationBenchBlockEntity(pos: BlockPos, state: BlockState) :
     /** Opens the item for [player]. @return Whether it is open now. */
     fun open(player: ServerPlayer): Boolean = work { Lattices.open(player, it, center()) }
 
-    /** Adds the node [id] to the item, paid for by [player]. */
-    fun add(player: ServerPlayer, id: Identifier): Added = work { Lattices.add(player, it, id, center()) }
+    /** What it can use now: what is within [REACH] blocks of its edges. */
+    fun supply(): Supply = Supply.near(level!!, blockPos.subtract(part.membership?.offset ?: BlockPos.ZERO).offset(1, 0, 1), REACH + 1)
+
+    /** Adds the node [id] to the item, paid for by [player] and what is around the bench. */
+    fun add(player: ServerPlayer, id: Identifier): Added = work { Lattices.add(player, it, id, center(), supply()) }
 
     /** Closes the item. */
     fun close(player: ServerPlayer): Boolean = work { Lattices.close(player, it, center()) }
+
+    /** Hands [player] the item, open or not. */
+    fun take(player: Player) {
+        val stack = stack().copy()
+        if (stack.isEmpty) return
+        set(ItemStack.EMPTY)
+        if (player.mainHandItem.isEmpty) player.setItemInHand(InteractionHand.MAIN_HAND, stack) else player.inventory.placeItemBackInInventory(stack)
+        level?.playSound(null, blockPos, SoundEvents.ITEM_FRAME_REMOVE_ITEM, SoundSource.BLOCKS, 1f, .8f)
+    }
 
     private fun <T> work(change: (ItemStack) -> T): T {
         val stack = stack().copy()
@@ -105,6 +119,10 @@ class IntegrationBenchBlockEntity(pos: BlockPos, state: BlockState) :
     companion object {
         /** The item's height over the bench's bottom. */
         const val FLOATS_AT = 1.5
+
+        // AI-DESIGN: arts-lattice
+        /** How far from its edges ports and vessels may be, in blocks. */
+        const val REACH = 4
     }
 }
 
@@ -139,9 +157,7 @@ class IntegrationBenchBlock(properties: BlockBehaviour.Properties) : FemtoEntity
         }
         if (player.isShiftKeyDown) {
             if (!player.mainHandItem.isEmpty) return InteractionResult.PASS
-            player.setItemInHand(InteractionHand.MAIN_HAND, stack.copy())
-            be.set(ItemStack.EMPTY)
-            level.playSound(null, pos, SoundEvents.ITEM_FRAME_REMOVE_ITEM, SoundSource.BLOCKS, 1f, .8f)
+            be.take(player)
             return InteractionResult.SUCCESS
         }
         return if (be.open(player)) super.useWithoutItem(state, level, pos, player, hitResult) else InteractionResult.SUCCESS
@@ -155,6 +171,24 @@ class IntegrationBenchBlock(properties: BlockBehaviour.Properties) : FemtoEntity
 /** The screen of the item on a bench. Leaving it leaves the item open. */
 class LatticeMenu(containerId: Int, inventory: Inventory, be: IntegrationBenchBlockEntity?) :
     FemtoMenu<IntegrationBenchBlockEntity>(ArtsContent.LATTICE_MENU.get(), containerId, inventory, be) {
+    /** What there is around the bench to pay with; looked up once a second, and after each change. */
+    var available = Materials.NONE
+        private set
+    private var lookAt = 0L
+
+    init {
+        addSync(MenuSync({ look() }, { available = it }, ByteBufCodecs.fromCodecWithRegistries(Materials.CODEC)))
+    }
+
+    private fun look(): Materials {
+        val now = blockEntity?.level?.gameTime ?: return Materials.NONE
+        if (now >= lookAt) {
+            lookAt = now + LOOK_TICKS
+            available = blockEntity.supply().available
+        }
+        return available
+    }
+
     fun stack(): ItemStack = blockEntity?.stack() ?: ItemStack.EMPTY
 
     override fun stillValid(player: Player): Boolean = super.stillValid(player) && (player.level().isClientSide || Lattices.state(stack()).open)
@@ -162,9 +196,11 @@ class LatticeMenu(containerId: Int, inventory: Inventory, be: IntegrationBenchBl
     override fun handleAction(player: Player, action: Int, data: Int): Boolean {
         val bench = blockEntity ?: return false
         if (player !is ServerPlayer) return false
+        lookAt = 0
         return when (action) {
             ACTION_ADD -> Lattices.of(stack())?.nodes?.keys?.elementAtOrNull(data)?.let { bench.add(player, it) != Added.NOT_POSSIBLE } == true
-            ACTION_CLOSE -> bench.close(player)
+            ACTION_CLOSE -> bench.close(player).also { if (it) bench.take(player) }
+            ACTION_TAKE -> true.also { bench.take(player) }
             else -> super.handleAction(player, action, data)
         }
     }
@@ -173,7 +209,11 @@ class LatticeMenu(containerId: Int, inventory: Inventory, be: IntegrationBenchBl
         /** Adds the node with the index in the data, in the lattice's order. */
         const val ACTION_ADD = 0
 
-        /** Closes the item; the server then closes the screen. */
+        /** Closes the item and hands it to the player; the server then closes the screen. */
         const val ACTION_CLOSE = 1
+
+        /** Hands the item to the player as it is, open. */
+        const val ACTION_TAKE = 2
+        private const val LOOK_TICKS = 20
     }
 }

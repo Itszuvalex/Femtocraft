@@ -28,7 +28,7 @@ enum class Strain(val color: Int) {
 
 /**
  * Something that can be added inside an item, once all of [needs] is in: it puts [strain] on the item and lets the lattice
- * hold [holds] more. One that gives an ability names its [weave]. Named by `lattice.<ns>.<path>`.
+ * hold [holds] more. One that gives an ability names its [weave]. It is made of [cost]. Named by `lattice.<ns>.<path>`.
  */
 data class LatticeNode(
     val id: Identifier,
@@ -38,6 +38,7 @@ data class LatticeNode(
     val holds: Map<Strain, Int>,
     val weave: Identifier? = null,
     val position: TechTreeLayout.Point? = null,
+    val cost: Materials = Materials.NONE,
 ) {
     val displayName: Component get() = Component.translatable("lattice.${id.namespace}.${id.path}")
 }
