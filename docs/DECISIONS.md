@@ -1167,11 +1167,14 @@ For a new block model or renderer:
 **Nanite hive** (the maintainer's pick of three drafts): v3's ball is replaced by eight cells around a light that shows between them in the core's colour
 (`hive_core` in `tools/gen_obj.py`), inside v3's frame and in v3's textures. The swarm it pushes out is the same at half size.
 
+**Germination chamber** (maintainer: "definitely" breaks the rule): v3's six sides are squared off (`chamber` in
+`tools/gen_obj.py`): a square base, bed and roof with a post at each corner around the glass (the maintainer's pick of three drafts). Its pictures are cut from v3's
+texture (`square_chamber`). The sprinklers slide over the soil; v3's swung, which would put them at an angle.
+
 **Blocks that still break this** (every block model and renderer checked 2027-01-01; not changed, each needs the maintainer's word):
 
 | Block | What is not blocky |
 |---|---|
-| Germination Chamber (maintainer: "definitely") | Six-sided throughout: the glass and the plates at its middle and top are hexagons, the base slopes from a square to one, and two of the three sprinklers stand at an angle (all three swing) |
 | Power Sink | A sphere inside two round rings. Its model is a placeholder already (D33) |
 | Crystal Mount (maintainer: "sort of") | The grips holding the crystal are slanted throughout and turn all the time, and the crystal is a faceted gem. Its two plates are plain boxes |
 | Power Pedestal | Both plates slope in to a narrow waist, and its four rods circle that. Also a placeholder (D33) |

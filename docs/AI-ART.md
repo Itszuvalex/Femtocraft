@@ -26,6 +26,7 @@ files differ.
 | `models/block/atmospheric_arcing_horn.json` (a model, no PNG; `arcing_horn()` in `tools/gen_assets.py`) | Atmospheric Arcing Horn | Four rods leaning out from a stub, in the capacitor's and coil's textures. The maintainer dislikes the shape and the name (2026-12-31) |
 | `models/block/integration_bench*.json` (models, no PNG; `integration_bench` in `tools/gen_assets.py`) | Integration Bench | A black table over nine blocks in nanoweave and substrate textures, amethyst studs and plate |
 | the core of `models/block/obj/nanite_hive.obj` and `swarm_cluster.obj` (models, no PNG; `hive_core` in `tools/gen_obj.py`) | Nanite Hive, Nanite Swarm | Eight cells around a light, in place of v3's ball (DECISIONS D34). The frame and the textures are original |
+| `models/block/obj/germination_chamber.obj` (a model, no PNG; `chamber` in `tools/gen_obj.py`) | Germination Chamber | v3's six-sided chamber squared off, with posts (DECISIONS D34). The textures are cut from the original |
 | `models/block/lattice_pit*.json` (models, no PNG; `lattice_pit` in `tools/gen_assets.py`) | Lattice Pit | A nanoweave rim around a low substrate floor |
 | `models/item/{lattice_link,lattice_brace,gel_cell,lattice_channel,crystal_seed}.json` and the same with `_fill` (models, no PNG; `PIECES` in `tools/gen_assets.py`) | Lattice pieces | Vanilla block textures in a substrate cage; `_fill` is what rises inside |
 | `models/block/lattice_head.json`, `models/block/lattice_pump.json` (models, no PNG; in `tools/gen_assets.py`) | Lattice Head, Lattice Pump | Substrate with vanilla sea lantern, copper and amethyst |
@@ -54,8 +55,9 @@ and with the 1.7.10 alpha's repository (`Itszuvalex/Femtocraft-alpha-1`):
   (some doubled in size).
 - **Made mechanically from original art**, so new art only needs the script run again: `block/chip_node_*.png` (cut from
   the chip items), `block/machine_lights_*.png` (the machine colour layer grown by a pixel),
-  `block/obj/germination_chamber_glass.png` (v3's colour texture made transparent), `particle/*.png` (slices of v3's
-  sheet) and `models/block/obj/*.obj` (v3's models, converted by `tools/gen_obj.py`; but the hive's core above),
+  `block/obj/germination_chamber_glass.png` (v3's colour texture made transparent), `block/obj/germination_chamber*.png` (square
+  pictures cut from v3's six-sided ones, by `tools/gen_obj.py`), `particle/*.png` (slices of v3's
+  sheet) and `models/block/obj/*.obj` (v3's models, converted by `tools/gen_obj.py`; but the hive's core and the chamber above),
   `block/orbital_equalizer*.png` (the alpha's, split into base and light),
   `block/obj/power_sink*.png` and `block/obj/power_pedestal.png` (v3's, their guide lines and holes filled, the sink's lights in grey).
 - **Looks written as code or JSON** rather than art files: screen layouts and theme colours, the box models, and effects
