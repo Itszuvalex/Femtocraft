@@ -131,12 +131,12 @@ def crystal_mount():
     """The crystal mount's grips and crystal as boxes, in v3's textures. Its plates were boxes already."""
 
     def turned(box):
-        """[box] at each of the four corners."""
+        """[box] on each of the four sides."""
         x0, y0, z0, x1, y1, z1 = box
         return [(x0, y0, z0, x1, y1, z1), (16 - z1, y0, x0, 16 - z0, y1, x1), (16 - x1, y0, 16 - z1, 16 - x0, y1, 16 - z0), (z0, y0, 16 - x1, z1, y1, 16 - x0)]
 
-    # A stepped post at each corner, with a light end.
-    dark, light = [(2, 2, 2, 5, 4, 5), (3, 4, 3, 5, 7, 5)], [(3, 7, 3, 5, 8, 5)]
+    # A stepped claw on each side, with a light end and a tooth towards the crystal.
+    dark, light = [(6, 2, 1, 10, 4, 4), (6, 4, 1, 10, 7, 3), (7, 5, 3, 9, 7, 5)], [(6, 7, 1, 10, 8, 3)]
 
     def grip(flip):
         out = []

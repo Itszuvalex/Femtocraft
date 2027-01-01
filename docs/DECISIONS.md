@@ -1171,8 +1171,9 @@ For a new block model or renderer:
 `tools/gen_obj.py`): a square base, bed and roof with a post at each corner around the glass (the maintainer's pick of three drafts). Its pictures are cut from v3's
 texture (`square_chamber`). The sprinklers slide over the soil; v3's swung, which would put them at an angle.
 
-**Crystal mount** (maintainer: "sort of" breaks it): a stepped post at each corner instead of the slanted grips, and the crystal a
-stepped box (`crystal_mount` in `tools/gen_obj.py`, in v3's texture). The grips no longer turn; the crystal floats up and down.
+**Crystal mount** (maintainer: "sort of" breaks it): a stepped claw on each side instead of the slanted grips (the
+maintainer's pick of three drafts), and the crystal a stepped box (`crystal_mount` in `tools/gen_obj.py`, in v3's texture). Nothing in it
+spins any more, v3's did ("if it's blocky, it probably shouldn't rotate"); the crystal floats up and down.
 
 **Blocks that still break this** (every block model and renderer checked 2027-01-01; not changed, each needs the maintainer's word):
 
