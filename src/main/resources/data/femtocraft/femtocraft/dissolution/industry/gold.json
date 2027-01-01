@@ -1,0 +1,15 @@
+{
+  "match": {
+    "items": [
+      "minecraft:raw_gold",
+      "minecraft:gold_ingot"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:conductive_filaments": 5
+  },
+  "subjects": [
+    "femtocraft:industry/gold_ore",
+    "femtocraft:industry/furnace"
+  ]
+}

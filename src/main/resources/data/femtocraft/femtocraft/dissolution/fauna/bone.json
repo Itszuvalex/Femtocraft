@@ -1,0 +1,16 @@
+{
+  "match": {
+    "items": [
+      "minecraft:bone"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:collagen_weave": 1,
+    "femtocraft:mineral_mesh": 1
+  },
+  "subjects": [
+    "femtocraft:fauna/wolf",
+    "femtocraft:fauna/fox",
+    "femtocraft:fauna/cat"
+  ]
+}

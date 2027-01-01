@@ -1,0 +1,16 @@
+{
+  "match": {
+    "entities": [
+      "minecraft:axolotl"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:gel_matrix": 8,
+    "femtocraft:luminous_cells": 2,
+    "femtocraft:protein_strands": 4
+  },
+  "subjects": [
+    "femtocraft:fauna/axolotl"
+  ],
+  "ticks": 80
+}

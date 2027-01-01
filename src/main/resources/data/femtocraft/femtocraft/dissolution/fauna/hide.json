@@ -1,0 +1,18 @@
+{
+  "match": {
+    "items": [
+      "minecraft:leather",
+      "minecraft:rabbit_hide"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:collagen_weave": 3
+  },
+  "subjects": [
+    "femtocraft:fauna/cow",
+    "femtocraft:fauna/horse",
+    "femtocraft:fauna/llama",
+    "femtocraft:fauna/mooshroom",
+    "femtocraft:fauna/rabbit"
+  ]
+}

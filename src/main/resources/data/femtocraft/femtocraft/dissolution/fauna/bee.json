@@ -1,0 +1,16 @@
+{
+  "match": {
+    "entities": [
+      "minecraft:bee"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:crystal_grains": 2,
+    "femtocraft:gel_matrix": 2,
+    "femtocraft:protein_strands": 1
+  },
+  "subjects": [
+    "femtocraft:fauna/bee"
+  ],
+  "ticks": 60
+}

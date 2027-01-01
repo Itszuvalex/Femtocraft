@@ -1,0 +1,11 @@
+{
+  "from": {
+    "blocks": [
+      "minecraft:cauldron"
+    ]
+  },
+  "to": "femtocraft:nanite_basin",
+  "nanites": 6,
+  "ticks": 80,
+  "technology": "femtocraft:nanite_arts"
+}

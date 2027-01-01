@@ -1,0 +1,351 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_body"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "joined_up": "false"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_up"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "joined_down": "false"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_down"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "joined_left": "false"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_left"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "joined_right": "false"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_right"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "joined_up": "true"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_up_joined"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "joined_down": "true"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_down_joined"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "joined_left": "true"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_left_joined"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "joined_right": "true"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_right_joined"
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_body",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "joined_up": "false"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_up",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "joined_down": "false"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_down",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "joined_left": "false"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_left",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "joined_right": "false"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_right",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "joined_up": "true"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_up_joined",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "joined_down": "true"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_down_joined",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "joined_left": "true"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_left_joined",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "joined_right": "true"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_right_joined",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_body",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "joined_up": "false"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_up",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "joined_down": "false"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_down",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "joined_left": "false"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_left",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "joined_right": "false"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_right",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "joined_up": "true"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_up_joined",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "joined_down": "true"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_down_joined",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "joined_left": "true"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_left_joined",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "joined_right": "true"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_right_joined",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_body",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "joined_up": "false"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_up",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "joined_down": "false"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_down",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "joined_left": "false"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_left",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "joined_right": "false"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_right",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "joined_up": "true"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_up_joined",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "joined_down": "true"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_down_joined",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "joined_left": "true"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_left_joined",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "joined_right": "true"
+      },
+      "apply": {
+        "model": "femtocraft:block/microstructure_drawers_right_joined",
+        "y": 270
+      }
+    }
+  ]
+}

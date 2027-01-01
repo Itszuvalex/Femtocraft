@@ -20,10 +20,17 @@ table and the marks differ. To see one, search for its mark.
 | `hive-numbers` | Hive speeds, distances, reserves, and 50 nanites for a core | Archive nanites are only the seed |
 | `swarm-numbers` | Waiting times, odds, how long a pushed-out core lives, experience | How swarming works, and that it gives experience |
 | `machine-links` | 125% work speed with nanites, one nanite a minute of work, the 50-nanite tank in a machine, linking to the nearest hive by itself, first linked first served | The optional boost in the nano furnace, demolisher and germination chamber |
+| `arts-content` | The nine microstructures (names, colours, icons, text), what everything dissolves into and which discovery makes it known, and what turns into the basin, vessels, stands and table by touch | Things break down into microstructures ("capillaries"), crafting table plus amethyst cluster and glass bottles as examples, that known creatures dissolve too |
+| `arts-numbers` | Speeds, sizes, distances and nanite costs of the basin, vessels, drawers, touch and table | |
+| `arts-risk` | How risky an integration is, what raises and lowers it, and that the riskier it is, the larger the share of slips that are monumental | That a failure uses up the catalysts, and a monumental one destroys the item |
+| `arts-items` | The six integrations and their costs: Capillary Bucket, Wary Lantern, hive core shell, self-mending, wall grip, luminous eyes | That results are magical items, armour and tools, or make other things such as hive cores easier |
+| `arts-technology` | The Nanite Arts technology and its place in the tree | |
+| `arts-lattice` | The first draft of the open, modify, close puzzle: its nodes, numbers, room, infusing speed and haste, what holding it open costs (nanites, how many, heat, closing itself, crystals sparing them), flaws and text, and the swift and keen edges | That it is a puzzle inside the item with nodes like a tech tree, that rushing or closing badly is how it fails (flaws rather than losing the item), and that the same item always has the same tree |
+| `arts-grid` | The pit's first grid, the pieces (names, what fills them and how much, recipes), how each misbehaves and changes pressure, all pressure numbers, the locked spots and the flint in the slot, what its nodes add and take, every time and cost of building and running it, and its text | A grid with nodes, laid out in an open pit with piston sounds and movement; first arranging, then a run that has to be kept alive; empty pieces placed from the hand and filled from the drawers; nodes saying what they add and cost |
 | `core-eating` | What eating a core gives back | Eating a core to recycle it |
 | `host-body` | How many Archive nanites a host keeps, how fast they grow back, the hunger | The player as host of tier 0 nanites |
 | `archive-research` | The Archive's research speed, points per nanite, reach | One research focus per team |
-| `multiblock-costs` | What the Archive, item vault, fluid reservoir, nanite vault and Nano Cube cost to build | Their being frame multiblocks (the germination chamber's cost is v3's) |
+| `multiblock-costs` | What the Archive, integration bench, lattice pit, item vault, fluid reservoir, nanite vault and Nano Cube cost to build | Their being frame multiblocks (the germination chamber's cost is v3's) |
 | `vault-sizes` | How much the three storage multiblocks hold | |
 | `computation` | FLOPS, power and heat of the two processors, mainframe heat, FLOPS per research point | Computers turning power into FLOPS (v3), and the processors' names and textures (the alpha) |
 | `autocrafter-costs` | FLOPS and power per craft, battery | The autocrafter itself, and its buffer of 4 crafts |

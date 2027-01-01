@@ -1,6 +1,6 @@
-# Adding other mods' content to nanite hives
+# Adding other mods' content to nanite hives and arts
 
-What hives study and eat is datapack data, so a mod, a compatibility mod or a modpack can add to it with JSON files alone:
+What hives study and eat, and what the nanite arts do with things, is datapack data, so a mod, a compatibility mod or a modpack can add to it with JSON files alone:
 no code, and no dependency on Femtocraft. Files that a mod ships for Femtocraft are ignored when Femtocraft is missing.
 
 ## Counts already
@@ -56,6 +56,25 @@ Nuggets, raw ores, ingots, seeds, crops, meat and the like count through shared 
 ```json
 { "archetype": "Industry", "match": { "items": ["othermod:steel_plate"] }, "nanites": 6 }
 ```
+
+## Nanite arts
+
+Four more folders of JSON files, in the format of Femtocraft's own (`data/femtocraft/femtocraft/...`):
+
+- `data/<ns>/femtocraft/dissolution/<name>.json`: what a nanite basin makes of an item or creature. `subjects` are the hive
+  subjects any one of which makes it known to a team; what matches no file is left alone.
+
+  ```json
+  { "match": { "items": ["othermod:rubber_log"] }, "microstructures": { "femtocraft:gel_matrix": 3 }, "subjects": ["femtocraft:growth/logs"] }
+  ```
+
+- `microstructure`: a new kind (`color`, `icon`; its name is the translation `microstructure.<ns>.<name>`).
+- `conversion`: what a host's touch turns into what (`from`, optionally `above`, `to`, `nanites`, `ticks`, `technology`).
+- `integration`: what an integration table makes (`input`, `catalysts`, `microstructures`, `power`, `nanites`, `phases`,
+  `instability`, `technology`, and a `result` or a `weave` added to the input).
+
+Blocks in the tag `femtocraft:steadies_integration` near an integration table lower its risk; near an integration bench they help to hold an open item. A mod's own weaves (what a woven
+item does) are code: `Weaves.register`.
 
 ## Not open yet
 

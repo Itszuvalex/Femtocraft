@@ -1,0 +1,15 @@
+{
+  "match": {
+    "items": [
+      "minecraft:raw_iron",
+      "minecraft:iron_ingot"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:mineral_mesh": 4
+  },
+  "subjects": [
+    "femtocraft:industry/iron_ore",
+    "femtocraft:industry/furnace"
+  ]
+}

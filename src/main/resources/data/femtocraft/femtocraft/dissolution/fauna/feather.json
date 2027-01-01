@@ -1,0 +1,15 @@
+{
+  "match": {
+    "items": [
+      "minecraft:feather"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:fibre_scaffold": 1,
+    "femtocraft:protein_strands": 1
+  },
+  "subjects": [
+    "femtocraft:fauna/chicken",
+    "femtocraft:fauna/parrot"
+  ]
+}

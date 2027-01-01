@@ -1,0 +1,21 @@
+{
+  "match": {
+    "entities": [
+      "minecraft:sheep",
+      "minecraft:llama",
+      "minecraft:trader_llama",
+      "minecraft:goat"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:capillaries": 4,
+    "femtocraft:fibre_scaffold": 6,
+    "femtocraft:protein_strands": 6
+  },
+  "subjects": [
+    "femtocraft:fauna/sheep",
+    "femtocraft:fauna/llama",
+    "femtocraft:fauna/goat"
+  ],
+  "ticks": 100
+}

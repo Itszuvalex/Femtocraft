@@ -1,0 +1,18 @@
+{
+  "match": {
+    "entities": [
+      "minecraft:horse",
+      "minecraft:donkey",
+      "minecraft:mule"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:capillaries": 6,
+    "femtocraft:collagen_weave": 8,
+    "femtocraft:protein_strands": 12
+  },
+  "subjects": [
+    "femtocraft:fauna/horse"
+  ],
+  "ticks": 140
+}

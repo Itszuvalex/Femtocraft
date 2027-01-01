@@ -1,0 +1,10 @@
+{
+  "from": {
+    "items": [
+      "minecraft:glass_bottle"
+    ]
+  },
+  "to": "femtocraft:microstructure_vessel",
+  "nanites": 1,
+  "technology": "femtocraft:nanite_arts"
+}

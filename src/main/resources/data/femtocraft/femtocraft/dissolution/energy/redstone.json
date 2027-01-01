@@ -1,0 +1,13 @@
+{
+  "match": {
+    "items": [
+      "minecraft:redstone"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:conductive_filaments": 2
+  },
+  "subjects": [
+    "femtocraft:energy/redstone_ore"
+  ]
+}

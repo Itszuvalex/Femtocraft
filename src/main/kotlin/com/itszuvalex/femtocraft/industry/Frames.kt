@@ -1,5 +1,8 @@
 package com.itszuvalex.femtocraft.industry
 
+import com.itszuvalex.femtocraft.arts.BenchState
+import com.itszuvalex.femtocraft.arts.LatticePitBlock
+import com.itszuvalex.femtocraft.arts.PitState
 import com.itszuvalex.femtocraft.FemtoRegistries
 import com.itszuvalex.femtocraft.logistics.FluidReservoirState
 import com.itszuvalex.femtocraft.logistics.ItemVaultState
@@ -120,7 +123,9 @@ class FrameMultiblock(
     fun machineState(offset: BlockPos, facing: Direction = DirectionUtil.DEFAULT_HORIZONTAL_FACING): BlockState {
         var state = block.defaultBlockState()
         if (state.hasProperty(HOME)) state = state.setValue(HOME, offset == BlockPos.ZERO)
+        if (state.hasProperty(COLUMN)) state = state.setValue(COLUMN, offset.x + offset.z * size.first)
         if (state.hasProperty(CELL)) state = state.setValue(CELL, offset.x + 3 * offset.y + 9 * offset.z)
+        if (state.hasProperty(LatticePitBlock.FLOOR)) state = state.setValue(LatticePitBlock.FLOOR, offset.x in 1..3 && offset.z in 1..3)
         if (state.hasProperty(HorizontalFacing.FACING)) state = state.setValue(HorizontalFacing.FACING, facing)
         return state
     }
@@ -148,6 +153,14 @@ class FrameMultiblock(
         @JvmField
         val HOME: net.minecraft.world.level.block.state.properties.BooleanProperty =
             net.minecraft.world.level.block.state.properties.BooleanProperty.create("home")
+
+        /**
+         * On machine blocks that look different by where they stand in a footprint of up to 3x3: x + z * the width, from
+         * the anchor.
+         */
+        @JvmField
+        val COLUMN: net.minecraft.world.level.block.state.properties.IntegerProperty =
+            net.minecraft.world.level.block.state.properties.IntegerProperty.create("column", 0, 8)
 
         /**
          * On the blocks of a 3x3x3 machine whose faces join into one picture: which of its blocks this is, x + 3y + 9z
@@ -194,6 +207,16 @@ object FrameMultiblocks {
         { listOf(ItemStack(IndustryContent.PHASEMETAL_INGOT_ACTIVATED.get(), 8), ItemStack(IndustryContent.NANITE_BEACON.get(), 2)) },
         { com.itszuvalex.femtocraft.logistics.LogisticsContent.NANITE_VAULT.get() }, ::NaniteVaultState,
         { com.itszuvalex.femtocraft.logistics.LogisticsContent.NANITE_VAULT_ITEM.get() }))
+
+    @JvmField
+    val INTEGRATION_BENCH = register(FrameMultiblock("integration_bench", setOf(BASIC), Triple(3, 1, 3),
+        { listOf(ItemStack(net.minecraft.world.item.Items.CRAFTING_TABLE), ItemStack(net.minecraft.world.item.Items.AMETHYST_SHARD, 8)) },
+        { com.itszuvalex.femtocraft.arts.ArtsContent.BENCH.get() }, ::BenchState))
+
+    @JvmField
+    val LATTICE_PIT = register(FrameMultiblock("lattice_pit", setOf(BASIC), Triple(5, 1, 5),
+        { listOf(ItemStack(net.minecraft.world.item.Items.PISTON, 9), ItemStack(net.minecraft.world.item.Items.AMETHYST_SHARD, 8)) },
+        { com.itszuvalex.femtocraft.arts.ArtsContent.PIT.get() }, ::PitState))
 
     /** Wired power storage (DECISIONS D33), built around Micro Cubes. */
     @JvmField

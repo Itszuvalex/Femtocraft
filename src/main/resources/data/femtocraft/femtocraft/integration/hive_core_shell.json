@@ -1,0 +1,38 @@
+{
+  "input": "minecraft:honeycomb_block",
+  "catalysts": [
+    "minecraft:iron_ingot",
+    "minecraft:amethyst_shard",
+    "minecraft:leather"
+  ],
+  "microstructures": {
+    "femtocraft:collagen_weave": 6,
+    "femtocraft:crystal_grains": 6,
+    "femtocraft:mineral_mesh": 12
+  },
+  "power": 3000,
+  "nanites": {
+    "Archive": 6
+  },
+  "phases": [
+    {
+      "kind": "femtocraft:attune",
+      "ticks": 80
+    },
+    {
+      "kind": "femtocraft:weave",
+      "ticks": 200
+    },
+    {
+      "kind": "femtocraft:set",
+      "ticks": 80
+    }
+  ],
+  "result": {
+    "id": "femtocraft:hive_core_shell",
+    "components": {
+      "femtocraft:hive_core_fill": 25
+    }
+  },
+  "instability": 12
+}

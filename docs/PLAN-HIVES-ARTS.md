@@ -12,7 +12,7 @@ a special talent directly (decided 2026-12-30 over D29's talent library).
 talent bonuses from the hive it is linked to, one link per archetype of nanite it consumes; a host is a walking hive
 for the machines they feed directly. See [Nanite shells and hive links](#nanite-shells-and-hive-links).
 
-Built so far: H (H1 to H5), M0, M1, M2, M3 and L1. M2 differs from the text below in a few places:
+Built so far: H (H1 to H5), M0, M1, M2, M3, L1 and A1 to A3. M2 differs from the text below in a few places:
 
 - The core shell fills in the hive, from a host nearby. Archive nanites only build and found a core; after that a hive
   breeds from food of its kind (`HiveFoods`) or power, and studies with its own nanites (DECISIONS D29).
@@ -42,6 +42,20 @@ L1 follows [Nanite shells and hive links](#nanite-shells-and-hive-links), except
 - An automatic link is only made once the machine holds nanites, and moves on when its hive stops working; a chosen one stays.
 - The Archive has no link: Archive cores have no talents, and its nanites come straight from a host.
 - Motes show the link as a job starts, not only while holding the Codex.
+
+A1 to A3 follow [D30: nanite arts](#d30-nanite-arts), except (maintainer's decisions of 2026-12-31 first):
+
+- The pool is a basin block. It leaves alone what the team has not discovered, so there is no residue. Discovered creatures
+  dissolve too; players, tamed, owned or named animals, ones from a bucket and ones a player rides never do.
+- A slip uses up the catalysts and ends the run; a monumental one also destroys the item. The table shows the risk before
+  starting, and a steady setup brings it to zero.
+- What things dissolve into is a registry of its own (`femtocraft:dissolution`), naming the hive subjects that make it known,
+  rather than fields on hive subjects: an ingot is known through its ore.
+- An integration makes an item or adds a weave (`Weaves`, a lasting ability) to the one on the table.
+- Everything arts needs is behind one technology, `femtocraft:nanite_arts`. No construct husk or reading node (A4, A5).
+- Vessels and stands feed the table by distance; the lattice (A4) can replace that. Amethyst clusters and founded hives steady it.
+- Phases are a list on the integration and a tick count on the table; H6 was not needed, nor H7.
+- A run keeps its place when something is short, and through a reload.
 
 The plan is split into milestones that each end in a working, tested state (`./gradlew build`
 and `./gradlew runGameTestServer` in both repos), sized for one pull request each.
@@ -563,9 +577,9 @@ Each is one pull request (ItszuLib first where it has a part), with game tests a
 | L1 (done) | Femtocraft | Hive links: `HiveSource`, `HiveLinks` manager, `FragHiveLinks` on nanite-consuming machines, nearest-in-range default, Hive tab to choose, capacity, base stats without a link, registry-backed links in unloaded chunks | M0, M2 |
 | M3 | Femtocraft | Swarming: readiness, window, weighted pick, copy, takeover, swarm cluster with expiry, catching, expiry in inventory; agitation effects | M2 |
 | M4 | Femtocraft | Codex discoveries and aspects; temperament and wild picks surfaced; progression mechanisms behind technologies; swarm vessel; swarm collector | M3 |
-| A1 | Femtocraft (+ ItszuLib H7 optional) | Microstructure registry, stacks, tank and module; subject entries for items; discovered microstructures | M1 |
-| A2 | Femtocraft | Conversion registry and manager (blocks, entities, held items); nanite basin and dissolution, residue; vessels with clouds | A1 |
-| A3 | Femtocraft + ItszuLib H6 | Integration table, catalyst stands, integration registry, phased runs, instability with material-only slips, JEI category; first recipes | A2 |
+| A1 (done) | Femtocraft (+ ItszuLib H7 optional) | Microstructure registry, stacks, tank and module; subject entries for items; discovered microstructures | M1 |
+| A2 (done) | Femtocraft | Conversion registry and manager (blocks, entities, held items); nanite basin and dissolution, residue; vessels with clouds | A1 |
+| A3 (done) | Femtocraft | Integration table, catalyst stands, integration registry, phased runs, instability with material-only slips, JEI category; first recipes | A2 |
 | A4 | Femtocraft | Lattice: nodes, links, manager, sharing for tables, reading node effect, hidden links and lattice sight, stabilizing hives | A3, M2 |
 | A5 | Femtocraft | Constructs: husk entity, core seating, markers, take/deliver goals, renderer | A2, M2 |
 | A6 | Femtocraft | Temporal chamber and spatial fold, fast/slow toggling, fold places and catalysts, collapse, time and space slips, construct fold marker | A3, A5 |

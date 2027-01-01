@@ -1,0 +1,462 @@
+package com.itszuvalex.femtocraft.client
+
+import com.itszuvalex.femtocraft.archive.NaniteHost
+import com.itszuvalex.femtocraft.arts.BenchHands
+import com.itszuvalex.femtocraft.arts.Grid
+import com.itszuvalex.femtocraft.arts.GridState
+import com.itszuvalex.femtocraft.arts.Grids
+import com.itszuvalex.femtocraft.arts.LatticePitBlockEntity
+import com.itszuvalex.femtocraft.arts.Materials
+import com.itszuvalex.femtocraft.arts.PieceItem
+import com.itszuvalex.femtocraft.arts.PieceKind
+import com.itszuvalex.femtocraft.arts.PitAction
+import com.itszuvalex.femtocraft.arts.PitPayload
+import com.itszuvalex.femtocraft.host.NaniteArchetypes
+import com.mojang.blaze3d.vertex.PoseStack
+import com.mojang.blaze3d.vertex.VertexConsumer
+import com.mojang.math.Axis
+import net.minecraft.ChatFormatting
+import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.Font
+import net.minecraft.client.renderer.SubmitNodeCollector
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer
+import net.minecraft.client.renderer.item.ItemModelResolver
+import net.minecraft.client.renderer.item.ItemStackRenderState
+import net.minecraft.client.renderer.rendertype.RenderTypes
+import net.minecraft.client.renderer.state.level.CameraRenderState
+import net.minecraft.client.renderer.texture.OverlayTexture
+import net.minecraft.network.chat.Component
+import net.minecraft.util.ARGB
+import net.minecraft.util.FormattedCharSequence
+import net.minecraft.util.Mth
+import net.minecraft.world.InteractionHand
+import net.minecraft.world.entity.player.Player
+import net.minecraft.world.item.ItemDisplayContext
+import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.Items
+import net.minecraft.world.phys.AABB
+import net.minecraft.world.phys.HitResult
+import net.minecraft.world.phys.Vec3
+import net.neoforged.neoforge.client.event.InputEvent
+import net.neoforged.neoforge.client.network.ClientPacketDistributor
+import java.util.WeakHashMap
+import kotlin.math.abs
+import kotlin.math.atan2
+
+/**
+ * The grid on the floor of a lattice pit (DECISIONS D30): its pieces, moving up, down and around as it changes, and for hosts a few lines
+ * about what they look at, where they want them ([PitTexts]). Everything is done by looking and using, with pieces from the hand. Places here are in blocks from the
+ * pit's lowest corner, where its home block is.
+ */
+object WorldPit {
+    private const val FLOOR = LatticePitBlockEntity.FLOOR
+    private const val MIDDLE = 2.5
+
+    /** How much of its spot a piece fills. */
+    private const val FILLS = .8
+
+    /** How much of a fused piece still shows. */
+    private const val FLUSH = .22
+
+    /** Half the height of what fills a piece, in pieces. */
+    private const val FILL_HALF = 7.0 / 16
+    private const val BRIGHT = 0xF000F0
+    private const val LETTER = .0135f
+    private const val LINE = 10
+    private const val TEXT_BACK = 0xB0101418.toInt()
+    private const val TEXT_UP = 1.15
+    private const val TEXT_AWAY = 2.3
+
+    /** How far over the spot looked at texts are. */
+    private const val TEXT_OVER = .5
+
+    /** Blocks from which texts are drawn. */
+    private const val RANGE = 9.0
+
+    private const val BOARD = 0xFF12161C.toInt()
+    private const val GROOVE = 0xFF2C3642.toInt()
+    private const val ASLEEP = 0xFF6A7480.toInt()
+    private const val LINKED = 0xFFE0C050.toInt()
+    private const val WEAK = 0xFF5A4620.toInt()
+    private const val VOID = 0xFF050608.toInt()
+    private const val RIFT = 0xFF8A4A30.toInt()
+    private const val AWAKE = 0xFF50E08A.toInt()
+    private const val TROUBLE = 0xFFF04838.toInt()
+    private const val LOOKED = 0xFFBFE8FF.toInt()
+    private const val MISSING = 0xFFB04030.toInt()
+
+    private class Looked(val pit: LatticePitBlockEntity, val spot: Int)
+
+    private var looked: Looked? = null
+    private var lookedAt = 0L
+
+    private fun mayUse(player: Player) = !player.isSpectator && NaniteHost.isHost(player)
+
+    private fun corner(pit: LatticePitBlockEntity) = Vec3.atLowerCornerOf(pit.blockPos)
+
+    private class Board(val at: Vec3, val turn: Double, val tilt: Double)
+
+    /** Where the texts are, turned to face [eye]: over the spot looked at, or over the far rim. */
+    private fun board(eye: Vec3, spot: Pair<Double, Double>?): Board {
+        val at = if (spot != null) Vec3(spot.first, FLOOR + TEXT_OVER, spot.second) else {
+            val away = Vec3(MIDDLE - eye.x, 0.0, MIDDLE - eye.z).let { if (it.lengthSqr() < .01) Vec3(0.0, 0.0, -1.0) else it.normalize() }
+            Vec3(MIDDLE + away.x * TEXT_AWAY, TEXT_UP, MIDDLE + away.z * TEXT_AWAY)
+        }
+        val to = at.subtract(eye)
+        return Board(at, atan2(-to.x, -to.z), atan2(to.y, to.horizontalDistance()))
+    }
+
+    private var hud: List<Component> = emptyList()
+    private var hudAt = 0L
+
+    /** What to show on the screen about the spot the player looks at, if that is where they want it. */
+    fun onScreen(): List<Component> = if ((Minecraft.getInstance().level?.gameTime ?: return emptyList()) - hudAt in 0..2) hud else emptyList()
+
+    /** The spot the player looks at. */
+    private fun target(pit: LatticePitBlockEntity, grid: Grid, state: GridState, player: Player, partialTicks: Float): Int? {
+        val eye = player.getEyePosition(partialTicks).subtract(corner(pit))
+        val look = player.getViewVector(partialTicks)
+        val hit = Minecraft.getInstance().hitResult
+        // Blocks in between are in the way, the floor itself and its rim are not.
+        val far = if (hit == null || hit.type == HitResult.Type.MISS) BenchHands.REACH else minOf(BenchHands.REACH, hit.location.subtract(corner(pit)).distanceTo(eye) + .15)
+        val step = LatticePitBlockEntity.WIDTH / grid.size
+        val end = eye.add(look.scale(far))
+        val blocks = (state.pieces.filterValues { !it.fused }.keys + grid.core + grid.nodes.keys + grid.inclusions).mapNotNull { at ->
+            val (x, z) = LatticePitBlockEntity.offset(grid, at)
+            val half = step * FILLS / 2
+            val high = if (at in state.pieces || at == grid.core) 2 * half else half
+            AABB(x - half, FLOOR, z - half, x + half, FLOOR + high, z + half).clip(eye, end).map { at to it.distanceToSqr(eye) }.orElse(null)
+        }
+        blocks.minByOrNull { it.second }?.let { return it.first }
+        if (look.y >= -1e-4) return null
+        val t = (FLOOR - eye.y) / look.y
+        val at = eye.add(look.scale(t))
+        val column = Mth.floor((at.x - 1) / step)
+        val row = Mth.floor((at.z - 1) / step)
+        return if (t in 0.0..far + .1 && column in 0 until grid.size && row in 0 until grid.size) column + row * grid.size else null
+    }
+
+    // What moves: each piece glides to where it should be, by its id, and sinks once it is gone.
+
+    private class Moving(var kind: PieceKind, var x: Double, var z: Double, var spot: Int) {
+        val way = ArrayDeque<Int>()
+        var up = 0.0
+        var goal = 0.0
+        var fill = 0.0
+        var full = 0.0
+
+        /** How much it still glows from locking down. */
+        var glow = 0.0
+    }
+
+    private class Motion {
+        val pieces = HashMap<Int, Moving>()
+        var grid: Grid? = null
+        var last = 0.0
+        var board = 0.0
+    }
+
+    private val motions = WeakHashMap<LatticePitBlockEntity, Motion>()
+
+    private fun move(pit: LatticePitBlockEntity, state: GridState?, now: Double): Motion {
+        val isNew = pit !in motions
+        val motion = motions.getOrPut(pit) { Motion() }
+        // Out of sight for long: no catching up.
+        val dt = if (isNew) 100.0 else (now - motion.last).coerceIn(0.0, 100.0)
+        motion.last = now
+        val grid = state?.let { Grids[it.grid] }
+        if (grid != null && grid !== motion.grid) {
+            motion.pieces.clear()
+            motion.grid = grid
+        }
+        motion.board = approach(motion.board, if (grid == null) 0.0 else 1.0, dt / 12)
+        val shown = motion.grid ?: return motion
+        val present = HashSet<Int>()
+        if (state != null && grid != null) for ((at, piece) in state.pieces) {
+            present += piece.id
+            val (x, z) = LatticePitBlockEntity.offset(grid, at)
+            val moving = motion.pieces.getOrPut(piece.id) { Moving(piece.kind, x, z, at) }
+            if (moving.spot != at) {
+                moving.way += at
+                moving.spot = at
+            }
+            // It fills where it stands, and locks down into the floor once it is full.
+            if (piece.fused && moving.goal != FLUSH) moving.glow = if (isNew) 0.0 else 1.0
+            moving.full = if (piece.fused) 1.0 else if (state.run?.left(state.pieces)?.at == at) state.run.filled.toDouble() / piece.kind.need else 0.0
+            moving.goal = if (piece.fused) FLUSH else 1.0
+        }
+        val gone = motion.pieces.iterator()
+        for ((id, moving) in gone) {
+            if (id !in present) moving.goal = 0.0
+            moving.fill = approach(moving.fill, moving.full, dt / 12)
+            if (moving.fill >= moving.full) moving.up = approach(moving.up, moving.goal, dt / 7)
+            if (moving.up <= FLUSH) moving.glow = approach(moving.glow, 0.0, dt / 25)
+            var left = dt * .25
+            while (left > 0 && moving.way.isNotEmpty()) {
+                val (x, z) = LatticePitBlockEntity.offset(shown, moving.way.first())
+                val far = Math.hypot(x - moving.x, z - moving.z)
+                if (far <= left) {
+                    moving.x = x
+                    moving.z = z
+                    moving.way.removeFirst()
+                } else {
+                    moving.x += (x - moving.x) / far * left
+                    moving.z += (z - moving.z) / far * left
+                }
+                left -= far
+            }
+            if (id !in present && moving.up <= 0) gone.remove()
+        }
+        if (motion.board <= 0) motion.grid = null
+        return motion
+    }
+
+    private fun approach(from: Double, to: Double, by: Double) = if (from < to) minOf(to, from + by) else maxOf(to, from - by)
+
+    class State : BlockEntityRenderState() {
+        internal class Block(val x: Double, val y: Double, val z: Double, val size: Double, val icon: ItemStackRenderState, val bright: Boolean, val tall: Double = 1.0)
+        internal class Rect(val x0: Double, val z0: Double, val x1: Double, val z1: Double, val y: Double, val color: Int)
+        internal class Text(val line: FormattedCharSequence, val width: Int)
+
+        internal val blocks = ArrayList<Block>()
+        internal val rects = ArrayList<Rect>()
+        internal val texts = ArrayList<Text>()
+        internal var board = Vec3.ZERO
+        internal var turn = 0f
+        internal var tilt = 0f
+        internal var light = 0
+    }
+
+    class Renderer(context: BlockEntityRendererProvider.Context) : BlockEntityRenderer<LatticePitBlockEntity, State> {
+        private val resolver: ItemModelResolver = context.itemModelResolver()
+
+        override fun createRenderState() = State()
+
+        override fun extractRenderState(be: LatticePitBlockEntity, state: State, partialTicks: Float, cameraPosition: Vec3, breakProgress: ModelFeatureRenderer.CrumblingOverlay?) {
+            super.extractRenderState(be, state, partialTicks, cameraPosition, breakProgress)
+            state.blocks.clear()
+            state.rects.clear()
+            state.texts.clear()
+            state.light = state.lightCoords
+            if (be.isHome) extract(be, state, partialTicks, cameraPosition, resolver)
+        }
+
+        override fun submit(state: State, poseStack: PoseStack, collector: SubmitNodeCollector, camera: CameraRenderState) = WorldPit.submit(state, poseStack, collector)
+
+        override fun shouldRenderOffScreen(): Boolean = true
+
+        override fun getRenderBoundingBox(be: LatticePitBlockEntity): AABB = AABB(be.blockPos).expandTowards(4.0, 2.0, 4.0).inflate(1.0, 0.0, 1.0)
+    }
+
+    private fun extract(pit: LatticePitBlockEntity, out: State, partialTicks: Float, camera: Vec3, resolver: ItemModelResolver) {
+        val level = pit.level ?: return
+        val inside = pit.shown
+        val now = level.gameTime + partialTicks.toDouble()
+        val motion = move(pit, inside, now)
+        val grid = motion.grid ?: return
+        val player = Minecraft.getInstance().player ?: return
+        val near = mayUse(player) && camera.distanceToSqr(corner(pit).add(MIDDLE, FLOOR, MIDDLE)) < RANGE * RANGE
+        val target = if (near && inside != null) target(pit, grid, inside, player, partialTicks) else null
+        if (target != null) {
+            looked = Looked(pit, target)
+            lookedAt = level.gameTime
+        } else if (looked?.pit === pit) looked = null
+
+        fun icon(stack: ItemStack, context: ItemDisplayContext) = ItemStackRenderState().also { resolver.updateForTopItem(it, stack, context, level, null, 0) }
+        val step = LatticePitBlockEntity.WIDTH / grid.size
+        val size = step * FILLS
+        val floor = FLOOR + .004
+        // Four times [y] apart: closer, they flicker into each other from a few blocks away.
+        fun rect(spot: Int, half: Double, y: Double, color: Int) {
+            val (x, z) = LatticePitBlockEntity.offset(grid, spot)
+            out.rects += State.Rect(x - half, z - half, x + half, z + half, floor + y * 4, color)
+        }
+        // Spot by spot: these are drawn from far to near, so one large quad would cover half of what lies on it.
+        for (spot in 0 until grid.size * grid.size) rect(spot, step / 2 * motion.board, 0.0, BOARD)
+        fun block(x: Double, z: Double, up: Double, stack: ItemStack, high: Double = 1.0, bright: Boolean = false) {
+            out.blocks += State.Block(x, FLOOR + size * (up * high - .5), z, size, icon(stack, ItemDisplayContext.NONE), bright)
+        }
+
+        val pressure = inside?.let(grid::pressure).orEmpty()
+        val awake = inside?.let(grid::awake).orEmpty()
+        val run = inside?.run
+        if (motion.board >= 1) {
+            for (spot in 0 until grid.size * grid.size) rect(spot, step * .46, .002, GROOVE)
+            // The weaker, the darker, with a wave running outward.
+            for ((spot, p) in pressure) if (spot !in grid.nodes) {
+                val wave = .8f + .2f * Mth.sin(now * .25 - 1.1 * (abs(spot % grid.size - grid.core % grid.size) + abs(spot / grid.size - grid.core / grid.size)))
+                rect(spot, step * .46, .004, ARGB.srgbLerp((p.toFloat() / Grid.PRESSURE * wave).coerceIn(0f, 1f), WEAK, LINKED))
+            }
+            for (spot in grid.cracks) {
+                rect(spot, step * .4, .004, RIFT)
+                rect(spot, step * .32, .006, VOID)
+            }
+            for (spot in grid.nodes.keys) rect(spot, step * .49, .004, if (spot in awake && (run == null || spot in run.done)) AWAKE else if (spot in pressure) LINKED else ASLEEP)
+        }
+        val flash = Mth.sin(now * .9) > 0
+        for (spot in inside?.pieces.orEmpty().filterValues { it.burst }.keys + listOfNotNull(run?.trouble)) if (flash) rect(spot, step * .5, .006, TROUBLE)
+        // Where the run waits for something.
+        run?.left(inside.pieces)?.let { (spot, kind) -> if (kind != null && inside.pieces[spot]?.kind != kind) rect(spot, step * .46, .006, if (flash) MISSING else LINKED) }
+
+        val at = target
+        if (at != null) rect(at, step * .5, .008, LOOKED)
+        if (at != null && at !in (inside?.pieces?.filterValues { !it.fused }?.keys.orEmpty())) rect(at, step * .42, .010, GROOVE)
+
+        LatticePitBlockEntity.offset(grid, grid.core).let { (x, z) -> block(x, z, motion.board, ItemStack(Items.LODESTONE), .9) }
+        for (spot in grid.inclusions) LatticePitBlockEntity.offset(grid, spot).let { (x, z) -> block(x, z, motion.board, ItemStack(Items.COBBLED_DEEPSLATE), .75) }
+        for ((spot, node) in grid.nodes) LatticePitBlockEntity.offset(grid, spot).let { (x, z) ->
+            val item = node.catalystItem
+            if (item == null) block(x, z, motion.board, ItemStack(Items.SEA_LANTERN), .3, spot in awake)
+            else {
+                // The catalyst stands in its slot until it is used up.
+                block(x, z, motion.board, ItemStack(Items.HOPPER), .3)
+                if (spot in inside?.catalysts.orEmpty() && run?.done?.contains(spot) != true) block(x, z, motion.board, ItemStack(item), 1.3, true)
+            }
+        }
+        val shaking = inside?.pieces?.filter { (spot, piece) -> piece.burst || spot == run?.trouble }?.values?.map { it.id }.orEmpty().toSet()
+        for ((id, piece) in motion.pieces) {
+            val shake = if (id in shaking) .02 * Mth.sin(now * 2.7) else 0.0
+            val bright = piece.glow > 0
+            block(piece.x + shake, piece.z - shake, piece.up, piece.kind.stack(), bright = bright)
+            if (piece.fill > 0) out.blocks += State.Block(piece.x + shake, FLOOR + size * (piece.up - .5 + FILL_HALF * (piece.fill - 1)), piece.z - shake, size,
+                icon(piece.kind.filling(), ItemDisplayContext.NONE), true, piece.fill)
+            if (bright) (step * (.5 + .25 * (1 - piece.glow))).let { half ->
+                out.rects += State.Rect(piece.x - half, piece.z - half, piece.x + half, piece.z + half, floor + .07, ARGB.color((piece.glow * 200).toInt(), LOOKED))
+            }
+        }
+
+        if (!near || inside == null) return
+        val lines = describe(grid, inside, target, player, pit.available, pressure, awake)
+        val where = FemtoClientConfig.pitTexts()
+        if (where == PitTexts.SCREEN) {
+            if (target != null) {
+                hud = lines
+                hudAt = level.gameTime
+            }
+            return
+        }
+        val board = board(camera.subtract(corner(pit)), target?.takeIf { where == PitTexts.SPOT }?.let { LatticePitBlockEntity.offset(grid, it) })
+        out.board = board.at
+        out.turn = board.turn.toFloat()
+        out.tilt = board.tilt.toFloat()
+        val font = Minecraft.getInstance().font
+        for (line in lines) out.texts += State.Text(line.visualOrderText, font.width(line))
+    }
+
+    /** The name of what one unit is. */
+    private fun name(unit: Materials): Component = unit.microstructures.keys.firstOrNull()?.let { Component.translatable("microstructure.femtocraft.${it.path}") }
+        ?: Component.translatable("pit.femtocraft.say.nanites", NaniteArchetypes.byId(unit.nanites.keys.first())?.displayName ?: unit.nanites.keys.first())
+
+    private fun describe(grid: Grid, state: GridState, at: Int?, player: Player, available: Materials, pressure: Map<Int, Int>, awake: Set<Int>): List<Component> {
+        fun say(key: String, vararg args: Any) = Component.translatable("pit.femtocraft.say.$key", *args)
+        fun hint(key: String, vararg args: Any) = say(key, *args).withStyle(ChatFormatting.AQUA)
+        fun bad(key: String, vararg args: Any) = say(key, *args).withStyle(ChatFormatting.RED)
+        fun less(key: String, vararg args: Any) = say(key, *args).withStyle(ChatFormatting.GRAY)
+        val run = state.run
+        val filling = run?.left(state.pieces)
+        val progress = run?.let { say("running", it.done.size, it.plan.size) }
+        val piece = state.pieces[at]
+        return when {
+            at == null -> listOf(progress ?: grid.displayName)
+            at == grid.core -> buildList {
+                add(grid.displayName)
+                add(say("gives", Grid.PRESSURE))
+                val adding = grid.nodes.filterValues { it.catalyst == null }.keys
+                add(progress ?: if (awake.none { it in adding }) bad("nothing_awake") else if (grid.waiting(state).isNotEmpty()) bad("slot_waits") else hint("run", awake.count { it in adding }, adding.size))
+                // What the pit cannot reach enough of.
+                val lacking = if (run?.free ?: player.abilities.instabuild) emptyList() else grid.cost(state).let { cost -> cost.units().filter { available.of(it) < cost.of(it) }.map { it to cost.of(it) } }
+                for ((unit, n) in lacking) add(bad("lacking", name(unit), available.of(unit), n))
+                add(less("clear"))
+            }
+            at in grid.nodes -> buildList {
+                val node = grid.nodes.getValue(at)
+                val item = node.catalystItem?.let(::ItemStack)
+                add(if (item == null) node.adds else say("slot", item.hoverName))
+                val isIn = at in state.catalysts
+                add(say("pressure", pressure[at] ?: 0, node.pressure).withStyle(if ((pressure[at] ?: 0) >= node.pressure) ChatFormatting.GREEN else ChatFormatting.GOLD))
+                for ((archetype, n) in node.nanites) add(say("takes", n, name(Materials(nanites = mapOf(archetype to 1)))).withStyle(ChatFormatting.GOLD))
+                add(if (run != null && at in run.done) say("done").withStyle(ChatFormatting.GREEN)
+                    else if (filling?.at == at) say("filling", run.filled, node.units.size).withStyle(ChatFormatting.AQUA)
+                    else if (item != null && !isIn) if (player.mainHandItem.`is`(item.item)) hint("put", item.hoverName) else bad("slot_empty")
+                    else if (at in awake) say("awake").withStyle(ChatFormatting.GREEN) else if (at in pressure) hint("too_little") else hint("unlinked"))
+                if (isIn && run == null) add(hint("take"))
+            }
+            at in grid.inclusions -> listOf(say("inclusion"), less("inclusion.about"))
+            at in grid.cracks -> listOf(say("crack"), less("crack.about"))
+            piece == null -> listOf(PieceItem.kind(player.mainHandItem)?.let { hint("put", it.displayName) } ?: less("empty"))
+            piece.burst || run?.trouble == at -> listOf(piece.kind.displayName, bad("press"))
+            piece.fused -> listOf(piece.kind.displayName, say("fused").withStyle(ChatFormatting.GREEN))
+            else -> buildList {
+                add(piece.kind.displayName)
+                pressure[at]?.let { add(grid.leak(state, at).let { lost -> if (lost > 0) say("leaks", it, lost) else say("holds", it) }) }
+                if (grid.canMisbehave(state, at)) add(say("risk.${piece.kind.name.lowercase()}").withStyle(ChatFormatting.GOLD))
+                add(if (filling?.at == at) say("filling", run.filled, piece.kind.need).withStyle(ChatFormatting.AQUA) else say("needs", piece.kind.need, name(piece.kind.unit)))
+                add(hint("take"))
+            }
+        }
+    }
+
+    private fun submit(state: State, poseStack: PoseStack, collector: SubmitNodeCollector) {
+        val rects = state.rects.toList()
+        if (rects.isNotEmpty()) collector.submitCustomGeometry(poseStack, RenderTypes.debugQuads()) { pose, buffer -> for (r in rects) flat(pose, buffer, r) }
+        for (block in state.blocks) {
+            poseStack.pushPose()
+            poseStack.translate(block.x, block.y, block.z)
+            poseStack.scale(block.size.toFloat(), (block.size * block.tall).toFloat(), block.size.toFloat())
+            block.icon.submit(poseStack, collector, if (block.bright) BRIGHT else state.light, OverlayTexture.NO_OVERLAY, 0)
+            poseStack.popPose()
+        }
+        poseStack.pushPose()
+        poseStack.translate(state.board)
+        poseStack.mulPose(Axis.YP.rotation(state.turn))
+        poseStack.mulPose(Axis.XP.rotation(state.tilt))
+        state.texts.forEachIndexed { i, text ->
+            poseStack.pushPose()
+            poseStack.translate(0f, (state.texts.size - i) * LINE * LETTER, 0f)
+            poseStack.scale(LETTER, -LETTER, LETTER)
+            collector.submitText(poseStack, -text.width / 2f, 0f, text.line, false, Font.DisplayMode.NORMAL, BRIGHT, -1, TEXT_BACK, 0)
+            poseStack.popPose()
+        }
+        poseStack.popPose()
+    }
+
+    private fun flat(pose: PoseStack.Pose, buffer: VertexConsumer, r: State.Rect) {
+        fun v(x: Double, z: Double) = buffer.addVertex(pose, x.toFloat(), r.y.toFloat(), z.toFloat()).setColor(r.color)
+        v(r.x0, r.z0)
+        v(r.x0, r.z1)
+        v(r.x1, r.z1)
+        v(r.x1, r.z0)
+    }
+
+    /** Using what the player looks at, before the game uses the block or item behind it. */
+    fun click(event: InputEvent.InteractionKeyMappingTriggered) {
+        if (!event.isUseItem || event.hand != InteractionHand.MAIN_HAND) return
+        val minecraft = Minecraft.getInstance()
+        val player = minecraft.player ?: return
+        val level = minecraft.level ?: return
+        val looked = looked?.takeIf { level.gameTime - lookedAt <= 2 && !it.pit.isRemoved && mayUse(player) } ?: return
+        val state = looked.pit.shown ?: return
+        val grid = Grids[state.grid] ?: return
+        event.isCanceled = true
+        event.setSwingHand(false)
+        val at = looked.spot
+        val piece = state.pieces[at]
+        val action = when {
+            at == grid.core -> if (player.isShiftKeyDown) PitAction.CLEAR else if (state.run == null) PitAction.RUN else return
+            at in grid.nodes -> {
+                val item = grid.nodes.getValue(at).catalystItem
+                if (item == null || state.run != null) return
+                if (at in state.catalysts) PitAction.TAKE else if (player.mainHandItem.`is`(item)) PitAction.PUT else return
+            }
+            grid.isTaken(at) || piece?.fused == true -> return
+            piece == null -> if (PieceItem.kind(player.mainHandItem) != null) PitAction.PUT else return
+            piece.burst || state.run?.trouble == at -> PitAction.PRESS
+            else -> PitAction.TAKE
+        }
+        ClientPacketDistributor.sendToServer(PitPayload(looked.pit.blockPos, action, at))
+        event.setSwingHand(true)
+    }
+}

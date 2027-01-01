@@ -1,0 +1,14 @@
+{
+  "match": {
+    "items": [
+      "minecraft:brown_mushroom",
+      "minecraft:red_mushroom"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:gel_matrix": 2
+  },
+  "subjects": [
+    "femtocraft:growth/mushrooms"
+  ]
+}

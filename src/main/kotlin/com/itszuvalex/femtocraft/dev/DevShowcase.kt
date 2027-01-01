@@ -47,6 +47,7 @@ object DevShowcase {
     private var BASE = BlockPos(0, 120, 0)
     private const val BUILD_AT = 40
     private const val VIEW_TICKS = 400
+    private const val INFUSE_AT = 100
 
     /**
      * Camera position and the point it looks at, relative to [BASE].
@@ -165,6 +166,29 @@ object DevShowcase {
         Vec3(37.5, 1.6, -18.2) to Vec3(37.5, 1.5, -16.0),
     )
 
+    /** Views apart from the others, by number, so that adding to [VIEWS] does not move them. */
+    const val ARTS_VIEW = 80
+    private var artsBuilt = false
+    private val ARTS_VIEWS = listOf(
+        // 80: nanite arts (D30): an integration under way; 81: the basin close up, with something it dissolves and
+        // something the team does not know; 82: the table's screen during the run; 83: with the next one ready, showing its risk;
+        // 84: an integration bench with an open pickaxe; 85: its screen; 86: a wall of drawers with its port;
+        // 87: the open pickaxe's inside floating over the bench, one node looked at; 88: a lattice pit being laid out;
+        // 89: its run, with things going wrong
+        Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
+        Vec3(1.2, 2.2, -30.6) to Vec3(.5, 0.6, -32.5),
+        Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
+        Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
+        Vec3(11.8, 3.0, -34.2) to Vec3(9.5, 0.9, -38.5),
+        Vec3(11.8, 3.0, -34.2) to Vec3(9.5, 0.9, -38.5),
+        Vec3(-1.2, 2.2, -34.6) to Vec3(-.8, 1.3, -39.5),
+        Vec3(9.5, 1.7, -35.4) to Vec3(9.5, 2.84, -38.5),
+        Vec3(19.3, 3.2, -35.8) to Vec3(18.93, 0.4, -37.3),
+        Vec3(18.1, 3.0, -36.6) to Vec3(18.5, 0.75, -40.5),
+    )
+
+    private fun camera(view: Int): Pair<Vec3, Vec3>? = VIEWS.getOrNull(view) ?: ARTS_VIEWS.getOrNull(view - ARTS_VIEW)
+
     private const val ITEMS_VIEW = 22
     private const val HAND_VIEW = 23
     private const val DROPPED_VIEW = 24
@@ -267,6 +291,7 @@ object DevShowcase {
         if (ticks < BUILD_AT) return
         building()?.progress = 0
         val view = firstView + (ticks - BUILD_AT) / VIEW_TICKS
+        if (view >= ARTS_VIEW) artsViews(p, level, view, (ticks - BUILD_AT) % VIEW_TICKS)
         // The side configuration view opens the crystal liquifier's screen, with its 3D side configuration panel, a
         // little after the view starts (once the client has the block entity).
         // Frames for a multiblock that needs nothing but its frames, whose needs list is empty. They start building a tick
@@ -380,8 +405,8 @@ object DevShowcase {
         if (view in EQUALIZER_VIEW until VIEWS.size) equalizerViews(p, level, view, viewTicks)
         if (view in CUBES_VIEW until GATES_VIEW) cubeViews(p, level, view, viewTicks)
         if ((ticks - BUILD_AT) % VIEW_TICKS != 0) return
-        if (view >= VIEWS.size) {
-            if (view == VIEWS.size) Femtocraft.LOGGER.info("SHOWCASE done")
+        if (camera(view) == null) {
+            if (camera(view - 1) != null) Femtocraft.LOGGER.info("SHOWCASE done")
             return
         }
         // The last view also fills the player's nanites, so the HUD shows the nanite gauge sliding in, and hands the
@@ -856,7 +881,7 @@ object DevShowcase {
     }
 
     private fun look(p: ServerPlayer, view: Int) {
-        val (eye, target) = VIEWS[view]
+        val (eye, target) = camera(view) ?: return
         val from = Vec3.atLowerCornerOf(BASE).add(eye)
         val to = Vec3.atLowerCornerOf(BASE).add(target)
         val d = to.subtract(from)
@@ -867,6 +892,153 @@ object DevShowcase {
 
     private fun building(): com.itszuvalex.femtocraft.industry.FrameState? =
         (player?.level()?.getBlockEntity(BASE.offset(10, 0, 5)) as? com.itszuvalex.femtocraft.industry.FrameBlockEntity)?.frameState()
+
+    /** A basin with vessels beside it, and an integration table among its stands and vessels. */
+    private fun artsViews(p: ServerPlayer, level: ServerLevel, view: Int, t: Int) {
+        val arts = com.itszuvalex.femtocraft.arts.ArtsContent
+        fun id(path: String) = net.minecraft.resources.Identifier.fromNamespaceAndPath(Femtocraft.ID, path)
+        fun at(x: Int, y: Int, z: Int) = BASE.offset(x, y, z)
+        if (t == 1) p.setGameMode(GameType.CREATIVE)
+        fun stack(item: net.minecraft.world.level.ItemLike, n: Int = 1) = net.minecraft.world.item.ItemStack(item, n)
+        val table = at(5, 0, -34)
+        fun table() = level.getBlockEntity(table) as? com.itszuvalex.femtocraft.arts.IntegrationTableBlockEntity
+        fun vessel(x: Int, y: Int, z: Int, kind: String, n: Int) {
+            level.setBlockAndUpdate(at(x, y, z), arts.VESSEL.get().defaultBlockState())
+            (level.getBlockEntity(at(x, y, z)) as? com.itszuvalex.femtocraft.arts.VesselBlockEntity)?.tank?.fill(id(kind), n)
+        }
+        fun drop(item: net.minecraft.world.level.ItemLike, n: Int) {
+            val c = at(0, 0, -33).center
+            level.addFreshEntity(net.minecraft.world.entity.item.ItemEntity(level, c.x, c.y + .3, c.z, stack(item, n), 0.0, 0.0, 0.0))
+        }
+        fun stock() {
+            for ((x, z, item) in listOf(Triple(3, -34, net.minecraft.world.item.Items.SLIME_BALL), Triple(7, -34, net.minecraft.world.item.Items.LEATHER),
+                Triple(4, -32, net.minecraft.world.item.Items.HONEYCOMB), Triple(6, -32, net.minecraft.world.item.Items.IRON_INGOT))) {
+                level.setBlockAndUpdate(at(x, 0, z), arts.STAND.get().defaultBlockState())
+                (level.getBlockEntity(at(x, 0, z)) as? com.itszuvalex.femtocraft.arts.CatalystStandBlockEntity)?.slot?.setSlot(0, IItemStack.of(stack(item)))
+            }
+        }
+        if (!artsBuilt && t == 1) {
+            artsBuilt = true
+            p.closeContainer()
+            for (x in -4..12) for (z in -40..-27) {
+                level.setBlockAndUpdate(at(x, -1, z), Blocks.SMOOTH_STONE.defaultBlockState())
+                for (y in 0..5) level.setBlockAndUpdate(at(x, y, z), Blocks.AIR.defaultBlockState())
+            }
+            val team = com.itszuvalex.itszulib.ItszuLib.TEAMS.state.teamOf(p.uuid)?.id ?: return
+            com.itszuvalex.itszulib.research.TechTree.unlock(level.server, team, id("nanite_arts"))
+            com.itszuvalex.itszulib.team.TeamKnowledge.learn(level.server, team, com.itszuvalex.femtocraft.hive.Discoveries.CATEGORY, id("growth/logs"))
+            level.setBlockAndUpdate(at(0, 0, -33), arts.BASIN.get().defaultBlockState())
+            (level.getBlockEntity(at(0, 0, -33)) as? com.itszuvalex.femtocraft.arts.NaniteBasinBlockEntity)?.let { be ->
+                be.ownership.claim(p.uuid)
+                be.nanites.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Archive", 20), true)
+                be.tank.fill(id("fibre_scaffold"), 12)
+            }
+            // Behind the basin, out of its reach but for the port.
+            val held = listOf("gel_matrix" to 40, "fibre_scaffold" to 64, "protein_strands" to 12, "luminous_cells" to 51, "conductive_filaments" to 24, "capillaries" to 5, "fibre_scaffold" to 30)
+            val front = arts.DRAWERS.get().defaultBlockState().setValue(com.itszuvalex.itszulib.core.HorizontalFacing.FACING, net.minecraft.core.Direction.SOUTH)
+            for (x in -3..1) for (y in 0..2) if (x < 1 || y == 0) level.setBlockAndUpdate(at(x, y, -39), if (x == 1) arts.DRAWER_PORT.get().defaultBlockState() else front)
+            for (x in -3..0) for (y in 0..2) (level.getBlockEntity(at(x, y, -39)) as? com.itszuvalex.femtocraft.arts.DrawersBlockEntity)?.tanks?.forEachIndexed { i, tank ->
+                val (kind, n) = held.getOrNull((x + 3) * 5 + y * 3 + i * 2 - 4) ?: return@forEachIndexed
+                tank.fill(id(kind), n)
+            }
+            vessel(-1, 0, -33, "gel_matrix", 40)
+            vessel(1, 0, -34, "fibre_scaffold", 20)
+            vessel(3, 0, -36, "protein_strands", 60)
+            vessel(4, 0, -37, "gel_matrix", 30)
+            vessel(6, 0, -37, "luminous_cells", 45)
+            vessel(7, 0, -36, "conductive_filaments", 24)
+            for ((x, z) in listOf(8 to -33, 2 to -33)) level.setBlockAndUpdate(at(x, 0, z), Blocks.AMETHYST_CLUSTER.defaultBlockState())
+            level.setBlockAndUpdate(at(9, 0, -34), arts.WARY_LANTERN.get().defaultBlockState())
+            level.setBlockAndUpdate(table, arts.TABLE.get().defaultBlockState())
+            // The nanites it takes come from the player.
+            com.itszuvalex.femtocraft.archive.NaniteHost.contact(p)
+            val tank = com.itszuvalex.femtocraft.nanite.PlayerNanites.tank(p)
+            tank.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Fauna", 20), true)
+            com.itszuvalex.femtocraft.nanite.PlayerNanites.save(p, tank)
+        }
+        if ((view == ARTS_VIEW || view == ARTS_VIEW + 2) && t == 20) table()?.let { be ->
+            p.closeContainer()
+            stock()
+            be.ownership.claim(p.uuid)
+            be.slot.setSlot(0, IItemStack.of(stack(net.minecraft.world.item.Items.DIAMOND_PICKAXE)))
+            be.battery.setStorage(9000.0)
+            be.look(level)
+            be.start(level)
+        }
+        if (view in ARTS_VIEW..ARTS_VIEW + 1 && t == 100) {
+            drop(net.minecraft.world.item.Items.OAK_LOG, 16)
+            drop(net.minecraft.world.item.Items.COBBLESTONE, 3)
+        }
+        val bench = at(8, 0, -40)
+        if ((view in ARTS_VIEW + 4..ARTS_VIEW + 5 || view == ARTS_VIEW + 7) && t == 1) {
+            p.closeContainer()
+            FrameMultiblocks.INTEGRATION_BENCH.formAt(level, bench)
+            val west = com.itszuvalex.itszulib.core.HorizontalFacing.FACING to net.minecraft.core.Direction.WEST
+            level.setBlockAndUpdate(at(12, 0, -40), arts.DRAWERS.get().defaultBlockState().setValue(west.first, west.second))
+            level.setBlockAndUpdate(at(12, 0, -39), arts.DRAWER_PORT.get().defaultBlockState())
+            (level.getBlockEntity(at(12, 0, -40)) as? com.itszuvalex.femtocraft.arts.DrawersBlockEntity)?.tanks?.zip(listOf("mineral_mesh", "crystal_grains", "conductive_filaments", "capillaries"))
+                ?.forEach { (tank, kind) -> tank.fill(id(kind), 48) }
+            level.setBlockAndUpdate(at(12, 0, -37), arts.NANITE_PORT.get().defaultBlockState())
+            level.setBlockAndUpdate(at(12, 1, -37), LogisticsContent.NANITE_REPOSITORY.get().defaultBlockState().setValue(west.first, west.second))
+            (level.getBlockEntity(at(12, 1, -37)) as? com.itszuvalex.femtocraft.logistics.NaniteRepositoryBlockEntity)?.naniteTank?.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Industry", 60), true)
+            (level.getBlockEntity(bench) as? com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity)?.let { be ->
+                be.set(stack(net.minecraft.world.item.Items.IRON_PICKAXE))
+                com.itszuvalex.femtocraft.archive.NaniteHost.give(p, 10)
+                be.open(p)
+            }
+        }
+        if ((view == ARTS_VIEW + 5 || view == ARTS_VIEW + 7) && t == MENU_DELAY - 20) (level.getBlockEntity(bench) as? com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity)?.let { be ->
+            for (node in listOf("copper_veins", "aligned_grain")) {
+                be.add(p, id(node))
+                while (be.infuse()) Unit
+            }
+        }
+        // Still being drawn in when it is looked at.
+        if ((view == ARTS_VIEW + 5 || view == ARTS_VIEW + 7) && t == INFUSE_AT) (level.getBlockEntity(bench) as? com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity)?.let { be ->
+            be.add(p, id("braced_lattice"))
+            // As in survival: 85 with nanites to hold it, 87 without.
+            val open = be.stack().copy()
+            val inside = com.itszuvalex.femtocraft.arts.Lattices.state(open)
+            open.set(com.itszuvalex.femtocraft.arts.LatticeState.COMPONENT.get(), inside.copy(holding = com.itszuvalex.femtocraft.arts.Holding()))
+            if (view == ARTS_VIEW + 7) be.supply().let { it.hold(level, it.available.nanites.values.sum(), be.center()) }
+            be.set(open)
+        }
+        if (view == ARTS_VIEW + 5 && t == MENU_DELAY) (level.getBlockEntity(bench) as? com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity)?.let { be ->
+            be.getModule(com.itszuvalex.itszulib.api.Modules.MENU, null)?.let { p.openMenu(it, it.menuPos()) }
+        }
+        val pit = at(16, 0, -41)
+        fun pit() = level.getBlockEntity(pit) as? com.itszuvalex.femtocraft.arts.LatticePitBlockEntity
+        if (view in ARTS_VIEW + 8..ARTS_VIEW + 9) {
+            if (t == 1 && pit() == null) {
+                FrameMultiblocks.LATTICE_PIT.formAt(level, pit)
+                level.setBlockAndUpdate(at(18, 0, -42), arts.DRAWERS.get().defaultBlockState())
+                level.setBlockAndUpdate(at(19, 0, -42), arts.DRAWER_PORT.get().defaultBlockState())
+                (level.getBlockEntity(at(18, 0, -42)) as? com.itszuvalex.femtocraft.arts.DrawersBlockEntity)?.tanks?.zip(listOf("mineral_mesh", "crystal_grains", "conductive_filaments", "capillaries"))
+                    ?.forEach { (tank, kind) -> tank.fill(id(kind), 60) }
+            }
+            val grid = com.itszuvalex.femtocraft.arts.Grids.CUTTING_EDGE
+            if (t == 10) pit()?.start(p, grid)
+            if (t == 10) com.itszuvalex.femtocraft.arts.PieceKind.entries.forEachIndexed { i, kind -> p.inventory.setItem(i, kind.stack(16)) }
+            // The one that runs has a brace missing, so that the gel creeps.
+            val sketch = com.itszuvalex.femtocraft.arts.Grids.CUTTING_EDGE_SOLVED.entries.sortedBy { it.key }
+            if (t in 15..15 + sketch.size) sketch.getOrNull(t - 15)?.let { (spot, kind) -> if (view == ARTS_VIEW + 8 || spot != 35) pit()?.put(spot, kind) }
+            if (t == 10) p.inventory.setItem(5, net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.FLINT, 16))
+            if (t == 50) pit()?.fill(46)
+            if (view == ARTS_VIEW + 9 && t == 60) pit()?.run(true)
+            // Well under way.
+            if (view == ARTS_VIEW + 9 && t == 61) repeat(38) { pit()?.beat() }
+        }
+        if (view in ARTS_VIEW + 2..ARTS_VIEW + 3 && t == MENU_DELAY) table()?.let { be ->
+            if (view == ARTS_VIEW + 3) {
+                be.stop()
+                stock()
+                be.battery.setStorage(9000.0)
+                be.slot.setSlot(0, IItemStack.of(stack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE)))
+                be.look(level)
+            }
+            be.getModule(com.itszuvalex.itszulib.api.Modules.MENU, null)?.let { p.openMenu(it, it.menuPos()) }
+        }
+    }
 
     private fun mountCrystal(level: ServerLevel, pos: BlockPos, color: Int) {
         val stack = net.minecraft.world.item.ItemStack(PowerContent.POWER_CRYSTAL.get())

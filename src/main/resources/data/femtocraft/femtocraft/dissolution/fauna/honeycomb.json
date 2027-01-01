@@ -1,0 +1,14 @@
+{
+  "match": {
+    "items": [
+      "minecraft:honeycomb"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:crystal_grains": 1,
+    "femtocraft:gel_matrix": 1
+  },
+  "subjects": [
+    "femtocraft:fauna/bee"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " A ",
+    "ACA"
+  ],
+  "key": {
+    "A": "minecraft:amethyst_shard",
+    "C": "minecraft:crafting_table"
+  },
+  "result": {
+    "id": "femtocraft:integration_table",
+    "count": 1
+  }
+}

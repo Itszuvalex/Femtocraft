@@ -1,0 +1,14 @@
+{
+  "match": {
+    "item_tags": [
+      "minecraft:logs"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:fibre_scaffold": 4
+  },
+  "subjects": [
+    "femtocraft:growth/saplings",
+    "femtocraft:growth/logs"
+  ]
+}

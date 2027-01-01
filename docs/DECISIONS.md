@@ -815,13 +815,13 @@ vessel item that pauses it); who may catch another team's swarm; whether cores r
 link to another team's hive (L1: no), and what a core holding talents beyond its team's aspects gives linked machines; what founds Utility and Military (their subjects are less obvious than plants or animals); which technologies
 unlock which specializations; and what a study costs and how long it takes.
 
-## D30. Nanite arts: conversion, the lattice, dissolution, vessels, constructs, integration — OPEN (proposal, maintainer, 2026-10-09)
+## D30. Nanite arts: conversion, the lattice, dissolution, vessels, constructs, integration — first loop IMPLEMENTED, the rest OPEN (proposal, maintainer, 2026-10-09)
 
 The maintainer wants nanites to stay a magical analogue, and asked what Femtocraft could borrow from Thaumcraft:
 integration (infusion), breaking items down by dropping them in, storage in the world with golems pulling from it,
 and turning existing blocks into something new that joins a network the player only discovers later. The pieces
 below form one loop: convert blocks, dissolve items into microstructures, store them in the world, move them, integrate.
-Items marked proposed are suggestions not yet agreed. Nothing is built yet.
+Items marked proposed are suggestions not yet agreed. Built: see the end of this decision.
 
 - **Conversion.** A host releases nanites into a vanilla block with a bare hand (as at first contact; no wand) and
   they rebuild it from inside, shown by motes crawling over it. Proposed set: crafting table to integration table,
@@ -871,10 +871,120 @@ Items marked proposed are suggestions not yet agreed. Nothing is built yet.
 
 Implementation plan: [PLAN-HIVES-ARTS](PLAN-HIVES-ARTS.md).
 
-Open: the final name for microstructures and the set of them; what a nanite pool is (a nanite fluid poured into
-any basin, or a built basin) and where its nanites come from (the host, a hive, a strain that dissolves faster);
-whether it harms players and mobs that fall in (and whether mobs dissolve into microstructures); whether a pool
-must be fed; whether markers are the right way to direct constructs; whether the
+Decided (maintainer, 2026-12-31):
+
+- The pool is a basin block. It does not affect things it does not know about.
+- Creatures count too: a discovered one that falls in dissolves, never players or tamed pets.
+- A failed integration uses up the catalysts; a monumental failure destroys the item being upgraded.
+- Results are magical items: armour, tools, and easier ways to make some other things (such as nanite cores).
+
+Built (plan milestones A1 to A3; numbers, names and items are placeholders, AI-DESIGN `arts-*`):
+
+- **Touch**: a host who has researched Nanite Arts sneak-clicks a block with an empty hand, or a glass bottle in hand
+  (`Conversions`). Nanites are drawn as it goes on, and the change is given up if the host leaves.
+- **Basin** (`NaniteBasinBlockEntity`): takes apart what floats in it one at a time, using nanites of its own or a host's or
+  hive's nearby, and pours into vessels within 3 blocks.
+- **Vessels** hold one kind and keep it when broken; an item clicked onto an empty one labels it.
+- **Integration table**: takes catalysts from stands within 3 blocks, microstructures from vessels within 4, wireless power, and
+  nanites from hosts and hives. Risk = the recipe's own, plus useless catalysts on stands and weaves the item already
+  has, minus steadying blocks and founded hives (`Integrations.instability`); it is spread over the phases so that the whole run
+  has exactly the risk shown.
+- **Results**: Capillary Bucket (16 buckets), Wary Lantern (lights and signals near monsters), a half-filled hive core
+  shell, and three weaves: self-mending, wall grip, luminous eyes.
+
+Rework under way (maintainer, 2026-12-31): the table is "too on-the-nose for thaumcraft and isn't quite femto-crafty". Decided:
+
+- Integrating becomes a puzzle of opening an item, modifying it and closing it, with nodes inside like a tech tree.
+- Going too fast, or closing it unfinished, is what fails; the item then comes out damaged or with side effects rather than
+  being destroyed. Traps are not bad in themselves.
+- The same item always has the same tree, so that a computer can later repeat how a player went through it. Computing is a second tier.
+- Later the open item shows in the world, only to hosts who let the nanites change their eyes, and players can turn such
+  indicators off. An empty-hand click is not how the first blocks should have to be found.
+
+- The table stays as the place where items are opened, as a 3x3x1 multiblock; its theme needs more work.
+
+- Vessels are too close to Thaumcraft's jars. Storage becomes blocks like drawers, with several slots, a front and a visible fill level,
+  showing what each slot holds on a small screen. Blocks that touch merge into one store, and only a port block in it has to be in
+  range of the basin or table: it takes in from the one and gives to the other.
+
+Built for that (`arts/Drawers.kt`): Microstructure Drawers (two by two slots of 64) and the Drawer Port; `MicrostructureStore` is what
+basins and tables see. Merging goes by touch, whichever way blocks face (`DrawerWalls`); only the look needs the same front.
+Microstructures an integration has no use for never add to its risk, in drawers or vessels (maintainer, 2026-12-31). Vessels stay until the drawers have been played.
+
+- The integration step needs raw nanites too, from a tank or port, besides those the basin uses.
+
+Built for that (`arts/Supplies.kt`): every node costs microstructures and nanites (`LatticeNode.cost`), drawn from vessels, drawer ports and
+Nanite Ports within 4 blocks of the bench (`Supply`). A nanite port reaches the nanite tanks and hives that touch it. What hosts carry does not
+count, but each node also takes one Archive nanite of the player who adds it. Free in creative mode.
+
+- The puzzle shows in the world, not only on a screen; for now to every nanite host, later to those with changed eyes.
+
+Built for that (`client/WorldLattice`, `arts/BenchHands`): the open item's nodes float over the bench on a pane that turns to each viewer. Looking at
+a node tells about it, using it adds it; using the item opens it, sneaking closes and takes it. The server checks each click again. The client setting
+`inWorldIndicators` turns it off, and the screen stays: using the bench itself while the item is open shows it.
+
+- Adding a node must not be click and done: its materials are drawn over time, visibly come over, and only then does it lock in.
+
+Built for that (`Infusion`, `Lattice.infuse`): one thing every 8 ticks, all kinds evenly. If something runs out the node waits. This replaces the
+three seconds each node took to settle: haste is now picking a node while others are still being drawn in, which leaves heat, and a fourth at
+once shatters the item. Closing loses what is only partly in and leaves its heat. Taking the open item off keeps it, but heats it up (below).
+
+- Next: an item must not stay open for free. Looking is fine, but holding it open drains something (power, heat); progress and
+  additions to the table let weaker items be held open, while later items have a time limit.
+
+Built for that (`Holding`, `Lattice.upkeep`, `Lattice.hold`): from the first node picked, every 10 s the bench takes one nanite of the most plentiful
+kind from the ports, and one more for every three nodes. Without them the item gains a heat each time and closes itself as it is after the fifth in a row.
+Every two blocks of `femtocraft:steadies_integration` near the bench spare one nanite, down to none. Taking it off unfinished leaves one heat, or it
+would be a free pause. OPEN: nanites or power (`Supply.hold` is the one place to change), and the time limit of later items, which have no trees yet.
+
+First draft built (`Lattices`, AI-DESIGN `arts-lattice`): one hand-placed tree for every pickaxe, on the screen of the
+integration bench (`IntegrationBench.kt`, nine frames; anyone can put an item on it or take it off, also while it is open). Abilities add heat and
+tension, supports hold them, seven nodes fit and none come out. Each takes 3 s to settle: adding sooner leaves heat for good,
+and adding while three settle shatters the item. Unheld heat burns the digger, unheld tension damages the item and wears
+it faster; a closed item can be opened again. The one-block table, stands and vessels stay until
+everything they make has a tree, and have crafting recipes.
+The pit (maintainer, 2027-01-01): picking a path through a tree "just doesn't feel right", and heat and tension were placeholders, so the tree is not built on.
+
+- Instead a grid to place pieces in, with nodes in it that wake by connecting to them, so that one grid can be solved in different ways. Larger
+  things have smaller grids in them: solve one, then plug it in as a node of the larger.
+- It lies in an open pit in the world. Pieces come out of and go into the floor or slide to their next place, with piston sounds. The pit keeps
+  its size and the grid is drawn smaller, up to 9x9; 3x3 is only for the most basic crafts.
+- A piece always does the same: no better versions of the basics. Composites of two carry both side effects, or one is removed by how they are
+  made, and keep the benefits of both.
+- Arranging comes first, without hurry. Then a run that has to be kept alive by hand, as pieces go wrong in their own ways.
+- The first crafts only arrange microstructures. Nanites are the first addition, then FLOPS and others; saved patterns are a later tier, a payoff for automation.
+- Next: nodes need an amount of something even when connected, one quantity to begin with (Flow, proposed), which is what makes composites needed.
+
+- Pieces are items in the hand from the beginning, not picked from a row, which also gives those knocked out a use. They are structural, crafted
+  empty, and have to be filled with microstructures, which stay in the drawers (something like 8 each).
+- Looking at a node says what it adds and what more it costs (nanites, FLOPS), which has to be worked on too.
+- Pressure, so that there is a reason to use each piece other than matching it to a node. Patterns also have locked spots to deal with and plan around.
+- A slot in the grid in which an item has to be placed as a catalyst.
+- What one looks at is described at the spot by default; a client setting moves that to the screen or over the pit.
+- Later, in a PR of its own: a block over the middle of the pit, two or three blocks up, from which particles and beams (power, logistics) go to
+  what is being filled, with further blocks on it, for example to serve more at once. It may be a multiblock of its own, and what automates the pit.
+
+First draft built (`Grid`, `LatticePit`, AI-DESIGN `arts-grid`): one 7x7 grid, the Cutting Edge. The core gives pressure 10 and nodes wake when 5, 8 or 11
+reach them; the last also takes four Industry nanites. Branches do not share pressure. Pieces (`PieceItem`) have crafting recipes, go in from the hand and come
+back out whole:
+
+| Piece | Good for | Goes wrong |
+| --- | --- | --- |
+| Lattice link | Carries pressure, and leaks 1 for each open side beyond its way in and out (branches are open sides too) | A loose end knocks a neighbour out |
+| Lattice brace | Closes the sides it touches | Never |
+| Gel cell | Links touching it do not leak | Creeps into an empty spot |
+| Lattice channel | Carries without leaking | Bursts without a brace beside it |
+| Crystal seed | Adds 3 to each node touching it | Without an empty spot beside it, pushes a neighbour out |
+
+Locked spots are inclusions, which only close sides, and cracks, which count as two open sides. The catalyst slot takes a flint, needs pressure 7, and nothing
+can be run before it is awake. The run fills pieces from the core outward, a unit every half second from drawers and nanite ports in reach. An empty
+piece is a cage with some of its material in it; the material rises in it and then it locks down into the floor. Trouble warns for 2.5 s in which pressing it stops it. What is knocked out is an item to push back in. A gap holds the run up and goes on losing
+material. Several layouts wake everything with nothing going wrong (searched with a script: 12 pieces at the least it found). The part only says what its nodes
+add; nothing has that effect yet, and FLOPS are not taken yet.
+
+Open: whether trees are generated from one shared pool of nodes, microstructures carried by the host's swarm as the cost, and trees for things that are not tools.
+
+Open: the final name for microstructures and the set of them; whether markers are the right way to direct constructs; whether the
 lattice is the only way microstructures move between blocks, with constructs moving items; what becomes of the existing
 nanite tanks, nanite vault and host-fed machines (a later tier, or retired); whether time and space could later come
 from strains (Temporal and Dimensional archetypes) instead of power; how harsh slips are (proposed: early ones cost

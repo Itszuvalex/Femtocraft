@@ -1,0 +1,33 @@
+{
+  "input": "minecraft:lantern",
+  "catalysts": [
+    "minecraft:spider_eye",
+    "minecraft:amethyst_shard"
+  ],
+  "microstructures": {
+    "femtocraft:conductive_filaments": 8,
+    "femtocraft:luminous_cells": 8
+  },
+  "power": 2000,
+  "nanites": {
+    "Archive": 4
+  },
+  "phases": [
+    {
+      "kind": "femtocraft:attune",
+      "ticks": 60
+    },
+    {
+      "kind": "femtocraft:weave",
+      "ticks": 120
+    },
+    {
+      "kind": "femtocraft:set",
+      "ticks": 60
+    }
+  ],
+  "result": {
+    "id": "femtocraft:wary_lantern"
+  },
+  "instability": 10
+}

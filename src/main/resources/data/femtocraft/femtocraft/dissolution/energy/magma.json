@@ -1,0 +1,14 @@
+{
+  "match": {
+    "items": [
+      "minecraft:magma_block"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:luminous_cells": 2,
+    "femtocraft:mineral_mesh": 1
+  },
+  "subjects": [
+    "femtocraft:energy/magma"
+  ]
+}

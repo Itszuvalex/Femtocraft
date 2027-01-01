@@ -7,8 +7,9 @@
 #   tools\dev.ps1 build                 any Gradle tasks and arguments instead
 #   tools\dev.ps1 --setup [-b <branch>] clone and switch, but run nothing
 #
-# Without -b, ItszuLib alone is switched to the branch this checkout is on, if it has one by that name; otherwise, or
-# with uncommitted changes in it, it stays as it is.
+# Without -b, ItszuLib alone is switched to the branch this checkout is on, if it has one by that name, and that
+# branch or main is fast-forwarded to origin's. Any other branch, or one with uncommitted changes or commits of its own,
+# stays as it is.
 #
 # Environment: ITSZULIB_DIR  the ItszuLib checkout (default ..\ItszuLib)
 $ErrorActionPreference = 'Stop'
@@ -20,6 +21,23 @@ function Die($message) { Write-Host "dev: $message"; exit 1 }
 function Test-Ref($repo, $ref) { git -C $repo show-ref --verify --quiet $ref; return $LASTEXITCODE -eq 0 }
 function Test-Branch($repo, $name) {
     return (Test-Ref $repo "refs/remotes/origin/$name") -or (Test-Ref $repo "refs/heads/$name")
+}
+
+# Fast-forwards ItszuLib's $name, which it is on, to origin's, unless that would touch local work. Never stops the run.
+function Update-ItszuLib($name) {
+    if (-not (Test-Ref $itszulib "refs/remotes/origin/$name")) { return }
+    $behind = "$(git -C $itszulib rev-list --count "HEAD..origin/$name")"
+    if ($behind -in '', '0') { return }
+    if (git -C $itszulib status --porcelain --untracked-files=no) {
+        Write-Host "dev: ItszuLib's $name is $behind commits behind origin's, but has uncommitted changes; using it as it is"
+        return
+    }
+    git -C $itszulib merge --quiet --ff-only "origin/$name"
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "dev: ItszuLib's $name updated by $behind commits, to $(git -C $itszulib log -1 --format='%h %s')"
+    } else {
+        Write-Host "dev: ItszuLib's $name is $behind commits behind origin's and could not be updated (see above); using it as it is"
+    }
 }
 
 $branch = $null
@@ -73,11 +91,14 @@ if ($branch) {
     $branch = git -C $root symbolic-ref --quiet --short HEAD
     $current = git -C $itszulib symbolic-ref --quiet --short HEAD
     if (-not $current) { $current = 'a detached commit' }
-    if ($branch -and $branch -ne $current) {
+    if ($branch) {
         git -C $itszulib fetch --quiet origin
-        if ($LASTEXITCODE -ne 0) { Write-Host 'dev: could not fetch ItszuLib; looking at the branches it has' }
-        if (-not (Test-Branch $itszulib $branch)) {
+        if ($LASTEXITCODE -ne 0) { Write-Host 'dev: could not fetch ItszuLib; using what it has' }
+        if ($branch -eq $current) {
+            Update-ItszuLib $current
+        } elseif (-not (Test-Branch $itszulib $branch)) {
             Write-Host "dev: ItszuLib has no branch $branch; staying on $current"
+            if ($current -eq 'main') { Update-ItszuLib 'main' }
         } elseif (git -C $itszulib status --porcelain --untracked-files=no) {
             Write-Host "dev: ItszuLib has a branch $branch, but also uncommitted changes; staying on $current"
         } else {
@@ -85,11 +106,8 @@ if ($branch) {
             if ($LASTEXITCODE -ne 0) {
                 Write-Host "dev: could not switch ItszuLib to $branch; staying on $current"
             } else {
-                if (Test-Ref $itszulib "refs/remotes/origin/$branch") {
-                    git -C $itszulib merge --quiet --ff-only "origin/$branch"
-                    if ($LASTEXITCODE -ne 0) { Write-Host "dev: could not update $branch to origin's (see above); using it as it is" }
-                }
                 Write-Host "dev: ItszuLib switched from $current to $branch, to match this checkout"
+                Update-ItszuLib $branch
             }
         }
     }

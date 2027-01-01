@@ -22,7 +22,7 @@ logistics and cybermaterial "rifts" in the world. It is built on the ItszuLib li
 
 ```bash
 tools/dev.sh [-b <branch>] [gradle args]  # clone ItszuLib if missing, switch both repos (without -b: ItszuLib to
-                                # this checkout's branch, if it has it), enter the dev shell if needed, run the client
+                                # this checkout's branch, if it has it, and updated), enter the dev shell if needed, run the client
                                 # or the given tasks (Windows: tools\dev.ps1)
 ./gradlew build                 # compile ItszuLib + Femtocraft, unit tests, jar (build/libs/femtocraft-<version>.jar)
 ./gradlew test                  # JUnit unit tests only
@@ -127,6 +127,8 @@ src/main/kotlin/com/itszuvalex/femtocraft/
 ├── hive/                  Nanite hives (DECISIONS D29): the hive (Hive.kt: block, menu), its core (HiveCore), the rules for what
 │                          to study (Hives) and for swarming (Swarms; both pure), pushed-out cores (SwarmCluster), what hives eat (HiveFoods), every claimed hive (HiveRegistry), machines linked to hives (HiveLinks) and their optional nanites (NaniteBoost, MachineHives); their data: Aspects, HiveSubjects,
 │                          Discoveries (a team's discovered subjects and the aspects they give)
+├── arts/                  Nanite arts (DECISIONS D30): microstructures and their tanks, dissolution and the basin, vessels and
+│                          catalyst stands, touch conversions, the integration table (Integrations: pure rules), weaves, items
 ├── computation/           Computation (DECISIONS D19): ComputationConduit network (ItszuLib distribution), leaves
 │                          (FragComputationLeaf), mainframe + processors + heat, Archive Interface (FLOPS to research)
 ├── logistics/             Item/fluid/nanite repositories, logistics conduit network + item/fluid/nanite chips, nano pack;
@@ -262,6 +264,19 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   `NaniteBoost` (a tank of one archetype; `start` pays for a job and gives its speed). To add a machine, implement `HiveMachine`
   and set its menu's `hives` to a `MachineHives`: the "Hive" tab (`client/HiveTab`) follows. Nano Furnace and Demolisher use Industry
   nanites, the Germination Chamber Growth ones.
+- **Nanite arts** (DECISIONS D30, docs/COMPAT.md): four synced datapack registries, generated from `MICROSTRUCTURES`, `DISSOLUTIONS`,
+  `CONVERSIONS` and `INTEGRATIONS` in gen_assets. `Conversions` turns blocks and held items into others by a host's
+  sneaking touch. The basin dissolves what `Dissolutions` matches and the team has discovered (`Dissolution.isKnown`), never what
+  `Dissolutions.isSpared`; keep that check for anything that takes creatures. `IntegrationTableBlockEntity.look` finds stands,
+  vessels and the risk (`Integrations.instability`), `step` runs a tick and `roll` is its luck (set it in tests). Basins and tables reach microstructures through `MicrostructureStore`: a vessel, or a drawer port with every drawer of its wall (`DrawerWalls`). Catalysts go
+  at the end or on a slip. Lasting abilities on items are `Weave`s (`Weaves.register`, component `femtocraft:weaves`), ticked
+  on the player. `Lattices` is the first draft of the integration table's replacement: a host opens a pickaxe on an integration bench
+  (`IntegrationBenchBlockEntity`, a 3x3x1 frame multiblock), adds nodes and closes it, in `LatticeScreen` or by looking and clicking in the world (`client/WorldLattice` draws and picks, `BenchHands` checks and acts on the server; setting `FemtoClientConfig`). A picked node is an `Infusion`: the bench draws its microstructures and nanites one by one from ports nearby (`Supply`, every `Lattice.INFUSE_TICKS`) and locks it in once all are there. From then on the item is held open (`Holding`): nanites every `Lattice.HOLD_TICKS` (`Supply.hold`), else heat, and in the end it closes itself. `Lattice` holds the pure rules (strain, holds, room, infusing, haste); the item keeps a `LatticeState`
+  (component `femtocraft:lattice`, nodes in the order they went in). Nanites come from `NaniteSources` (hosts of the team, then hives). Try it: `/itszulib research unlock <player>
+  femtocraft:nanite_arts`, or `-Pshowcase=80` (the bench with an open pickaxe is view 84, its screen 85, a wall of drawers 86, the inside of a pickaxe in the world 87).
+  The lattice pit (`LatticePit.kt`, a 5x5x1 frame multiblock, views 88 and 89) is the draft that is to replace that tree: a part is laid out on a `Grid`
+  (pure rules, any size drawn to fit the floor) with empty `PieceItem`s from the hand, which a run then fills from ports nearby, beat by beat (`Grid.beat`), while pieces with a reason to (`Grid.canMisbehave`) go wrong and players press them
+  down or push them back. `PitHands` acts on the server; `client/WorldPit` draws, picks and animates by piece id (texts: `PitOverlay` or in the world, setting `pitTexts`). Inside `buildList`, `size` is the list's.
 - **Machine lights** (DECISIONS D32): machines with a crystal colour use `crystalColorEffect { ... }`
   (`fragList.addColorEffect`), ItszuLib's colour effect with "From crystal" as its source, so their screens get the
   "Col" colour tab (solid, pulse, fade, cycle length, picker). Test "no colour" with `FragDerivedColor.isNone`. Their
@@ -339,7 +354,7 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
 
 `dev/DevGameTests.kt` registers every test on `femtocraft:test_area` (empty 9x5x9). Tests are grouped by area:
 `PowerGameTests`, `PowerCubeGameTests`, `PowerGateGameTests`, `OrbitalEqualizerGameTests`, `IndustryGameTests`, `NaniteGameTests`, `LogisticsGameTests`, `CyberGameTests`, `ArchiveGameTests`,
-`ComputationGameTests`, `AutocrafterGameTests` (autocrafter and conduit colour), `VaultGameTests`, `HiveGameTests` (hive data, discoveries, the hive stepped by hand), `HiveLinkGameTests` (machines linked to hives), `IntegrityGameTests` (ItszuLib's checks over everything registered: assets, save/load/sync, break behaviour, ticking, menus, capabilities; technologies and machine recipe tables are sound), `ReachabilityGameTests` (which items can be obtained; baseline in REVIEW O13), `InfrastructureGameTests` (frame requirement slots, chip data codecs). Add one with
+`ComputationGameTests`, `AutocrafterGameTests` (autocrafter and conduit colour), `VaultGameTests`, `HiveGameTests` (hive data, discoveries, the hive stepped by hand), `HiveLinkGameTests` (machines linked to hives), `ArtsGameTests` (nanite arts, stepped by hand), `IntegrityGameTests` (ItszuLib's checks over everything registered: assets, save/load/sync, break behaviour, ticking, menus, capabilities; technologies and machine recipe tables are sound), `ReachabilityGameTests` (which items can be obtained; baseline in REVIEW O13), `InfrastructureGameTests` (frame requirement slots, chip data codecs). Add one with
 `DevGameTests.test("name", maxTicks, ::body)` from the group's `register()`; use `succeedWhen` for anything that needs
 ticks. Level-wide APIs need `helper.absolutePos(...)`. `GameTestHelper#assertValueEqual(value, expected, name)` takes
 the actual value first. `makeMockServerPlayerInLevel` gives a creative-mode player at (0, 0, 0): set the game mode

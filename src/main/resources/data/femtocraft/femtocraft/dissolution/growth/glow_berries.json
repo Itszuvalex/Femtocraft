@@ -1,0 +1,14 @@
+{
+  "match": {
+    "items": [
+      "minecraft:glow_berries"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:luminous_cells": 3
+  },
+  "subjects": [
+    "femtocraft:growth/vines",
+    "femtocraft:growth/sweet_berries"
+  ]
+}

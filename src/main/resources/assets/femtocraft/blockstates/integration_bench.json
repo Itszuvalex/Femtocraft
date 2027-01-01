@@ -1,0 +1,37 @@
+{
+  "variants": {
+    "column=0": {
+      "model": "femtocraft:block/integration_bench_corner"
+    },
+    "column=1": {
+      "model": "femtocraft:block/integration_bench_edge"
+    },
+    "column=2": {
+      "model": "femtocraft:block/integration_bench_corner",
+      "y": 90
+    },
+    "column=3": {
+      "model": "femtocraft:block/integration_bench_edge",
+      "y": 270
+    },
+    "column=4": {
+      "model": "femtocraft:block/integration_bench"
+    },
+    "column=5": {
+      "model": "femtocraft:block/integration_bench_edge",
+      "y": 90
+    },
+    "column=6": {
+      "model": "femtocraft:block/integration_bench_corner",
+      "y": 270
+    },
+    "column=7": {
+      "model": "femtocraft:block/integration_bench_edge",
+      "y": 180
+    },
+    "column=8": {
+      "model": "femtocraft:block/integration_bench_corner",
+      "y": 180
+    }
+  }
+}

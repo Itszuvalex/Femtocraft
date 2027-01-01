@@ -1,0 +1,21 @@
+{
+  "match": {
+    "entities": [
+      "minecraft:fox",
+      "minecraft:wolf",
+      "minecraft:cat",
+      "minecraft:ocelot"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:capillaries": 2,
+    "femtocraft:luminous_cells": 3,
+    "femtocraft:protein_strands": 6
+  },
+  "subjects": [
+    "femtocraft:fauna/fox",
+    "femtocraft:fauna/wolf",
+    "femtocraft:fauna/cat"
+  ],
+  "ticks": 80
+}

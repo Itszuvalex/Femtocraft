@@ -1,0 +1,18 @@
+{
+  "match": {
+    "item_tags": [
+      "minecraft:meat"
+    ]
+  },
+  "microstructures": {
+    "femtocraft:protein_strands": 3
+  },
+  "subjects": [
+    "femtocraft:fauna/cow",
+    "femtocraft:fauna/pig",
+    "femtocraft:fauna/sheep",
+    "femtocraft:fauna/chicken",
+    "femtocraft:fauna/mooshroom",
+    "femtocraft:fauna/rabbit"
+  ]
+}

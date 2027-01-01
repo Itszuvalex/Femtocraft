@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " N ",
+    "NAN",
+    " N "
+  ],
+  "key": {
+    "N": "minecraft:iron_nugget",
+    "A": "minecraft:amethyst_shard"
+  },
+  "result": {
+    "id": "femtocraft:crystal_seed",
+    "count": 4
+  }
+}
