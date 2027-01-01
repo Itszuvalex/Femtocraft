@@ -383,8 +383,8 @@ object FemtoRenderers {
     }
 
     /**
-     * The three sprinklers under the chamber's top swing back and forth, each about its own hinge (v3's
-     * `renderSprinklers`; v3 skipped them with particles off). Only the home block draws, for the whole chamber.
+     * The three sprinklers under the chamber's top slide back and forth over the soil, each in its own time (v3's
+     * `renderSprinklers` swung them; DECISIONS D34). Only the home block draws, for the whole chamber.
      */
     class GerminationChamberRenderer : BlockEntityRenderer<GerminationChamberBlockEntity, ChamberState> {
         override fun createRenderState() = ChamberState()
@@ -408,22 +408,24 @@ object FemtoRenderers {
             poseStack.pushPose()
             // Turned with the model, about the chamber's middle (clockwise from above, as toYRot counts from south).
             rotateAbout(poseStack, Vector3f(1f, 0f, 1f), Vector3f(0f, 1f, 0f), 180f - state.facing.toYRot())
-            // Hinges and axes relative to the chamber's centre (1, _, 1), as in v3.
-            sprinkler(poseStack, collector, state, 1, Vector3f(1f, 2.9f, 1.6f), Vector3f(1f, 0f, 0f), (1 + Mth.sin(t)) * 20)
-            sprinkler(poseStack, collector, state, 2, Vector3f(1 - .5196f, 2.9f, .7f), Vector3f(-.57735f, 0f, 1f), (1 + Mth.sin(t + 1)) * 20)
-            sprinkler(poseStack, collector, state, 3, Vector3f(1 + .5196f, 2.9f, .7f), Vector3f(.57735f, 0f, 1f), -(1 + Mth.sin(t + 2)) * 20)
+            for (i in 1..3) sprinkler(poseStack, collector, state, i, Mth.sin(t + i - 1) * SPRINKLER_REACH)
             poseStack.popPose()
         }
 
-        private fun sprinkler(poseStack: PoseStack, collector: SubmitNodeCollector, state: ChamberState, i: Int, hinge: Vector3f, axis: Vector3f, degrees: Float) {
+        private fun sprinkler(poseStack: PoseStack, collector: SubmitNodeCollector, state: ChamberState, i: Int, along: Float) {
             poseStack.pushPose()
-            rotateAbout(poseStack, hinge, axis, degrees)
+            poseStack.translate(0f, 0f, along)
             draw(poseStack, collector, ObjParts.sprinkler(i), state.color, state.lightCoords)
             poseStack.popPose()
         }
 
         override fun getRenderBoundingBox(be: GerminationChamberBlockEntity): AABB =
             AABB(be.blockPos).expandTowards(1.0, 2.0, 1.0)
+
+        private companion object {
+            /** How far a sprinkler slides either way from the middle, in blocks. */
+            const val SPRINKLER_REACH = .65f
+        }
     }
 
     // --- Frame -----------------------------------------------------------------------------------------------------

@@ -17,7 +17,7 @@ The output OBJs are normalized, so model JSONs and renderers need no scaling or 
 - `o`/`g` nesting is flattened to top-level groups, named as in v3, for the model JSONs' `visibility` maps.
 - Textures in FILLED had holes under their colour layer and labels beside the parts the model uses. The world showed
   through the slit between the layers, and the labels through rounding at the edges; both are filled from the nearest texel.
-- A model in CORES has one of v3's groups replaced by plain boxes, drawn from the same textures (DECISIONS D34).
+- Groups in BOXES are replaced by plain boxes, drawn from the same textures (DECISIONS D34).
 - UVs keep v3's orientation; model JSONs set `flip_v` (v3's renderer drew `1 - v`).
 """
 import os
@@ -35,19 +35,98 @@ TEX_OUT = os.path.join(ASSETS, "textures", "block", "obj")
 COLOR_OFFSET = 0.004
 
 
+# The corners of a box's faces seen from outside, from the top left, anticlockwise: which end (0 from, 1 to) each axis has.
+SIDES = {
+    "north": ((1, 1, 0), (1, 0, 0), (0, 0, 0), (0, 1, 0)), "south": ((0, 1, 1), (0, 0, 1), (1, 0, 1), (1, 1, 1)),
+    "west": ((0, 1, 0), (0, 0, 0), (0, 0, 1), (0, 1, 1)), "east": ((1, 1, 1), (1, 0, 1), (1, 0, 0), (1, 1, 0)),
+    "up": ((0, 1, 0), (0, 1, 1), (1, 1, 1), (1, 1, 0)), "down": ((0, 0, 1), (0, 0, 0), (1, 0, 0), (1, 0, 1)),
+}
+WALLS = ("north", "south", "west", "east")
+
+
+def quads(lo, hi, side, tile, material="base", density=1, start=(0, 0)):
+    """
+    One side of the box from [lo] to [hi] (pixels), covered with [tile] (u, v, width, height in the texture's units, [density]
+    of them a pixel), which repeats and begins [start] units in. Returns (material, corners in pixels, their UVs) per quad.
+    """
+    tl, bl, br, _ = (tuple((lo, hi)[end][i] for i, end in enumerate(ends)) for ends in SIDES[side])
+    wide, tall = (sum(abs(a - b) for a, b in zip(bl, x)) for x in (br, tl))
+
+    def cuts(length, size, begin):
+        """(from, to) along the side, and where in the tile that begins."""
+        at, begin = 0, begin % size
+        while at < length:
+            step = min((size - begin) / density, length - at)
+            yield at, at + step, begin
+            at, begin = at + step, 0
+
+    out = []
+    for x0, x1, u in cuts(wide, tile[2], start[0]):
+        for y0, y1, w in cuts(tall, tile[3], start[1]):
+            corners, uvs = [], []
+            for x, y in ((x0, y0), (x0, y1), (x1, y1), (x1, y0)):
+                corners.append(tuple(tl[i] + (br[i] - bl[i]) * x / wide + (bl[i] - tl[i]) * y / tall for i in range(3)))
+                uvs.append((tile[0] + u + (x - x0) * density, tile[1] + w + (y - y0) * density))
+            out.append((material, corners, uvs))
+    return out
+
+
 def hive_core():
     """
     The blocky core of a nanite hive, in place of v3's ball: eight cells around a light that shows in the seams between
     them. Each face of a cell is one of the holes in the ball's texture.
-
-    Returns (from, to, {side: (u, v) of the face's top left texel}, lit) per box, in pixels; lit is drawn as light only.
     """
-    cells = [((x, y, z), (x + 4, y + 4, z + 4), {side: (37, 5) for side in SIDES}, False) for x in (3, 9) for y in (3, 9) for z in (3, 9)]
-    return cells + [((4, 4, 4), (12, 12, 12), {side: (44, 44) for side in SIDES}, True)]
+    out = []
+    for x in (3, 9):
+        for y in (3, 9):
+            for z in (3, 9):
+                out += [q for side in SIDES for q in quads((x, y, z), (x + 4, y + 4, z + 4), side, (37, 5, 4, 4))]
+    # One texel of light over each whole face.
+    return out + [q for side in SIDES for q in quads((4, 4, 4), (12, 12, 12), side, (44.4, 44.4, .2, .2), "color", .025)]
 
 
-# Groups (model, group) replaced by boxes.
-CORES = {("nanite_hive", "Sphere001"): hive_core, ("swarm_cluster", "Sphere001"): hive_core}
+# The chamber's texture, in its units (two texels each, 128 a side). ROOF, SOIL and PLATE are made by [square_chamber].
+ROOF, SOIL, PLATE = (0, 48, 32, 32), (32, 48, 32, 32), (0, 80, 32, 16)
+VENT, BAND, EDGE, RIM = (72, 112, 16, 16), (8, 38, 16, 4), (8, 34, 16, 2), (8, 30, 16, 2)
+GLASS, POST = (96, 0, 28, 52), (4, 80, 3, 16)
+
+
+def chamber():
+    """The germination chamber, squared off from v3's six sides: each of its groups as quads, in v3's textures."""
+    base, middle, glass, top = [], [], [], []
+
+    def walls(lo, hi, tile, *args, **kw):
+        return [q for side in WALLS for q in quads(lo, hi, side, tile, *args, **kw)]
+
+    # The base: the vents in the middle of each side, plates beside them and below.
+    base += quads((0, 0, 0), (32, 16, 32), "down", PLATE)
+    for a, b, tile in ((0, 8, PLATE), (8, 24, VENT), (24, 32, PLATE)):
+        base += quads((a, 0, 0), (b, 16, 32), "south", tile) + quads((32 - b, 0, 0), (32 - a, 16, 32), "north", tile)
+        base += quads((0, 0, a), (32, 16, b), "west", tile) + quads((0, 0, 32 - b), (32, 16, 32 - a), "east", tile)
+    # The bed: a band around it, a rim on top, and the soil a pixel below the rim.
+    middle += walls((0, 16, 0), (32, 20, 32), BAND)
+    middle += quads((0, 16, 0), (32, 20, 2), "up", RIM) + quads((0, 16, 30), (32, 20, 32), "up", RIM)
+    middle += quads((0, 16, 2), (2, 20, 30), "up", PLATE) + quads((30, 16, 2), (32, 20, 30), "up", PLATE)
+    middle += quads((2, 16, 2), (30, 19, 30), "up", SOIL)
+    # Posts at the corners, and the glass between them, set in two pixels: two panels a side.
+    for x in (0, 29):
+        for z in (0, 29):
+            middle += walls((x, 20, z), (x + 3, 46, z + 3), POST)
+    glass += walls((2, 20, 2), (30, 46, 30), GLASS, "glass", 2)
+    top += walls((0, 46, 0), (32, 48, 32), EDGE)
+    top += quads((0, 46, 0), (32, 48, 32), "up", ROOF) + quads((0, 46, 0), (32, 48, 32), "down", ROOF)
+    groups = {"Base": base, "Middle": middle, "Glass": glass, "Top": top}
+    # The sprinklers: three bars under the roof, side by side, which the renderer slides over the soil.
+    sides = {"north": (42, 30, 16, 6), "south": (42, 30, 16, 6), "west": (42, 38, 2, 6), "east": (42, 38, 2, 6), "down": (42, 46, 16, 2)}
+    for i, x in enumerate((3, 12, 21)):
+        groups[f"Sprinkler{i + 1}"] = [q for side, tile in sides.items() for q in quads((x, 43, 15.5), (x + 8, 46, 16.5), side, tile, density=2)]
+    return groups
+
+
+# model -> group -> the quads that replace it (see [quads]); units a side of the model's texture.
+BOXES = {"nanite_hive": {"Sphere001": hive_core()}, "swarm_cluster": {"Sphere001": hive_core()}, "germination_chamber": chamber()}
+CENTRE = {"nanite_hive": (.5, 0, .5), "swarm_cluster": (.5, 0, .5), "germination_chamber": (1, 0, 1)}
+UNITS = {"nanite_hive": 64, "swarm_cluster": 64, "germination_chamber": 128}
 
 # Base textures whose holes and unused texels are filled: texture name -> the model whose UVs say what is used.
 FILLED = {"nanite_hive": "nanite_hive", "germination_chamber": "germination_chamber",
@@ -215,47 +294,44 @@ def fill(rows, used):
     return [[solid[(x, y)] for x in range(size)] for y in range(size)]
 
 
+def square_chamber(rows):
+    """[rows], the chamber's texture or its colour layer, with square pictures made from v3's six-sided ones in its free space."""
+    source = [list(row) for row in rows]
+
+    def plate(x, y):
+        """The roof's speckled metal, away from its lines: 12 x 16 texels, mirrored to repeat."""
+        x, y = x % 24, y % 32
+        return source[38 + min(y, 31 - y)][16 + min(x, 23 - x)]
+
+    for y in range(64):
+        for x in range(64):
+            # The roof: the middle with its lines, which run on to a border in the colour of v3's, and plate around them.
+            at, across = min(max(y - 4, 3), 52), min(max(x, 3), 60)
+            lines = 28 < x < 35 or 24 < y < 39 or abs(x - 31.5) < 11 and abs(y - 31.5) < 11
+            edge = x in (0, 63) or y in (0, 63)
+            rows[96 + y][x] = source[0][20] if edge else source[at][across] if lines else plate(x, y)
+            # The soil between its cut corners is 32 x 56.
+            rows[96 + y][64 + x] = source[min(y, 110 - y)][84 + min(x, 63 - x)]
+            if y < 32:
+                rows[160 + y][x] = plate(x, y)
+    return rows
+
+
 def fmt(x):
     s = f"{x:.6f}".rstrip("0").rstrip(".")
     return "0" if s in ("-0", "") else s
 
 
-# The corners of a box's faces seen from outside, from the top left, anticlockwise: which end (0 from, 1 to) each axis has.
-SIDES = {
-    "north": ((1, 1, 0), (1, 0, 0), (0, 0, 0), (0, 1, 0)), "south": ((0, 1, 1), (0, 0, 1), (1, 0, 1), (1, 1, 1)),
-    "west": ((0, 1, 0), (0, 0, 0), (0, 0, 1), (0, 1, 1)), "east": ((1, 1, 1), (1, 0, 1), (1, 0, 0), (1, 1, 0)),
-    "up": ((0, 1, 0), (0, 1, 1), (1, 1, 1), (1, 1, 0)), "down": ((0, 0, 1), (0, 0, 0), (1, 0, 0), (1, 0, 1)),
-}
-
-
-def box_faces(boxes, v, vt, size=64):
-    """
-    Adds the corners of [boxes] (as [hive_core] gives them) to [v], centred on x/z = 0 like v3's models, and their UVs to
-    [vt], a texel a pixel. Returns the faces drawn with the texture and those drawn only as light.
-    """
-    solid, lit = [], []
-    for lo, hi, sides, glows in boxes:
-        for side, (u, w) in sides.items():
-            axis = {"north": 2, "south": 2, "west": 0, "east": 0, "up": 1, "down": 1}[side]
-            wide, tall = {0: (hi[2] - lo[2], hi[1] - lo[1]), 1: (hi[0] - lo[0], hi[2] - lo[2]), 2: (hi[0] - lo[0], hi[1] - lo[1])}[axis]
-            if glows:  # one texel of light over the whole face
-                u, w, wide, tall = u + .4, w + .4, .2, .2
-            face = []
-            for ends, (right, down) in zip(SIDES[side], ((0, 0), (0, 1), (1, 1), (1, 0))):
-                at = [(lo, hi)[end][i] / 16 for i, end in enumerate(ends)]
-                v.append((at[0] - .5, at[1], at[2] - .5))
-                vt.append(((u + right * wide) / size, 1 - (w + down * tall) / size))
-                face.append((len(v) - 1, len(vt) - 1, None))
-            (lit if glows else solid).append(face)
-    return solid, lit
-
-
 def convert(name, src, offset, scale, material, color_groups):
     v, vt, vn, groups = parse(os.path.join(ART, src))
-    lights = {}
-    for group in groups:
-        if (name, group[0]) in CORES:
-            group[1], lights[group[0]] = box_faces(CORES[(name, group[0])](), v, vt)
+    replaced = {}  # group -> [(material, face)]
+    for gname, boxes in BOXES.get(name, {}).items():
+        # Boxes count pixels from the model's corner; v3's models are centred on x/z = 0.
+        replaced[gname] = []
+        for kind, corners, uvs in boxes:
+            v += [tuple(c / 16 - o for c, o in zip(at, CENTRE[name])) for at in corners]
+            vt += [(u / UNITS[name], 1 - w / UNITS[name]) for u, w in uvs]
+            replaced[gname].append((kind, [(len(v) - 4 + i, len(vt) - 4 + i, None) for i in range(4)]))
     v = [tuple(c * scale + offset[i] for i, c in enumerate(p)) for p in v]
     out = [f"# Generated by tools/gen_obj.py from art/obj_models/{src}; blocks, origin at the block's lowest corner.",
            "mtllib femtocraft.mtl"]
@@ -274,6 +350,13 @@ def convert(name, src, offset, scale, material, color_groups):
 
     for gname, faces in groups:
         body.append(f"g {gname.replace(' ', '_')}")
+        if gname in replaced:
+            for kind in ("glass", "color"):
+                only = [face for k, face in replaced[gname] if k == kind]
+                body += [f"usemtl {kind}"] * bool(only) + ["f " + " ".join(corner(c, c[0]) for c in face) for face in only]
+            faces = [face for k, face in replaced[gname] if k == "base"]
+            if not faces:
+                continue
         body.append(f"usemtl {material(gname)}")
         body += ["f " + " ".join(corner(c, c[0]) for c in face) for face in faces]
         if color_groups == "all" or gname in color_groups:
@@ -286,7 +369,6 @@ def convert(name, src, offset, scale, material, color_groups):
                     extra.append(tuple(p[i] + n[i] * COLOR_OFFSET for i in range(3)))
                     corners.append(corner(c, len(v) + len(extra) - 1))
                 body.append("f " + " ".join(corners))
-            body += ["f " + " ".join(corner(c, c[0]) for c in face) for face in lights.get(gname, [])]
     out += [f"v {fmt(x)} {fmt(y)} {fmt(z)}" for x, y, z in extra]
     out += body
     with open(os.path.join(OBJ_OUT, f"{name}.obj"), "w", encoding="utf-8", newline="\n") as f:
@@ -305,7 +387,10 @@ def main():
     for name, src in TEXTURES.items():
         if name in FILLED:
             rows = gen_assets.read_png(os.path.join(ART, src))
-            gen_assets.write_png(os.path.join(TEX_OUT, f"{name}.png"), fill(rows, used_texels(FILLED[name], len(rows))), derived=True)
+            rows = fill(rows, used_texels(FILLED[name], len(rows)))
+            gen_assets.write_png(os.path.join(TEX_OUT, f"{name}.png"), square_chamber(rows) if name == "germination_chamber" else rows, derived=True)
+        elif name == "germination_chamber_color":
+            gen_assets.write_png(os.path.join(TEX_OUT, f"{name}.png"), square_chamber(gen_assets.read_png(os.path.join(ART, src))), derived=True)
         elif name in GREY:
             rows = gen_assets.read_png(os.path.join(ART, src))
             grey = [[(v, v, v, a) for r, g, b, a in row for v in [round(.299 * r + .587 * g + .114 * b)]] for row in rows]
