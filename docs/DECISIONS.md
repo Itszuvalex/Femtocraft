@@ -984,7 +984,7 @@ add; nothing has that effect yet, and FLOPS are not taken yet.
 
 First version of the block above (`PitRig`, AI-DESIGN `arts-pit-head`): a run needs a Lattice Head two to four blocks over the middle of the pit, and using one
 on the pit hangs it there. What comes from ports flies to it, and it sends it down: microstructures as a beam in their colour, nanites as motes. Each Lattice
-Splitter stacked on it (three at most) fills one more piece side by side. Proposed next, not decided: modules that press trouble back and that place a saved
+Splitter stacked on it (three at most) fills one more piece side by side. What the part is made from hovers over the core until it is done (Chris, 2027-01-01). Proposed next, not decided: modules that press trouble back and that place a saved
 pattern.
 
 Open: whether trees are generated from one shared pool of nodes, microstructures carried by the host's swarm as the cost, and trees for things that are not tools.

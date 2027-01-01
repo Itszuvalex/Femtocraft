@@ -78,6 +78,10 @@ object WorldPit {
     /** How far over the spot looked at texts are. */
     private const val TEXT_OVER = .5
 
+    /** What is worked on hovers over the core: its middle over the floor, and its size. */
+    private const val BASE_OVER = .62
+    private const val BASE_SIZE = .5
+
     /** Blocks from which texts are drawn. */
     private const val RANGE = 9.0
 
@@ -105,8 +109,8 @@ object WorldPit {
     private class Board(val at: Vec3, val turn: Double, val tilt: Double)
 
     /** Where the texts are, turned to face [eye]: over the spot looked at, or over the far rim. */
-    private fun board(eye: Vec3, spot: Pair<Double, Double>?): Board {
-        val at = if (spot != null) Vec3(spot.first, FLOOR + TEXT_OVER, spot.second) else {
+    private fun board(eye: Vec3, spot: Pair<Double, Double>?, over: Double): Board {
+        val at = if (spot != null) Vec3(spot.first, FLOOR + over, spot.second) else {
             val away = Vec3(MIDDLE - eye.x, 0.0, MIDDLE - eye.z).let { if (it.lengthSqr() < .01) Vec3(0.0, 0.0, -1.0) else it.normalize() }
             Vec3(MIDDLE + away.x * TEXT_AWAY, TEXT_UP, MIDDLE + away.z * TEXT_AWAY)
         }
@@ -222,7 +226,7 @@ object WorldPit {
     private fun approach(from: Double, to: Double, by: Double) = if (from < to) minOf(to, from + by) else maxOf(to, from - by)
 
     class State : BlockEntityRenderState() {
-        internal class Block(val x: Double, val y: Double, val z: Double, val size: Double, val icon: ItemStackRenderState, val bright: Boolean, val tall: Double = 1.0)
+        internal class Block(val x: Double, val y: Double, val z: Double, val size: Double, val icon: ItemStackRenderState, val bright: Boolean, val tall: Double = 1.0, val turn: Float = 0f, val tilt: Float = 0f)
         internal class Beam(val from: Vec3, val to: Vec3, val color: Int, val now: Double)
         internal class Rect(val x0: Double, val z0: Double, val x1: Double, val z1: Double, val y: Double, val color: Int)
         internal class Text(val line: FormattedCharSequence, val width: Int)
@@ -325,6 +329,13 @@ object WorldPit {
         if (at != null && at !in (inside?.pieces?.filterValues { !it.fused }?.keys.orEmpty())) rect(at, step * .42, .010, GROOVE)
 
         LatticePitBlockEntity.offset(grid, grid.core).let { (x, z) -> block(x, z, motion.board, ItemStack(Items.LODESTONE), .9) }
+        // Turned to the viewer, swaying a little: upright, a flat item could not be told from above.
+        if (inside != null) LatticePitBlockEntity.offset(grid, grid.core).let { (x, z) ->
+            val at = Vec3(x, FLOOR + BASE_OVER + .03 * Mth.sin(now * .08), z)
+            val to = at.subtract(camera.subtract(corner(pit)))
+            out.blocks += State.Block(x, at.y, z, BASE_SIZE * motion.board, icon(ItemStack(LatticePitBlockEntity.STARTS_WITH), ItemDisplayContext.NONE), true,
+                turn = (atan2(-to.x, -to.z) + .35 * Mth.sin(now * .05)).toFloat(), tilt = atan2(to.y, to.horizontalDistance()).toFloat())
+        }
         for (spot in grid.inclusions) LatticePitBlockEntity.offset(grid, spot).let { (x, z) -> block(x, z, motion.board, ItemStack(Items.COBBLED_DEEPSLATE), .75) }
         for ((spot, node) in grid.nodes) LatticePitBlockEntity.offset(grid, spot).let { (x, z) ->
             val item = node.catalystItem
@@ -357,7 +368,9 @@ object WorldPit {
             }
             return
         }
-        val board = board(camera.subtract(corner(pit)), target?.takeIf { where == PitTexts.SPOT }?.let { LatticePitBlockEntity.offset(grid, it) })
+        val board = board(camera.subtract(corner(pit)), target?.takeIf { where == PitTexts.SPOT }?.let { LatticePitBlockEntity.offset(grid, it) },
+            // Clear of what hovers over the core.
+            if (target == grid.core) BASE_OVER + BASE_SIZE * .7 else TEXT_OVER)
         out.board = board.at
         out.turn = board.turn.toFloat()
         out.tilt = board.tilt.toFloat()
@@ -426,6 +439,8 @@ object WorldPit {
         for (block in state.blocks) {
             poseStack.pushPose()
             poseStack.translate(block.x, block.y, block.z)
+            if (block.turn != 0f) poseStack.mulPose(Axis.YP.rotation(block.turn))
+            if (block.tilt != 0f) poseStack.mulPose(Axis.XP.rotation(block.tilt))
             poseStack.scale(block.size.toFloat(), (block.size * block.tall).toFloat(), block.size.toFloat())
             block.icon.submit(poseStack, collector, if (block.bright) BRIGHT else state.light, OverlayTexture.NO_OVERLAY, 0)
             poseStack.popPose()

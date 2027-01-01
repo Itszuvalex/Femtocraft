@@ -1011,6 +1011,8 @@ object DevShowcase {
         fun pit() = level.getBlockEntity(pit) as? com.itszuvalex.femtocraft.arts.LatticePitBlockEntity
         if (view in ARTS_VIEW + 8..ARTS_VIEW + 10) {
             if (t == 1 && pit() == null) {
+                // An earlier run in this world left its own, one block lower.
+                for (x in 15..21) for (z in -43..-36) for (y in 0..6) level.setBlockAndUpdate(at(x, y, z), Blocks.AIR.defaultBlockState())
                 FrameMultiblocks.LATTICE_PIT.formAt(level, pit)
                 level.setBlockAndUpdate(at(18, 3, -39), arts.PIT_HEAD.get().defaultBlockState())
                 for (y in 4..5) level.setBlockAndUpdate(at(18, y, -39), arts.PIT_SPLITTER.get().defaultBlockState())
