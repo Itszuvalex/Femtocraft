@@ -1,14 +1,16 @@
 package com.itszuvalex.femtocraft.client
 
 import com.itszuvalex.femtocraft.core.FemtoParticles
+import com.itszuvalex.femtocraft.core.NaniteTrail
 import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientLevel
-import net.minecraft.client.particle.Particle
+import net.minecraft.client.particle.NoRenderParticle
 import net.minecraft.client.particle.ParticleProvider
 import net.minecraft.client.particle.SingleQuadParticle
 import net.minecraft.client.particle.SpriteSet
 import net.minecraft.core.particles.ColorParticleOption
 import net.minecraft.util.RandomSource
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent
 
@@ -19,7 +21,10 @@ import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent
 object FemtoParticleProviders {
     fun register(event: RegisterParticleProvidersEvent) {
         event.registerSpriteSet(FemtoParticles.POWER.get()) { sprites -> provider(sprites, ::PowerParticle) }
-        event.registerSpriteSet(FemtoParticles.NANITE.get()) { sprites -> provider(sprites, ::NaniteParticle) }
+        event.registerSpriteSet(FemtoParticles.NANITE.get()) { sprites -> provider(sprites) { l, x, y, z, xd, yd, zd, set -> NaniteParticle(l, x, y, z, xd, yd, zd, set) } }
+        event.registerSpriteSet(FemtoParticles.NANITE_TRAIL.get()) { sprites ->
+            ParticleProvider<NaniteTrail> { options, level, x, y, z, _, _, _, _ -> TrailParticle(level, Vec3(x, y, z), options, sprites) }
+        }
     }
 
     private fun provider(
@@ -62,12 +67,13 @@ object FemtoParticleProviders {
     }
 
     /**
-     * A nanite: lives three seconds, growing over its first second and shrinking over its last, cycling its frames
-     * twice, moving at its given velocity with drag (v3).
+     * A nanite: lives three seconds (or [life] ticks), growing over its first third and shrinking over its last, cycling its
+     * frames twice, moving at its given velocity with drag (v3).
      */
-    class NaniteParticle(level: ClientLevel, x: Double, y: Double, z: Double, xd: Double, yd: Double, zd: Double, private val sprites: SpriteSet) :
+    class NaniteParticle(level: ClientLevel, x: Double, y: Double, z: Double, xd: Double, yd: Double, zd: Double, private val sprites: SpriteSet, life: Int = 60, size: Float = 1f) :
         SingleQuadParticle(level, x, y, z, 0.0, 0.0, 0.0, sprites.first()) {
         private val baseSize: Float
+        private val fade = life / 3
 
         init {
             this.xd = xd
@@ -76,8 +82,8 @@ object FemtoParticleProviders {
             friction = FemtoParticles.NANITE_FRICTION.toFloat()
             gravity = 0f
             hasPhysics = false
-            lifetime = 60
-            baseSize = quadSize
+            lifetime = life
+            baseSize = quadSize * size
             frame()
         }
 
@@ -88,8 +94,8 @@ object FemtoParticleProviders {
 
         private fun frame() {
             quadSize = baseSize * when {
-                age < 20 -> age / 20f
-                lifetime - age < 20 -> (lifetime - age) / 20f
+                age < fade -> age / fade.toFloat()
+                lifetime - age < fade -> (lifetime - age) / fade.toFloat()
                 else -> 1f
             }
             setSprite(sprites.get((age * 16 / lifetime) % 8, 7))
@@ -105,6 +111,42 @@ object FemtoParticleProviders {
 
         override fun getLightCoords(a: Float): Int = FULLBRIGHT
     }
+
+    /** Draws nothing itself: spawns the nanites of a [NaniteTrail] as their turn comes, then the swarm at its end. */
+    class TrailParticle(level: ClientLevel, from: Vec3, private val trail: NaniteTrail, private val sprites: SpriteSet) :
+        NoRenderParticle(level, from.x, from.y, from.z) {
+        private val path = NaniteTrail.Path(from, trail.target)
+        private var shown = 0
+
+        init {
+            lifetime = path.ticks
+        }
+
+        override fun tick() {
+            val now = path.shown(age)
+            while (shown < now) {
+                repeat(2) { strand -> spawn(path.place(shown, strand), Vec3.ZERO, STEP_LIFE, STEP_SIZE) }
+                shown++
+            }
+            if (age++ < lifetime) return
+            val around = AABB.ofSize(trail.target, .9, .9, .9)
+            repeat(trail.swarm.coerceAtMost(MAX_SWARM)) { FemtoParticles.orbiting(random, around).let { spawn(it.at, it.velocity, SWARM_LIFE, 1f) } }
+            remove()
+        }
+
+        private fun spawn(at: Vec3, velocity: Vec3, life: Int, size: Float) {
+            val mote = NaniteParticle(level, at.x, at.y, at.z, velocity.x, velocity.y, velocity.z, sprites, life, size)
+            mote.setColor((trail.color shr 16 and 0xFF) / 255f, (trail.color shr 8 and 0xFF) / 255f, (trail.color and 0xFF) / 255f)
+            Minecraft.getInstance().particleEngine.add(mote)
+        }
+    }
+
+    private const val STEP_LIFE = 15
+
+    /** Smaller than a swarm's, so that the two strands show. */
+    private const val STEP_SIZE = .65f
+    private const val SWARM_LIFE = 40
+    private const val MAX_SWARM = 24
 
     /** Nanites are hidden within [NEAR] blocks of the camera and full size from [FAR]. */
     private const val NEAR = .8
