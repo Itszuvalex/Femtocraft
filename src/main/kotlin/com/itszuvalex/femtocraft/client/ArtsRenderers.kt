@@ -50,6 +50,7 @@ object ArtsRenderers {
         event.registerBlockEntityRenderer(ArtsContent.STAND_BE.get()) { FloatingItemRenderer(it, .95f, CatalystStandBlockEntity::stack) }
         event.registerBlockEntityRenderer(ArtsContent.TABLE_BE.get()) { FloatingItemRenderer(it, 1.2f, IntegrationTableBlockEntity::shown) }
         event.registerBlockEntityRenderer(ArtsContent.BENCH_BE.get()) { BenchRenderer(it) }
+        event.registerBlockEntityRenderer(ArtsContent.PIT_BE.get()) { WorldPit.Renderer(it) }
     }
 
     private val WATER = Identifier.withDefaultNamespace("block/water_still")

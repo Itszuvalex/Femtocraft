@@ -44,6 +44,7 @@ object FemtoRenderers {
         event.registerBlockEntityRenderer(PowerContent.ATMOSPHERIC_BASE_BE.get()) { ArcRenderer() }
         event.registerBlockEntityRenderer(PowerContent.POWER_PEDESTAL_BE.get()) { PowerGateRenderer() }
         event.registerBlockEntityRenderer(PowerContent.POWER_SINK_BE.get()) { PowerGateRenderer() }
+        event.registerBlockEntityRenderer(PowerContent.ORBITAL_EQUALIZER_BE.get()) { OrbitalEqualizerRenderer() }
         for (type in litMachines()) event.registerBlockEntityRenderer(type) { MachineLightsRenderer() }
         registerSceneExtras()
     }
@@ -61,6 +62,7 @@ object FemtoRenderers {
     /** The part that is [state]'s colour layer (null: this block of it has none). */
     private fun lightsPart(state: net.minecraft.world.level.block.state.BlockState): String? = when {
         state.`is`(PowerContent.MICRO_CUBE.get()) -> ObjParts.MICRO_CUBE_LIGHTS
+        state.`is`(PowerContent.ORBITAL_EQUALIZER.get()) -> ObjParts.ORBITAL_EQUALIZER_LIGHTS
         state.`is`(PowerContent.NANO_CUBE.get()) -> state.getValue(FrameMultiblock.CELL).takeIf { it != ObjParts.NANO_CUBE_MIDDLE }?.let(ObjParts::nanoCubeLights)
         else -> ObjParts.machineLights(com.itszuvalex.itszulib.core.HorizontalFacing.front(state))
     }
@@ -242,6 +244,34 @@ object FemtoRenderers {
         override fun shouldRenderOffScreen(): Boolean = true
 
         override fun getRenderBoundingBox(be: com.itszuvalex.femtocraft.power.PowerGateBlockEntity): AABB = AABB(be.blockPos).inflate(CrystalMountBlockEntity.RANGE.toDouble() + 1)
+    }
+
+    class OrbitalEqualizerState : PowerNodeState() {
+        var color = 0
+    }
+
+    /** The Orbital Equalizer: its lights, as a machine's, and a node's beams in the same colour. */
+    class OrbitalEqualizerRenderer : BlockEntityRenderer<com.itszuvalex.femtocraft.power.OrbitalEqualizerBlockEntity, OrbitalEqualizerState> {
+        override fun createRenderState() = OrbitalEqualizerState()
+
+        override fun extractRenderState(
+            be: com.itszuvalex.femtocraft.power.OrbitalEqualizerBlockEntity, state: OrbitalEqualizerState, partialTicks: Float, cameraPosition: Vec3,
+            breakProgress: ModelFeatureRenderer.CrumblingOverlay?,
+        ) {
+            super.extractRenderState(be, state, partialTicks, cameraPosition, breakProgress)
+            state.time = time(be, partialTicks)
+            state.color = lightsColor(be, partialTicks)
+            state.extractBeams(be.node, be.blockPos)
+        }
+
+        override fun submit(state: OrbitalEqualizerState, poseStack: PoseStack, collector: SubmitNodeCollector, camera: CameraRenderState) {
+            draw(poseStack, collector, ObjParts.ORBITAL_EQUALIZER_LIGHTS, state.color, LIGHTS_BRIGHT)
+            state.submitBeams(poseStack, collector, camera, state.color)
+        }
+
+        override fun shouldRenderOffScreen(): Boolean = true
+
+        override fun getRenderBoundingBox(be: com.itszuvalex.femtocraft.power.OrbitalEqualizerBlockEntity): AABB = AABB(be.blockPos).inflate(CrystalMountBlockEntity.RANGE.toDouble() + 1)
     }
 
     /**
@@ -878,6 +908,7 @@ object FemtoRenderers {
     /** The colour [state]'s lights have when it is placed, for a picture of one that is not in the world. */
     private fun firstLightsColor(state: net.minecraft.world.level.block.state.BlockState): Int = when {
         state.`is`(PowerContent.MICRO_CUBE.get()) -> com.itszuvalex.femtocraft.power.MicroCubeBlockEntity.COLOR
+        state.`is`(PowerContent.ORBITAL_EQUALIZER.get()) -> com.itszuvalex.femtocraft.power.OrbitalEqualizerBlockEntity.COLOR
         state.`is`(PowerContent.NANO_CUBE.get()) -> com.itszuvalex.femtocraft.power.NanoCubeBlockEntity.COLOR
         else -> FemtoTints.MACHINE_DEFAULT
     }
@@ -887,7 +918,7 @@ object FemtoRenderers {
      * colour layer, in the colour of the moment.
      */
     fun registerSceneExtras() {
-        for (type in litMachines()) for (block in type.validBlocks) {
+        for (type in litMachines() + PowerContent.ORBITAL_EQUALIZER_BE.get()) for (block in type.validBlocks) {
             com.itszuvalex.itszulib.client.scene.BlockSceneBlock.registerExtra(block) { level, pos, state ->
                 val part = lightsPart(state)?.let(ObjParts::get) ?: return@registerExtra null
                 com.itszuvalex.itszulib.client.scene.BlockSceneExtra(listOf(part), intArrayOf(level.getBlockEntity(pos)?.let { lightsColor(it, 0f) } ?: firstLightsColor(state)))

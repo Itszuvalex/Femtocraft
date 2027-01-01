@@ -88,7 +88,7 @@ object Lattices {
     fun flaw(stack: ItemStack, kind: Strain): Int = state(stack).let { if (it.open) 0 else of(stack)?.unheld(it, kind) ?: 0 }
 
     /** Whether [player] may open items; tells them why not. */
-    private fun mayOpen(player: Player): Boolean {
+    internal fun mayOpen(player: Player): Boolean {
         val why = when {
             !NaniteHost.isHost(player) -> "message.femtocraft.lattice.not_host"
             !TechTree.isResearched(player, TECHNOLOGY) -> "message.femtocraft.lattice.unknown"

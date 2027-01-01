@@ -27,6 +27,7 @@ object ArtsContent {
     @JvmField val STAND = R.BLOCKS.registerBlock("catalyst_stand", ::CatalystStandBlock, UnaryOperator { it.strength(1f).sound(SoundType.STONE).noOcclusion() })
     @JvmField val TABLE = R.BLOCKS.registerBlock("integration_table", ::IntegrationTableBlock, UnaryOperator { it.strength(2.5f).sound(SoundType.WOOD).noOcclusion() })
     @JvmField val BENCH = R.BLOCKS.registerBlock("integration_bench", ::IntegrationBenchBlock, UnaryOperator { it.strength(2f).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion() })
+    @JvmField val PIT = R.BLOCKS.registerBlock("lattice_pit", ::LatticePitBlock, UnaryOperator { it.strength(2f).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion() })
     @JvmField val WARY_LANTERN = R.BLOCKS.registerBlock("wary_lantern", ::WaryLanternBlock, UnaryOperator { p ->
         p.strength(3.5f).sound(SoundType.LANTERN).forceSolidOn().noOcclusion().pushReaction(PushReaction.DESTROY)
             .lightLevel { if (it.getValue(WaryLanternBlock.ALARMED)) 10 else 15 }
@@ -42,6 +43,9 @@ object ArtsContent {
     @JvmField val WARY_LANTERN_ITEM = R.ITEMS.registerSimpleBlockItem("wary_lantern", WARY_LANTERN)
     @JvmField val CAPILLARY_BUCKET = R.ITEMS.registerItem("capillary_bucket", ::CapillaryBucketItem, UnaryOperator { it.stacksTo(1) })
 
+    @JvmField val CUTTING_EDGE = R.ITEMS.registerItem("cutting_edge", ::PartItem)
+    @JvmField val LOOSE_PIECE = R.ITEMS.registerItem("loose_piece", ::LoosePieceItem)
+
     @JvmField val BASIN_BE = R.blockEntity("nanite_basin", ::NaniteBasinBlockEntity, BASIN::get)
     @JvmField val VESSEL_BE = R.blockEntity("microstructure_vessel", ::VesselBlockEntity, VESSEL::get)
     @JvmField val DRAWERS_BE = R.blockEntity("microstructure_drawers", ::DrawersBlockEntity, DRAWERS::get)
@@ -51,6 +55,8 @@ object ArtsContent {
 
     @JvmField val BENCH_BE = R.blockEntity("integration_bench", ::IntegrationBenchBlockEntity, BENCH::get)
     @JvmField val LATTICE_MENU = R.blockMenu<IntegrationBenchBlockEntity, LatticeMenu>("integration_bench", ::LatticeMenu)
+
+    @JvmField val PIT_BE = R.blockEntity("lattice_pit", ::LatticePitBlockEntity, PIT::get)
 
     /** Blocks that steady an integration table nearby ([Stability]). */
     @JvmField val STEADIES: TagKey<Block> = TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(Femtocraft.ID, "steadies_integration"))
@@ -65,6 +71,9 @@ object ArtsContent {
         Weaves.init()
         Lattices.init()
         BenchHands.init()
+        PartMake.COMPONENT
+        LoosePieceItem.KIND
+        PitHands.init()
         Conversions.init()
         modBus.addListener { event: RegisterCapabilitiesEvent ->
             event.registerItem(Capabilities.Fluid.ITEM, { _, access -> ItemAccessFluidHandler(access, CapillaryBucketItem.FLUID.get(), CapillaryBucketItem.CAPACITY) }, CAPILLARY_BUCKET.get())

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "floor=true": {
+      "model": "femtocraft:block/lattice_pit_floor"
+    },
+    "floor=false": {
+      "model": "femtocraft:block/lattice_pit"
+    }
+  }
+}

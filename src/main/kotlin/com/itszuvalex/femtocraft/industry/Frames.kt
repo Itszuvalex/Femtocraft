@@ -1,6 +1,8 @@
 package com.itszuvalex.femtocraft.industry
 
 import com.itszuvalex.femtocraft.arts.BenchState
+import com.itszuvalex.femtocraft.arts.LatticePitBlock
+import com.itszuvalex.femtocraft.arts.PitState
 import com.itszuvalex.femtocraft.FemtoRegistries
 import com.itszuvalex.femtocraft.logistics.FluidReservoirState
 import com.itszuvalex.femtocraft.logistics.ItemVaultState
@@ -123,6 +125,7 @@ class FrameMultiblock(
         if (state.hasProperty(HOME)) state = state.setValue(HOME, offset == BlockPos.ZERO)
         if (state.hasProperty(COLUMN)) state = state.setValue(COLUMN, offset.x + offset.z * size.first)
         if (state.hasProperty(CELL)) state = state.setValue(CELL, offset.x + 3 * offset.y + 9 * offset.z)
+        if (state.hasProperty(LatticePitBlock.FLOOR)) state = state.setValue(LatticePitBlock.FLOOR, offset.x in 1..3 && offset.z in 1..3)
         if (state.hasProperty(HorizontalFacing.FACING)) state = state.setValue(HorizontalFacing.FACING, facing)
         return state
     }
@@ -209,6 +212,11 @@ object FrameMultiblocks {
     val INTEGRATION_BENCH = register(FrameMultiblock("integration_bench", setOf(BASIC), Triple(3, 1, 3),
         { listOf(ItemStack(net.minecraft.world.item.Items.CRAFTING_TABLE), ItemStack(net.minecraft.world.item.Items.AMETHYST_SHARD, 8)) },
         { com.itszuvalex.femtocraft.arts.ArtsContent.BENCH.get() }, ::BenchState))
+
+    @JvmField
+    val LATTICE_PIT = register(FrameMultiblock("lattice_pit", setOf(BASIC), Triple(5, 1, 5),
+        { listOf(ItemStack(net.minecraft.world.item.Items.PISTON, 9), ItemStack(net.minecraft.world.item.Items.AMETHYST_SHARD, 8)) },
+        { com.itszuvalex.femtocraft.arts.ArtsContent.PIT.get() }, ::PitState))
 
     /** Wired power storage (DECISIONS D33), built around Micro Cubes. */
     @JvmField

@@ -130,10 +130,10 @@ def machine_lights_textures():
 # (art/power_cubes, whose blue and green are part of the picture): the base with holes where any frame has colour, and the
 # colour as light, relative to its brightest shade (PowerCubes.kt's COLORs) and keeping the original's animation, for the
 # renderer to tint. The light layer is grown by a texel, as the machine lights' is.
-POWER_CUBES = {"micro_cube": "MicroCube_output", "nano_cube_port": "BlockNanoCubePort_output",
+POWER_CUBES = {"micro_cube": "MicroCube_output", "orbital_equalizer": "BlockOrbitalEqualizer", "nano_cube_port": "BlockNanoCubePort_output",
                **{f"nano_cube_{p}": f"BlockNanoCubeFrame_{p}"
                   for p in ("top_left", "top", "top_right", "left", "right", "bot_left", "bot", "bot_right")}}
-POWER_CUBE_BRIGHTEST = {"micro_cube": 0xCD, "nano_cube": 0xC3}
+POWER_CUBE_BRIGHTEST = {"micro_cube": 0xCD, "orbital_equalizer": 0xCD, "nano_cube": 0xC3}
 
 
 def power_cube_textures():
@@ -217,7 +217,12 @@ def cube_model(elements, particle):
             "textures": {"particle": tex(particle), **{t: tex(t) for t in used}}, "elements": elements}
 
 
-MICRO_CUBE_FACES = {d: "micro_cube" for d in CUBE_FACES}
+# Single blocks made like the cubes: one texture on every side, its colour drawn by the block's renderer.
+LIT_CUBES = ["micro_cube", "orbital_equalizer"]
+
+
+def lit_cube_faces(name):
+    return {d: name for d in CUBE_FACES}
 
 
 def tex(name):
@@ -244,7 +249,7 @@ def drop_count(name, item, lo, hi):
 
 
 # Block model kinds:
-#   ("micro_cube",), ("nano_cube",)   the power cubes: their faces without the colour, which their renderer draws; the Nano
+#   ("lit_cube",), ("nano_cube",)     the power cubes (and others of LIT_CUBES): their faces without the colour, which their renderer draws; the Nano
 #                                     Cube's picture spans its 3x3x3 blocks, so it has a model per block (nano_cube_cell)
 #   ("gate_obj", groups)              the OBJ model named like the block, of which [groups] stand still (the renderer
 #                                     turns the rest) and the item shows all
@@ -278,11 +283,12 @@ BLOCKS = {
     "crystal_storage_array": ("Crystal Storage Array", ("machine", "crystalstoragearray_front"), "self", "pickaxe"),
     "crystal_heat_exchanger": ("Crystal Heat Exchanger", ("machine", "crystalheatexchanger_front"), "self", "pickaxe"),
     # Wired power storage (DECISIONS D33), the 1.7.10 alpha's; the Nano Cube is placed by frames or its packed item.
-    "micro_cube": ("Micro Cube", ("micro_cube",), "self", "pickaxe"),
+    "micro_cube": ("Micro Cube", ("lit_cube",), "self", "pickaxe"),
     "nano_cube": ("Nano Cube", ("nano_cube",), "none", "pickaxe", False),
     # The one-way gates between wired and wireless power (DECISIONS D33), on models v3 made for blocks it never finished.
     "power_pedestal": ("Power Pedestal", ("gate_obj", ["Box001"]), "self", "pickaxe"),
     "power_sink": ("Power Sink", ("gate_obj", ["Frame"]), "self", "pickaxe"),
+    "orbital_equalizer": ("Orbital Equalizer", ("lit_cube",), "self", "pickaxe"),
     "power_conduit_crystal": ("Crystal Power Conduit", ("conduit_obj", "wire_thin_power", "wire_thin_power_color"), "self", "pickaxe"),
     "glow_stick": ("Glow Stick", ("glow_stick",), "self", None),
     # The 1.7.10 alpha's cryo-endothermal generator (DECISIONS D21), with its textures.
@@ -371,6 +377,11 @@ BLOCKS = {
         "edge": [([0, 10, 0, 16, 13, 16], {"*": "base", "up": "top"}), ([0, 13, 0, 16, 14, 2], {"*": "side"}), ([0, 7, 3, 16, 10, 5], {"*": "side"})],
         "middle": [([4, 0, 4, 12, 10, 12], {"*": "side"}), ([0, 10, 0, 16, 13, 16], {"*": "base", "up": "top"}), ([3, 13, 3, 13, 14, 13], {"*": "gem"})],
     }), "none", "pickaxe", False),
+    # A rim around a floor three blocks wide (arts/LatticePit.kt).
+    "lattice_pit": ("Lattice Pit", ("pit", {"side": tex("blocknanoweave"), "base": tex("substrate"), "top": tex("refinedsubstrate")}, {
+        "floor": [([0, 0, 0, 16, 3, 16], {"*": "base", "up": "top"})],
+        "rim": [([0, 0, 0, 16, 10, 16], {"*": "side"}), ([0, 10, 0, 16, 12, 16], {"*": "base", "up": "top"})],
+    }), "none", "pickaxe", False),
     # Frame-built storage multiblocks, in the repositories' textures.
     "item_vault": ("Item Vault", ("cube_bottom_top", "blockitemrepository_side", "blockitemrepository_top", "blockitemrepository_top"), "none", "pickaxe", False),
     "fluid_reservoir": ("Fluid Reservoir", ("windowed", "blockfluidrepository_side", "blockfluidrepository_top", "blockfluidrepository_top", "blockfluidrepository_side_empty"), "none", "pickaxe", False),
@@ -384,6 +395,8 @@ ITEMS = {
     "codex": ("Archive Codex", "codex"),
     "hive_core_shell": ("Hive Core Shell", "hive_core_shell"),
     "capillary_bucket": ("Capillary Bucket", "capillary_bucket"),
+    "cutting_edge": ("Cutting Edge", "cutting_edge"),
+    "loose_piece": ("Loose Piece", "loose_piece"),
     "hive_core": ("Hive Core", None),
     "crackling_dust": ("Crackling Dust", "dust_crystal"),
     "riftiron_dust": ("Riftiron Dust", "dust_riftiron"),
@@ -516,6 +529,44 @@ ITEM_GLYPHS = {
         "......mmmm......",
         "................",
     ]),
+    # A blade's edge, its inner lines lit.
+    "cutting_edge": ({"d": (40, 46, 56, 255), "m": (104, 114, 128, 255), "l": (196, 210, 222, 255), "w": (240, 250, 255, 255), "c": (90, 226, 255, 255)}, [
+        "................",
+        "............dd..",
+        "...........dlwd.",
+        "..........dlwwd.",
+        ".........dmlwd..",
+        "........dmcwd...",
+        ".......dmclwd...",
+        "......dmcmwd....",
+        ".....dmcmlwd....",
+        "....dmcmmwd.....",
+        "...dmcmmlwd.....",
+        "..dmccmlwd......",
+        "..dmmmlwd.......",
+        "...ddllwd.......",
+        ".....dddd.......",
+        "................",
+    ]),
+    # A small cube that came loose, with a few sparks.
+    "loose_piece": ({"d": (40, 46, 56, 255), "m": (104, 114, 128, 255), "l": (176, 190, 204, 255), "k": (72, 80, 92, 255), "c": (90, 226, 255, 255)}, [
+        "................",
+        "..c..........c..",
+        "......dddd......",
+        "....ddllllddc...",
+        "...dllllllllld..",
+        "...dmdllllddkd..",
+        "...dmmmddkkkkd..",
+        "...dmmmmkkkkkd..",
+        "...dmcmmkkckkd..",
+        "...dmmmmkkkkkd..",
+        "...dmmmmkkkkkd..",
+        "....ddmmkkkdd...",
+        ".c....ddddd...c.",
+        "................",
+        "....c......c....",
+        "................",
+    ]),
     # A bucket with red veins running up it.
     "capillary_bucket": ({"d": (52, 54, 60, 255), "m": (120, 126, 136, 255), "l": (190, 196, 206, 255), "i": (30, 32, 38, 255), "r": (230, 80, 90, 255), "p": (150, 40, 52, 255)}, [
         "................",
@@ -628,6 +679,42 @@ LANG = {
     "femtocraft.configuration.section.femtocraft.client.toml.title": "Display",
     "femtocraft.configuration.in_world_indicators": "In-world indicators",
     "femtocraft.configuration.in_world_indicators.tooltip": "Show what a nanite host sees floating in the world, such as the inside of an item on an integration bench. If off, screens show it instead.",
+    # AI-DESIGN: arts-grid
+    "message.femtocraft.pit.empty": "Use an iron ingot on it to lay out a cutting edge",
+    "message.femtocraft.pit.look": "Look at the grid or the row of microstructures, and use",
+    "pit.femtocraft.cutting_edge": "Cutting Edge",
+    "pit.femtocraft.piece.filaments": "Connect nodes to the core. Loose ends spark and knock pieces out.",
+    "pit.femtocraft.piece.mesh": "Never moves. Braces capillaries and boxes in gel.",
+    "pit.femtocraft.piece.gel": "Creeps into empty spots next to it.",
+    "pit.femtocraft.piece.capillaries": "Burst and spill unless mesh is next to them.",
+    "pit.femtocraft.piece.grains": "Grow, and push a neighbour out if no spot next to them is empty.",
+    "pit.femtocraft.say.risk.filaments": "Loose end: will spark",
+    "pit.femtocraft.say.risk.gel": "Has room to creep",
+    "pit.femtocraft.say.risk.capillaries": "Needs mesh next to it: will burst",
+    "pit.femtocraft.say.risk.grains": "No room to grow: will push something out",
+    "pit.femtocraft.say.choose": "Use to build with it",
+    "pit.femtocraft.say.add": "Use to build %s here",
+    "pit.femtocraft.say.put_back": "Use to push the loose %s in here",
+    "pit.femtocraft.say.building": "Being built: %s / %s",
+    "pit.femtocraft.say.pick_up": "Use to lift it, then use an empty spot to slide it there",
+    "pit.femtocraft.say.put_down": "Use to put it down",
+    "pit.femtocraft.say.slide": "Use to slide it here",
+    "pit.femtocraft.say.no_way": "Nothing empty leads here",
+    "pit.femtocraft.say.remove": "Sneak and use to sink it for good",
+    "pit.femtocraft.say.press": "Use to press it down!",
+    "pit.femtocraft.say.fused": "Fused",
+    "pit.femtocraft.say.node": "Node: wants %s next to it",
+    "pit.femtocraft.say.awake": "Awake",
+    "pit.femtocraft.say.wants": "Connected, but still without what it wants",
+    "pit.femtocraft.say.unlinked": "Connect it to the core with filaments",
+    "pit.femtocraft.say.nothing_awake": "No node is awake yet",
+    "pit.femtocraft.say.still_building": "Not everything is built yet",
+    "pit.femtocraft.say.run": "Use to fuse it: %s of %s nodes awake",
+    "pit.femtocraft.say.running": "Fusing: %s / %s",
+    "pit.femtocraft.say.clear": "Sneak and use to give it up",
+    "item.femtocraft.loose_piece.of": "Loose %s",
+    "tooltip.femtocraft.loose_piece": "Push it back into the gap in the lattice pit",
+    "tooltip.femtocraft.part.awake": "Nodes awake: %s",
     "message.femtocraft.bench.empty": "Lay a pickaxe on it to work on what is inside",
     "message.femtocraft.lattice.unknown": "The nanites cannot find a way in: research Nanite Arts",
     "message.femtocraft.lattice.shattered": "Too much at once: your %s shattered",
@@ -712,6 +799,7 @@ LANG = {
     "fluid.femtocraft.gritty_slurry": "Gritty Slurry",
     "multiblock.femtocraft.germination_chamber": "Germination Chamber",
     "multiblock.femtocraft.integration_bench": "Integration Bench",
+    "multiblock.femtocraft.lattice_pit": "Lattice Pit",
     "multiblock.femtocraft.crystal_focusing_chamber": "Crystal Focusing Chamber",
     "multiblock.femtocraft.item_vault": "Item Vault",
     "multiblock.femtocraft.fluid_reservoir": "Fluid Reservoir",
@@ -725,6 +813,11 @@ LANG = {
     "block.femtocraft.power_pedestal.tooltip.conduits": "Conduits attach to its top and bottom",
     "block.femtocraft.power_sink.tooltip": "Draws wireless power into the wired network",
     "block.femtocraft.power_sink.tooltip.conduits": "Conduits attach to its bottom",
+    "block.femtocraft.orbital_equalizer.tooltip": "Evens out wired and wireless power, keeping itself half charged",
+    "block.femtocraft.orbital_equalizer.tooltip.conduits": "Conduits attach to every side",
+    "gui.femtocraft.orbital_equalizer.to_wired": "Wireless to wired: %s DE/t",
+    "gui.femtocraft.orbital_equalizer.to_wireless": "Wired to wireless: %s DE/t",
+    "gui.femtocraft.orbital_equalizer.balanced": "Balanced",
     "tooltip.femtocraft.contents.power": "Power: %s / %s DE",
     "multiblock.femtocraft.archive": "Archive",
     "archive.femtocraft.contact.title": "WE ARE THE ARCHIVE",
@@ -1117,6 +1210,7 @@ RECIPES = {
     # The alpha's pattern (batteries and tempered titanium).
     "power_pedestal": shaped(["SRS", " M ", "SCS"], {"S": f"{NS}:riftiron_ingot_devoid", "R": f"{NS}:energy_regulator", "M": f"{NS}:crystal_mount", "C": f"{NS}:power_conduit_crystal"}, f"{NS}:power_pedestal"),
     "power_sink": shaped(["SMS", "R R", "SCS"], {"S": f"{NS}:riftiron_ingot_devoid", "R": f"{NS}:energy_regulator", "M": f"{NS}:crystal_mount", "C": f"{NS}:power_conduit_crystal"}, f"{NS}:power_sink"),
+    "orbital_equalizer": shaped(["PSP", "MLM", "PDP"], {"P": f"{NS}:phasemetal_ingot_devoid", "S": f"{NS}:power_sink", "M": f"{NS}:micro_cube", "L": f"{NS}:micro_logic_core", "D": f"{NS}:power_pedestal"}, f"{NS}:orbital_equalizer"),
     "micro_cube": shaped(["BTB", "TBT", "BTB"], {"B": f"{NS}:crystal_battery", "T": f"{NS}:riftiron_ingot_devoid"}, f"{NS}:micro_cube"),
     "codex": shapeless(["minecraft:book", f"{NS}:crackling_dust"], f"{NS}:codex"),
     "hive_core_shell": shaped([" S ", "NDN", " S "], {"S": f"{NS}:nanoweave_sheet", "N": f"{NS}:nano_channel", "D": f"{NS}:crackling_dust"}, f"{NS}:hive_core_shell"),
@@ -1221,7 +1315,8 @@ def part_models():
     models = {name: obj_model(obj, textures, show(obj, groups)) for name, (obj, textures, groups) in parts.items()}
     for facing in ("north", "east", "south", "west"):
         models[f"machine_lights_{facing}"] = machine_lights_model(facing)
-    models["micro_cube_lights"] = cube_model(cube_lights(MICRO_CUBE_FACES, 0.01), "micro_cube")
+    for name in LIT_CUBES:
+        models[f"{name}_lights"] = cube_model(cube_lights(lit_cube_faces(name), 0.01), name)
     for cell in range(27):
         if nano_cube_cell(cell):
             models[f"nano_cube_lights_{cell}"] = cube_model(cube_lights(nano_cube_cell(cell), 0.01), "nano_cube_port")
@@ -1231,7 +1326,7 @@ def part_models():
 # Block items whose item model is not the block model.
 # The frame's and mount's block models leave their renderers' parts out, so their items show the whole thing.
 ITEM_MODELS = {"crystal_cluster": "crystal_cluster_full", "frame": "frame_full", "crystal_mount": "crystal_mount_item",
-               "micro_cube": "micro_cube_item", "power_pedestal": "power_pedestal_item", "power_sink": "power_sink_item"}
+               **{name: f"{name}_item" for name in LIT_CUBES}, "power_pedestal": "power_pedestal_item", "power_sink": "power_sink_item"}
 
 # Machines with lights (DECISIONS D32): a colour effect drawn by their block entity renderer
 # (client/FemtoRenderers.MachineLightsRenderer), so the block model leaves the colour layer out and the item has its own.
@@ -1277,8 +1372,8 @@ def extra_models(name, kind):
     k = kind[0]
     if k == "machine" and name in LIT_MACHINES:
         return {ITEM_MODELS[name]: machine_model(kind[1])}
-    if k == "micro_cube":
-        return {ITEM_MODELS[name]: cube_model(cube_base(MICRO_CUBE_FACES) + cube_lights(MICRO_CUBE_FACES, 0.05), "micro_cube")}
+    if k == "lit_cube":
+        return {ITEM_MODELS[name]: cube_model(cube_base(lit_cube_faces(name)) + cube_lights(lit_cube_faces(name), 0.05), name)}
     if k == "nano_cube":
         return {f"{name}_{cell}": cube_model(cube_base(nano_cube_cell(cell)), "nano_cube_port") if nano_cube_cell(cell)
                 else {"textures": {"particle": tex("nano_cube_port")}} for cell in range(27)}
@@ -1299,6 +1394,8 @@ def extra_models(name, kind):
         return {f"{name}_{part}": block_model(name, ("boxes", kind[1], boxes)) for part, boxes in kind[2].items()}
     if k == "bench":
         return {f"{name}_{part}": block_model(name, ("boxes", kind[1], boxes)) for part, boxes in kind[2].items() if part != "middle"}
+    if k == "pit":
+        return {f"{name}_floor": block_model(name, ("boxes", kind[1], kind[2]["floor"]))}
     if k == "chamber_obj":
         # Blocks other than the home block draw nothing; the home block's model covers the whole chamber.
         return {f"{name}_part": {"textures": {"particle": obj_tex(kind[1])}}, **chamber_facings(name, kind)}
@@ -1403,8 +1500,8 @@ def block_model(name, kind):
     k = kind[0]
     if k == "arcing_horn":
         return arcing_horn()
-    if k == "micro_cube":
-        return cube_model(cube_base(MICRO_CUBE_FACES), "micro_cube")
+    if k == "lit_cube":
+        return cube_model(cube_base(lit_cube_faces(name)), name)
     if k == "nano_cube":
         # The whole cube, a third as big: what its item shows.
         elements = []
@@ -1476,6 +1573,8 @@ def block_model(name, kind):
         return block_model(name, ("boxes", kind[1], [box for part, boxes in kind[2].items() if "_joined" not in part for box in boxes]))
     if k == "bench":
         return block_model(name, ("boxes", kind[1], kind[2]["middle"]))
+    if k == "pit":
+        return block_model(name, ("boxes", kind[1], kind[2]["rim"]))
     if k == "boxes":
         def faces(sides):
             return {d: {"texture": f"#{sides.get(d, sides['*'])}"} for d in ["north", "south", "east", "west", "up", "down"]}
@@ -1506,6 +1605,8 @@ def blockstate(name, kind):
     if kind[0] == "bench":
         turns = {0: ("corner", 0), 1: ("edge", 0), 2: ("corner", 90), 3: ("edge", 270), 4: ("middle", 0), 5: ("edge", 90), 6: ("corner", 270), 7: ("edge", 180), 8: ("corner", 180)}
         return {"variants": {f"column={c}": {"model": m if part == "middle" else f"{m}_{part}", **({"y": y} if y else {})} for c, (part, y) in turns.items()}}
+    if kind[0] == "pit":
+        return {"variants": {"floor=true": {"model": f"{m}_floor"}, "floor=false": {"model": m}}}
     if kind[0] == "drawers":
         return {"multipart": [
             {"when": {"facing": f, **({} if part == "body" else {f"joined_{part.split('_')[0]}": "true" if "_joined" in part else "false"})}, "apply": {"model": f"{m}_{part}", **({"y": y} if y else {})}}
@@ -1538,6 +1639,7 @@ ITEM_TINTS = {
     "nano_cube": 0xFF22C326,
     "power_pedestal": 0xFF33CCFF,
     "power_sink": 0xFF33CCFF,
+    "orbital_equalizer": 0xFF33CCFF,
     "glow_stick": 0xFFFFE0C0,
     "hive": 0xFF5AE6FF,
     "crystal_cluster": 0xFF73E6FF,

@@ -160,6 +160,10 @@ object DevShowcase {
         // 77: choosing what a frame builds; 78: the list scrolled to its end and the last one clicked
         Vec3(9.0, 4.5, -9.0) to Vec3(9.0, 1.0, 2.0),
         Vec3(9.0, 4.5, -9.0) to Vec3(9.0, 1.0, 2.0),
+        // 79: the Orbital Equalizer (D33) between a cube on wires and a crystal mount, feeding a furnace; 80: its screen; 81: as an item, in a frame
+        Vec3(37.0, 3.3, -32.2) to Vec3(37.0, 0.4, -37.0),
+        Vec3(37.0, 3.3, -32.2) to Vec3(37.0, 0.4, -37.0),
+        Vec3(37.5, 1.6, -18.2) to Vec3(37.5, 1.5, -16.0),
     )
 
     /** Views apart from the others, by number, so that adding to [VIEWS] does not move them. */
@@ -169,7 +173,8 @@ object DevShowcase {
         // 80: nanite arts (D30): an integration under way; 81: the basin close up, with something it dissolves and
         // something the team does not know; 82: the table's screen during the run; 83: with the next one ready, showing its risk;
         // 84: an integration bench with an open pickaxe; 85: its screen; 86: a wall of drawers with its port;
-        // 87: the open pickaxe's inside floating over the bench, one node looked at
+        // 87: the open pickaxe's inside floating over the bench, one node looked at; 88: a lattice pit being laid out;
+        // 89: its run, with things going wrong
         Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
         Vec3(1.2, 2.2, -30.6) to Vec3(.5, 0.6, -32.5),
         Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
@@ -178,6 +183,8 @@ object DevShowcase {
         Vec3(11.8, 3.0, -34.2) to Vec3(9.5, 0.9, -38.5),
         Vec3(-1.2, 2.2, -34.6) to Vec3(-.8, 1.3, -39.5),
         Vec3(9.5, 1.7, -35.4) to Vec3(9.5, 2.84, -38.5),
+        Vec3(18.5, 2.6, -35.2) to Vec3(18.64, 0.5, -38.5),
+        Vec3(16.0, 3.0, -35.4) to Vec3(18.2, 0.3, -38.0),
     )
 
     private fun camera(view: Int): Pair<Vec3, Vec3>? = VIEWS.getOrNull(view) ?: ARTS_VIEWS.getOrNull(view - ARTS_VIEW)
@@ -237,6 +244,9 @@ object DevShowcase {
 
     /** The frame's multiblock selection, then scrolled down. */
     const val SELECTION_VIEW = 77
+
+    /** The first view of the Orbital Equalizer. */
+    const val EQUALIZER_VIEW = 79
 
     /** The colour tab (D32) and machines with their lights set. */
     const val LIGHTS_VIEW = 38
@@ -386,12 +396,13 @@ object DevShowcase {
         if (view >= ARCS_VIEW) arcViews(p, level, view, viewTicks)
         if (view in PLACING_VIEW until CUBES_VIEW && viewTicks == 1) placingViews(p, level, view)
         if (view in GATES_VIEW until SELECTION_VIEW) gateViews(p, level, view, viewTicks)
-        if (view in SELECTION_VIEW until VIEWS.size && viewTicks == 1) {
+        if (view in SELECTION_VIEW until EQUALIZER_VIEW && viewTicks == 1) {
             p.closeContainer()
             p.setGameMode(GameType.SPECTATOR)
             p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, FrameItem.withSelection(net.minecraft.world.item.ItemStack(IndustryContent.FRAME_ITEM.get()), FrameMultiblocks.GERMINATION_CHAMBER.id))
         }
-        if (view in SELECTION_VIEW until VIEWS.size && viewTicks == MENU_DELAY) FrameItem.openSelection(p)
+        if (view in SELECTION_VIEW until EQUALIZER_VIEW && viewTicks == MENU_DELAY) FrameItem.openSelection(p)
+        if (view in EQUALIZER_VIEW until VIEWS.size) equalizerViews(p, level, view, viewTicks)
         if (view in CUBES_VIEW until GATES_VIEW) cubeViews(p, level, view, viewTicks)
         if ((ticks - BUILD_AT) % VIEW_TICKS != 0) return
         if (camera(view) == null) {
@@ -848,6 +859,27 @@ object DevShowcase {
         }
     }
 
+    /** An Orbital Equalizer on a conduit from a Micro Cube, with a crystal mount and a furnace near it. */
+    private fun equalizerViews(p: ServerPlayer, level: ServerLevel, view: Int, t: Int) {
+        val at = BASE.offset(37, 0, -37)
+        fun module(at: BlockPos) = level.getBlockEntity(at) as? com.itszuvalex.itszulib.api.adapters.IBlockEntity
+        if (t == 1) p.closeContainer()
+        if (view == EQUALIZER_VIEW && t == 1) {
+            p.setGameMode(GameType.SPECTATOR)
+            for (x in 31..46) for (z in -42..-29) for (y in -1..5) level.setBlockAndUpdate(BASE.offset(x, y, z), (if (y < 0) Blocks.SMOOTH_STONE else Blocks.AIR).defaultBlockState())
+            level.setBlockAndUpdate(at.west(), PowerContent.POWER_CONDUIT.get().defaultBlockState())
+            level.setBlockAndUpdate(at.west(2), PowerContent.MICRO_CUBE.get().defaultBlockState())
+            level.setBlockAndUpdate(at, PowerContent.ORBITAL_EQUALIZER.get().defaultBlockState())
+            (module(at.west(2)) as com.itszuvalex.femtocraft.power.PowerCube).battery.setStorage(40_000.0)
+            (module(at) as com.itszuvalex.femtocraft.power.OrbitalEqualizerBlockEntity).battery.setStorage(com.itszuvalex.femtocraft.power.OrbitalEqualizerBlockEntity.TARGET)
+            level.setBlockAndUpdate(at.offset(2, 0, -3), PowerContent.CRYSTAL_MOUNT.get().defaultBlockState())
+            mountCrystal(level, at.offset(2, 0, -3), 0xFF40C0)
+            level.setBlockAndUpdate(at.offset(3, 0, 0), com.itszuvalex.femtocraft.industry.IndustryContent.NANO_FURNACE.get().defaultBlockState())
+        }
+        if (view == EQUALIZER_VIEW + 1 && t == MENU_DELAY) module(at)?.getModule(com.itszuvalex.itszulib.api.Modules.MENU, null)?.let { p.openMenu(it, it.menuPos()) }
+        if (view == EQUALIZER_VIEW + 2 && t == 1) framed(level, listOf(PowerContent.ORBITAL_EQUALIZER.get().asItem()))
+    }
+
     private fun look(p: ServerPlayer, view: Int) {
         val (eye, target) = camera(view) ?: return
         val from = Vec3.atLowerCornerOf(BASE).add(eye)
@@ -973,6 +1005,24 @@ object DevShowcase {
         }
         if (view == ARTS_VIEW + 5 && t == MENU_DELAY) (level.getBlockEntity(bench) as? com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity)?.let { be ->
             be.getModule(com.itszuvalex.itszulib.api.Modules.MENU, null)?.let { p.openMenu(it, it.menuPos()) }
+        }
+        val pit = at(16, 0, -41)
+        fun pit() = level.getBlockEntity(pit) as? com.itszuvalex.femtocraft.arts.LatticePitBlockEntity
+        if (view in ARTS_VIEW + 8..ARTS_VIEW + 9) {
+            if (t == 1 && pit() == null) {
+                FrameMultiblocks.LATTICE_PIT.formAt(level, pit)
+                level.setBlockAndUpdate(at(18, 0, -42), arts.DRAWERS.get().defaultBlockState())
+                level.setBlockAndUpdate(at(19, 0, -42), arts.DRAWER_PORT.get().defaultBlockState())
+                (level.getBlockEntity(at(18, 0, -42)) as? com.itszuvalex.femtocraft.arts.DrawersBlockEntity)?.tanks?.zip(listOf("mineral_mesh", "crystal_grains", "conductive_filaments", "capillaries"))
+                    ?.forEach { (tank, kind) -> tank.fill(id(kind), 60) }
+            }
+            val grid = com.itszuvalex.femtocraft.arts.Grids.CUTTING_EDGE
+            if (t == 10) pit()?.start(p, grid)
+            // Laid out badly on purpose: some of it has reason to go wrong.
+            val sketch = com.itszuvalex.femtocraft.arts.Grids.CUTTING_EDGE_SOLVED.entries.sortedBy { it.key }
+            if (t in 15..15 + sketch.size) sketch.getOrNull(t - 15)?.let { (spot, kind) -> if (view == ARTS_VIEW + 8 || kind != com.itszuvalex.femtocraft.arts.PieceKind.MESH) pit()?.add(p, spot, kind) }
+            if (view == ARTS_VIEW + 8 && t == 185) pit()?.add(p, 44, com.itszuvalex.femtocraft.arts.PieceKind.GRAINS)
+            if (view == ARTS_VIEW + 9 && t == 60) pit()?.run()
         }
         if (view in ARTS_VIEW + 2..ARTS_VIEW + 3 && t == MENU_DELAY) table()?.let { be ->
             if (view == ARTS_VIEW + 3) {

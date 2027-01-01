@@ -14,7 +14,17 @@ import com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity
 import com.itszuvalex.femtocraft.arts.IntegrationTableBlockEntity
 import com.itszuvalex.femtocraft.arts.Added
 import com.itszuvalex.femtocraft.arts.Integrations
+import com.itszuvalex.femtocraft.arts.GridState
+import com.itszuvalex.femtocraft.arts.Grids
 import com.itszuvalex.femtocraft.arts.Lattice
+import com.itszuvalex.femtocraft.arts.LatticePitBlock
+import com.itszuvalex.femtocraft.arts.LatticePitBlockEntity
+import com.itszuvalex.femtocraft.arts.LoosePieceItem
+import com.itszuvalex.femtocraft.arts.PartMake
+import com.itszuvalex.femtocraft.arts.Piece
+import com.itszuvalex.femtocraft.arts.PieceKind
+import com.itszuvalex.femtocraft.arts.PitAction
+import com.itszuvalex.femtocraft.arts.PitHands
 import com.itszuvalex.femtocraft.arts.LatticeState
 import com.itszuvalex.femtocraft.arts.Lattices
 import com.itszuvalex.femtocraft.arts.Strain
@@ -102,6 +112,8 @@ object ArtsGameTests {
         DevGameTests.test("steady_table_never_slips", body = ::steady)
         DevGameTests.test("integration_goes_on_after_a_reload", body = ::reloads)
         DevGameTests.test("weave_is_added_once_and_keeps_the_item", body = ::weaves)
+        DevGameTests.test("lattice_pit_builds_a_part", body = ::pitBuilds)
+        DevGameTests.test("lattice_pit_by_hand", body = ::pitByHand)
         DevGameTests.test("integration_bench_holds_an_item", body = ::benchHolds)
         DevGameTests.test("pickaxe_is_opened_worked_on_and_closed", body = ::lattice)
         DevGameTests.test("rushing_a_lattice_leaves_flaws_then_shatters_it", body = ::rushes)
@@ -680,6 +692,89 @@ object ArtsGameTests {
             helper.place<NaniteRepositoryBlockEntity>(at, LogisticsContent.NANITE_REPOSITORY.get()).also { it.naniteTank.fill(NaniteStack(archetype, 50), true) }
         }
         return drawers to tanks
+    }
+
+    private val PIT = BlockPos(3, 1, 0)
+
+    /** A pit, seen from a block that is not its home, next to drawers with [each] of every kind. */
+    private fun pit(helper: GameTestHelper, each: Int = 64): LatticePitBlockEntity {
+        FrameMultiblocks.LATTICE_PIT.formAt(helper.level, helper.absolutePos(PIT))
+        val drawers = (1..2).map { helper.place<DrawersBlockEntity>(BlockPos(1, 1, it), ArtsContent.DRAWERS.get()) }
+        PieceKind.entries.forEachIndexed { i, kind -> drawers[i / 4].tanks[i % 4].fill(kind.microstructure, each) }
+        helper.setBlock(BlockPos(1, 2, 1), ArtsContent.DRAWER_PORT.get())
+        return helper.getBlockEntity(PIT.offset(4, 0, 4), LatticePitBlockEntity::class.java)
+    }
+
+    private fun items(helper: GameTestHelper) =
+        helper.level.getEntitiesOfClass(ItemEntity::class.java, net.minecraft.world.phys.AABB(helper.absolutePos(PIT)).inflate(7.0)).map { it.item }
+
+    /** From iron to a part, laid out without a flaw, paid for from the drawers. */
+    private fun pitBuilds(helper: GameTestHelper) {
+        val (player, team) = host(helper)
+        val pit = pit(helper)
+        helper.assertTrue(helper.getBlockState(PIT.offset(1, 0, 3)).getValue(LatticePitBlock.FLOOR) && !helper.getBlockState(PIT.offset(0, 0, 3)).getValue(LatticePitBlock.FLOOR), "a floor inside a rim")
+        helper.assertFalse(pit.start(player, Grids.CUTTING_EDGE), "not before nanite arts")
+        TechTree.unlock(helper.level.server, team, ARTS)
+        helper.assertTrue(pit.start(player, Grids.CUTTING_EDGE) && !pit.start(player, Grids.CUTTING_EDGE), "laid out once")
+        helper.assertValueEqual(pit.home()!!.available[PieceKind.GEL.microstructure] ?: 0, 64, "what clients are told there is")
+        for ((spot, kind) in Grids.CUTTING_EDGE_SOLVED) helper.assertTrue(pit.add(player, spot, kind), "a piece at $spot")
+        helper.assertFalse(pit.run(), "not before it is built")
+        repeat(Piece.COST) { helper.assertTrue(pit.build(), "units come") }
+        helper.assertFalse(pit.build(), "nothing more to bring")
+        helper.assertValueEqual(pit.home()!!.available[PieceKind.GEL.microstructure] ?: 0, 64 - Piece.COST, "gel left")
+        val saved = pit.grid()!!
+        val ops = com.mojang.serialization.JsonOps.INSTANCE
+        helper.assertTrue(pit.run(), "it starts")
+        val running = pit.grid()!!
+        for (state in listOf(saved, running)) helper.assertValueEqual(GridState.CODEC.parse(ops, GridState.CODEC.encodeStart(ops, state).getOrThrow()).getOrThrow(), state, "saved and loaded")
+        var beats = 0
+        while (pit.grid() != null && beats++ < 200) pit.beat { 0 }
+        val part = items(helper).single { it.`is`(ArtsContent.CUTTING_EDGE.get()) }
+        helper.assertValueEqual(part.get(PartMake.COMPONENT.get())!!.awake, 3, "nodes awake")
+        helper.assertValueEqual(items(helper).count { it.`is`(ArtsContent.LOOSE_PIECE.get()) }, 0, "pieces thrown out")
+        leave(helper, player)
+        helper.succeed()
+    }
+
+    /** What clicks in the world ask for: moving, a piece knocked out and pushed back in, giving up, breaking. */
+    private fun pitByHand(helper: GameTestHelper) {
+        val (player, team) = host(helper)
+        TechTree.unlock(helper.level.server, team, ARTS)
+        val pit = pit(helper)
+        val home = helper.absolutePos(PIT)
+        player.snapTo(pit.center().add(0.0, 1.0, 2.0))
+        fun act(action: PitAction, spot: Int = 0, other: Int = 0) = PitHands.act(player, home, action, spot, other)
+        helper.assertFalse(act(PitAction.ADD, 0), "nothing laid out")
+        pit.start(player, Grids.CUTTING_EDGE)
+        helper.assertTrue(act(PitAction.ADD, 48, PieceKind.MESH.ordinal) && act(PitAction.SLIDE, 48, 41) && act(PitAction.REMOVE, 41), "added, slid, removed")
+        helper.assertFalse(act(PitAction.ADD, 0, 99) || act(PitAction.ADD, 999, 0) || act(PitAction.SLIDE, 3, -4), "nonsense")
+        val near = player.position()
+        player.snapTo(near.add(0.0, 0.0, 12.0))
+        helper.assertFalse(act(PitAction.ADD, 0, 0), "out of reach")
+        player.snapTo(near)
+
+        // One loose filament, at the end of the order: with nobody pressing it, it knocks something out.
+        for ((spot, kind) in Grids.CUTTING_EDGE_SOLVED + (48 to PieceKind.FILAMENTS)) pit.add(player, spot, kind)
+        repeat(Piece.COST) { pit.build() }
+        helper.assertTrue(act(PitAction.RUN), "it starts")
+        var beats = 0
+        while (pit.grid()!!.run!!.trouble == null && beats++ < 50) pit.beat { 0 }
+        helper.assertTrue(act(PitAction.PRESS, 48) && pit.grid()!!.run!!.trouble == null, "pressed in time")
+        beats = 0
+        while (items(helper).none { it.`is`(ArtsContent.LOOSE_PIECE.get()) } && beats++ < 50) pit.beat { 0 }
+        val loose = items(helper).single { it.`is`(ArtsContent.LOOSE_PIECE.get()) }
+        helper.assertValueEqual(loose.get(LoosePieceItem.KIND.get())!!, PieceKind.FILAMENTS, "what flew out")
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, loose.copy())
+        helper.assertTrue(act(PitAction.ADD, 48, PieceKind.GEL.ordinal), "pushed back in")
+        helper.assertTrue(pit.grid()!!.pieces.getValue(48).isBuiltAs(PieceKind.FILAMENTS) && player.mainHandItem.isEmpty, "the loose piece itself, out of the hand")
+        helper.assertTrue(act(PitAction.CLEAR) && pit.grid() == null, "given up")
+        helper.assertTrue(player.inventory.countItem(Items.IRON_INGOT) == 1, "the iron comes back")
+        pit.start(player, Grids.CUTTING_EDGE)
+        helper.level.destroyBlock(helper.absolutePos(PIT.offset(2, 0, 4)), false)
+        helper.assertBlockPresent(Blocks.AIR, PIT)
+        helper.assertValueEqual(items(helper).count { it.`is`(Items.IRON_INGOT) }, 1, "iron dropped by breaking it")
+        leave(helper, player)
+        helper.succeed()
     }
 
     /** What clicks in the world ask for, which the server checks again. */

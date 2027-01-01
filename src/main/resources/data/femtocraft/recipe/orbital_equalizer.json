@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PSP",
+    "MLM",
+    "PDP"
+  ],
+  "key": {
+    "P": "femtocraft:phasemetal_ingot_devoid",
+    "S": "femtocraft:power_sink",
+    "M": "femtocraft:micro_cube",
+    "L": "femtocraft:micro_logic_core",
+    "D": "femtocraft:power_pedestal"
+  },
+  "result": {
+    "id": "femtocraft:orbital_equalizer",
+    "count": 1
+  }
+}

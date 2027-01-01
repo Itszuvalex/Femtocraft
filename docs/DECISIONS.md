@@ -1078,7 +1078,7 @@ a consumer on one network and a producer on the other, with one small battery (2
   any, and generators are emptied before a gate gives any. They do draw on storage: a sink empties crystals and storage
   arrays into the wires, a pedestal empties power cubes into the wireless network.
 - A pedestal and a sink between the same two networks pass power round without making or losing any. That is wasteful to
-  look at but harmless; the balancing block below is the answer to wanting both ways.
+  look at but harmless; the Orbital Equalizer below is the answer to wanting both ways.
 - **Conduits attach to their plates** only: the pedestal's top and bottom, the sink's bottom. An arm to an open side would
   end in the air.
 - **Models** are v3's `power_pedestal` and `power_sink`, made for other blocks it never finished: placeholders, to be
@@ -1086,4 +1086,25 @@ a consumer on one network and a producer on the other, with one small battery (2
   guide lines of its UV map: `gen_obj.py` fills those of its cage from the texels beside them, and draws its sphere and
   rings in grey, as light. Which model is which gate, and the numbers and recipes, are proposed.
 
-**Not built yet** (maintainer's plan): a much more expensive block that balances the two networks, kept near half charge.
+**Orbital Equalizer** (`power/OrbitalEqualizer.kt`): one much more expensive block that evens out the two networks,
+kept at about half charge (maintainer). The name and texture are those of the 1.7.10 alpha's Orbital Equalizer, which did
+the same between its Micro and Nano power levels (`art/power_cubes/BlockOrbitalEqualizer.png`, split into base and light
+like the cubes').
+
+- **To the wireless network** it is a full node, like the gates, and a storage (maintainer): it gives when machines run
+  short and takes the surplus.
+- **To the wires** it is a consumer for what it lacks to half, and a producer for what it holds over half
+  (`BalancedBattery`). So a wireless shortage is paid by wired generators and cubes, and a wireless surplus goes to wired
+  machines and cubes. At half it neither gives nor takes, so unlike a pedestal and a sink it never passes power round.
+- **When the wires run short** it also draws on wireless storage, which as a storage it could not (storage never fills
+  storage): up to what wired machines lack and the wireless network can spare once its own machines have theirs
+  (`IWirelessPowerStorageNode.draw`). The maintainer's "acts as a balancer between the networks" is read as covering this.
+- **It goes last** on both sides, as the gates do, so each network uses its own generators and storage first. Gates and
+  equalizers are not counted when a network's shortage is measured (`PowerBalance`), so they never answer each other.
+- Without a machine in need nothing moves: full cubes do not fill empty crystals, nor the reverse. Surplus is not quite
+  symmetric, which follows from being a storage: wireless generators' surplus fills cubes, but wired generators' surplus
+  does not fill crystals (a Power Pedestal does that).
+- Conduits attach to every side, and it has the colour tab. A new one is empty, and the wires fill it to half first. Its
+  power is lost when it is broken, as the gates' is.
+- **Placeholders**: it holds 20,000 and passes up to 1,000 a tick (a gate: 2,000 and 200). The recipe takes both gates, two
+  Micro Cubes, a Micro Logic Core and four Phasemetal ingots. No research is needed.

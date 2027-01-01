@@ -26,18 +26,19 @@ table and the marks differ. To see one, search for its mark.
 | `arts-items` | The six integrations and their costs: Capillary Bucket, Wary Lantern, hive core shell, self-mending, wall grip, luminous eyes | That results are magical items, armour and tools, or make other things such as hive cores easier |
 | `arts-technology` | The Nanite Arts technology and its place in the tree | |
 | `arts-lattice` | The first draft of the open, modify, close puzzle: its nodes, numbers, room, infusing speed and haste, what holding it open costs (nanites, how many, heat, closing itself, crystals sparing them), flaws and text, and the swift and keen edges | That it is a puzzle inside the item with nodes like a tech tree, that rushing or closing badly is how it fails (flaws rather than losing the item), and that the same item always has the same tree |
+| `arts-grid` | The pit's first grid, how each microstructure misbehaves, what its nodes want, every time and cost of building and running it, and its text | A grid with nodes, laid out in an open pit with piston sounds and movement; first arranging, then a run that has to be kept alive |
 | `core-eating` | What eating a core gives back | Eating a core to recycle it |
 | `host-body` | How many Archive nanites a host keeps, how fast they grow back, the hunger | The player as host of tier 0 nanites |
 | `archive-research` | The Archive's research speed, points per nanite, reach | One research focus per team |
-| `multiblock-costs` | What the Archive, integration bench, item vault, fluid reservoir, nanite vault and Nano Cube cost to build | Their being frame multiblocks (the germination chamber's cost is v3's) |
+| `multiblock-costs` | What the Archive, integration bench, lattice pit, item vault, fluid reservoir, nanite vault and Nano Cube cost to build | Their being frame multiblocks (the germination chamber's cost is v3's) |
 | `vault-sizes` | How much the three storage multiblocks hold | |
 | `computation` | FLOPS, power and heat of the two processors, mainframe heat, FLOPS per research point | Computers turning power into FLOPS (v3), and the processors' names and textures (the alpha) |
 | `autocrafter-costs` | FLOPS and power per craft, battery | The autocrafter itself, and its buffer of 4 crafts |
 | `lightning` | Power from a lightning strike | Lightning on the charging pole; its other numbers are the alpha's, except its bigger battery |
 | `power-arcs` | Arcs between charging poles: reach, how often, how long, 15 times the poles' own power, the horn on top and its name; the technology Climbing Arcs and its place in the tree (`tools/technologies.json`); that research is needed to place a horn, not to craft it | Arcs like a Jacob's ladder between two towers near each other, with a surge of power while they last; a topper or research as options |
 | `power-cubes` | How much the Micro Cube and Nano Cube hold, and how much they take or give a tick | The two cubes (the alpha's, with smaller capacities), and what the Nano Cube is built like |
-| `power-gates` | How much a gate between wired and wireless power holds and passes a tick; their names (from the file names of the v3 models they use) and which model is which gate; that conduits attach only to their plates | Two separate one-way blocks, each a full wireless node |
-| `recipes` | The wrench, and every crafting recipe from the atmospheric charging base to the hive, with the crystal power conduit the Micro Cube (in the alpha's pattern) and the two power gates | The other recipes are v3's |
+| `power-gates` | How much a gate between wired and wireless power, and the Orbital Equalizer, holds and passes a tick; the gates' names (from the file names of the v3 models they use) and which model is which gate; that conduits attach only to their plates | Two separate one-way blocks, each a full wireless node; one much more expensive block kept at half charge (the Orbital Equalizer's name and texture are the alpha's) |
+| `recipes` | The wrench, and every crafting recipe from the atmospheric charging base to the hive, with the crystal power conduit, the Micro Cube (in the alpha's pattern), the two power gates and the Orbital Equalizer | The other recipes are v3's |
 | `flavour-text` | The line a new host reads, and other descriptions and messages written since the port | "WE ARE THE ARCHIVE" (Draft 1) |
 
 ## Not sure

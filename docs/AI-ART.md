@@ -17,6 +17,8 @@ files differ.
 | `block/crystal_furnace_front.png` | Crystal Furnace front | An orange border, nothing else |
 | `block/mainframe_front.png` | Mainframe front | Glyph: a server rack |
 | `item/capillary_bucket.png` | Capillary Bucket | Glyph: a bucket with red channels |
+| `item/cutting_edge.png` | Cutting Edge | Glyph: a blade's edge with lit inner lines |
+| `item/loose_piece.png` | Loose Piece | Glyph: a small cube with sparks |
 | `item/codex.png` | Archive Codex | Flat dark blue square with a cyan border |
 | `item/crafting_template.png` | Crafting Template | Flat dark blue square with a green border |
 | `item/hive_core_heart.png` | Hive Core (the gem, tinted by its kind) | Glyph: a grey gem |
@@ -24,6 +26,7 @@ files differ.
 | `item/itemwrench.png` | Wrench | A grey border, nothing else |
 | `models/block/atmospheric_arcing_horn.json` (a model, no PNG; `arcing_horn()` in `tools/gen_assets.py`) | Atmospheric Arcing Horn | Four rods leaning out from a stub, in the capacitor's and coil's textures. The maintainer dislikes the shape and the name (2026-12-31) |
 | `models/block/integration_bench*.json` (models, no PNG; `integration_bench` in `tools/gen_assets.py`) | Integration Bench | A black table over nine blocks in nanoweave and substrate textures, amethyst studs and plate |
+| `models/block/lattice_pit*.json` (models, no PNG; `lattice_pit` in `tools/gen_assets.py`) | Lattice Pit | A nanoweave rim around a low substrate floor; its pieces are vanilla blocks drawn small (`PieceKind`) |
 | `models/block/microstructure_drawers*.json`, `models/block/drawer_port.json`, `models/block/nanite_port.json` (models, no PNG; in `tools/gen_assets.py`) | Microstructure Drawers, Drawer Port, Nanite Port | Four dark slots in a nanoweave grid with a substrate trim; nanoweave cubes with amethyst or sea lantern plugs |
 
 ## Replacing one
@@ -51,6 +54,7 @@ and with the 1.7.10 alpha's repository (`Itszuvalex/Femtocraft-alpha-1`):
   the chip items), `block/machine_lights_*.png` (the machine colour layer grown by a pixel),
   `block/obj/germination_chamber_glass.png` (v3's colour texture made transparent), `particle/*.png` (slices of v3's
   sheet) and `models/block/obj/*.obj` (v3's models, converted by `tools/gen_obj.py`),
+  `block/orbital_equalizer*.png` (the alpha's, split into base and light),
   `block/obj/power_sink*.png` and `block/obj/power_pedestal.png` (v3's, their guide lines and holes filled, the sink's lights in grey).
 - **Looks written as code or JSON** rather than art files: screen layouts and theme colours, the box models, and effects
   drawn by renderers.
