@@ -202,11 +202,11 @@ class Grid(val id: Identifier, nodes: List<Node>, vararg rows: String) {
     private fun units(step: Step): List<Materials> = step.kind?.let { kind -> List(kind.need) { kind.unit } } ?: nodes[step.at]?.units.orEmpty()
 
     /**
-     * One beat of a run. [roll] gives a number below the one it gets; [take] brings one unit to a spot and says whether there was one.
+     * One beat of a run, in which the next [lanes] steps are worked on side by side. [roll] gives a number below the one it gets; [take] brings one unit to a spot and says whether there was one.
      * What happened goes to [tell].
      */
-    fun beat(state: GridState, roll: (Int) -> Int, take: (Materials, Int) -> Boolean, tell: (RunEvent) -> Unit): GridState {
-        var run = state.run ?: return state
+    fun beat(state: GridState, roll: (Int) -> Int, take: (Materials, Int) -> Boolean, tell: (RunEvent) -> Unit, lanes: Int = 1): GridState {
+        var run = state.run?.copy(lanes = lanes) ?: return state
         var pieces = state.pieces
         fun now() = state.copy(pieces = pieces, run = run)
 
@@ -244,25 +244,26 @@ class Grid(val id: Identifier, nodes: List<Node>, vararg rows: String) {
 
         run = run.copy(beat = run.beat + 1)
         if (run.beat % Run.SPILL == 0) pieces.filterValues { it.burst }.keys.forEach { take(PieceKind.CHANNEL.unit, it) }
-        run.left(pieces)?.let { step ->
+        for (step in run.next(pieces)) {
             val piece = pieces[step.at]
             val units = units(step)
             val stall = run.beat % Run.STALL == 0
             if (step.kind != null && piece?.kind != step.kind) {
                 // A gap holds it up, and what flows into it is lost.
-                run = run.copy(filled = 0)
+                run = run.copy(filled = run.filled - step.at)
                 if (stall) {
                     take(units.first(), step.at)
                     tell(RunEvent.Stalled(step.at))
                 }
-                return@let
+                continue
             }
-            if (piece?.burst == true) return@let
-            if (run.filled < units.size && take(units[run.filled], step.at)) run = run.copy(filled = run.filled + 1)
-            else if (run.filled < units.size && stall) tell(RunEvent.Stalled(step.at))
-            if (run.filled >= units.size) {
+            if (piece?.burst == true) continue
+            var filled = run.filled[step.at] ?: 0
+            if (filled < units.size && take(units[filled], step.at)) run = run.copy(filled = run.filled + (step.at to ++filled))
+            else if (filled < units.size && stall) tell(RunEvent.Stalled(step.at))
+            if (filled >= units.size) {
                 if (piece != null) pieces = pieces + (step.at to piece.copy(fused = true))
-                run = run.copy(filled = 0, done = run.done + step.at)
+                run = run.copy(filled = run.filled - step.at, done = run.done + step.at)
                 tell(RunEvent.Fused(step.at))
             }
         }
@@ -320,14 +321,20 @@ data class Step(val at: Int, val kind: PieceKind?) {
 }
 
 /**
- * A run under way: the [plan] is what was laid out, in the order it is filled, [done] what is, and [filled] how many units are in the next.
+ * A run under way: the [plan] is what was laid out, in the order it is filled, [done] what is, and [filled] how many units are in each
+ * of those being worked on, which are [lanes] at a time.
  * [trouble] goes wrong in [wait] beats.
  */
 data class Run(
-    val plan: List<Step>, val free: Boolean = false, val done: Set<Int> = emptySet(), val filled: Int = 0, val beat: Int = 0, val trouble: Int? = null, val wait: Int = PAUSE,
+    val plan: List<Step>, val free: Boolean = false, val done: Set<Int> = emptySet(), val filled: Map<Int, Int> = emptyMap(), val beat: Int = 0, val trouble: Int? = null, val wait: Int = PAUSE, val lanes: Int = 1,
 ) {
+    private fun isLeft(step: Step, pieces: Map<Int, Piece>) = if (step.kind == null) step.at !in done else pieces[step.at]?.fused != true
+
     /** The next to fill; null when all is done. */
-    fun left(pieces: Map<Int, Piece>): Step? = plan.firstOrNull { if (it.kind == null) it.at !in done else pieces[it.at]?.fused != true }
+    fun left(pieces: Map<Int, Piece>): Step? = plan.firstOrNull { isLeft(it, pieces) }
+
+    /** All that are being filled. */
+    fun next(pieces: Map<Int, Piece>): List<Step> = plan.asSequence().filter { isLeft(it, pieces) }.take(lanes).toList()
 
     /** How many nodes it wakes. */
     val nodes: List<Int> get() = plan.filter { it.kind == null }.map { it.at }
@@ -349,17 +356,22 @@ data class Run(
         /** Beats in which something can still be stopped. */
         const val WARNING = 5
 
+        private val FILLED: Codec<Pair<Int, Int>> = RecordCodecBuilder.create { i ->
+            i.group(ExtraCodecs.NON_NEGATIVE_INT.fieldOf("spot").forGetter { it.first }, ExtraCodecs.NON_NEGATIVE_INT.fieldOf("units").forGetter { it.second }).apply(i) { spot, units -> spot to units }
+        }
+
         @JvmField
         val CODEC: Codec<Run> = RecordCodecBuilder.create { i ->
             i.group(
                 Step.CODEC.listOf().fieldOf("steps").forGetter(Run::plan),
                 Codec.BOOL.optionalFieldOf("free", false).forGetter(Run::free),
                 Codec.INT.listOf().xmap({ it.toSet() }, { it.sorted() }).optionalFieldOf("done", emptySet()).forGetter(Run::done),
-                ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("filled", 0).forGetter(Run::filled),
+                FILLED.listOf().xmap({ it.toMap() }, { it.toList() }).optionalFieldOf("filling", emptyMap()).forGetter(Run::filled),
                 ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("beat", 0).forGetter(Run::beat),
                 ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("trouble").forGetter { Optional.ofNullable(it.trouble) },
                 ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("wait", PAUSE).forGetter(Run::wait),
-            ).apply(i) { plan, free, done, filled, beat, trouble, wait -> Run(plan, free, done, filled, beat, trouble.orElse(null), wait) }
+                ExtraCodecs.POSITIVE_INT.optionalFieldOf("lanes", 1).forGetter(Run::lanes),
+            ).apply(i) { plan, free, done, filled, beat, trouble, wait, lanes -> Run(plan, free, done, filled, beat, trouble.orElse(null), wait, lanes) }
         }
     }
 }

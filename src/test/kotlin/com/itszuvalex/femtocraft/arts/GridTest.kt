@@ -135,6 +135,19 @@ class GridTest {
     }
 
     @Test
+    fun Lanes_FillSideBySide() {
+        val started = grid.start(laid(Grids.CUTTING_EDGE_SOLVED))!!
+        fun beats(lanes: Int): Int {
+            var now = started
+            var beats = 0
+            while (now.run!!.left(now.pieces) != null && beats++ < 500) now = grid.beat(now, { 0 }, { _, _ -> true }, {}, lanes)
+            return beats
+        }
+        assertTrue(beats(2) <= beats(1) * .6)
+        assertTrue(beats(4) < beats(2))
+    }
+
+    @Test
     fun Fused_StaysWhereItIs() {
         val started = grid.start(laid(Grids.CUTTING_EDGE_SOLVED))!!
         val (state, _) = run(started, started.run!!.left(started.pieces)!!.kind!!.need)

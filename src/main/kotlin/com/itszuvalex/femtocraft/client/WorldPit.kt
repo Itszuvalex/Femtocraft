@@ -1,12 +1,14 @@
 package com.itszuvalex.femtocraft.client
 
 import com.itszuvalex.femtocraft.archive.NaniteHost
+import com.itszuvalex.femtocraft.arts.ArtsContent
 import com.itszuvalex.femtocraft.arts.BenchHands
 import com.itszuvalex.femtocraft.arts.Grid
 import com.itszuvalex.femtocraft.arts.GridState
 import com.itszuvalex.femtocraft.arts.Grids
 import com.itszuvalex.femtocraft.arts.LatticePitBlockEntity
 import com.itszuvalex.femtocraft.arts.Materials
+import com.itszuvalex.femtocraft.arts.Microstructures
 import com.itszuvalex.femtocraft.arts.PieceItem
 import com.itszuvalex.femtocraft.arts.PieceKind
 import com.itszuvalex.femtocraft.arts.PitAction
@@ -63,6 +65,9 @@ object WorldPit {
 
     /** Half the height of what fills a piece, in pieces. */
     private const val FILL_HALF = 7.0 / 16
+
+    /** How many lumps are on their way down a beam at a time. */
+    private const val LUMPS = 4
     private const val BRIGHT = 0xF000F0
     private const val LETTER = .0135f
     private const val LINE = 10
@@ -185,7 +190,7 @@ object WorldPit {
             }
             // It fills where it stands, and locks down into the floor once it is full.
             if (piece.fused && moving.goal != FLUSH) moving.glow = if (isNew) 0.0 else 1.0
-            moving.full = if (piece.fused) 1.0 else if (state.run?.left(state.pieces)?.at == at) state.run.filled.toDouble() / piece.kind.need else 0.0
+            moving.full = if (piece.fused) 1.0 else (state.run?.filled?.get(at) ?: 0).toDouble() / piece.kind.need
             moving.goal = if (piece.fused) FLUSH else 1.0
         }
         val gone = motion.pieces.iterator()
@@ -218,11 +223,14 @@ object WorldPit {
 
     class State : BlockEntityRenderState() {
         internal class Block(val x: Double, val y: Double, val z: Double, val size: Double, val icon: ItemStackRenderState, val bright: Boolean, val tall: Double = 1.0)
+        internal class Beam(val from: Vec3, val to: Vec3, val color: Int, val now: Double)
         internal class Rect(val x0: Double, val z0: Double, val x1: Double, val z1: Double, val y: Double, val color: Int)
         internal class Text(val line: FormattedCharSequence, val width: Int)
 
         internal val blocks = ArrayList<Block>()
         internal val rects = ArrayList<Rect>()
+        internal val beams = ArrayList<Beam>()
+        internal var eye = Vec3.ZERO
         internal val texts = ArrayList<Text>()
         internal var board = Vec3.ZERO
         internal var turn = 0f
@@ -240,6 +248,8 @@ object WorldPit {
             state.blocks.clear()
             state.rects.clear()
             state.texts.clear()
+            state.beams.clear()
+            state.eye = cameraPosition.subtract(corner(be))
             state.light = state.lightCoords
             if (be.isHome) extract(be, state, partialTicks, cameraPosition, resolver)
         }
@@ -248,7 +258,7 @@ object WorldPit {
 
         override fun shouldRenderOffScreen(): Boolean = true
 
-        override fun getRenderBoundingBox(be: LatticePitBlockEntity): AABB = AABB(be.blockPos).expandTowards(4.0, 2.0, 4.0).inflate(1.0, 0.0, 1.0)
+        override fun getRenderBoundingBox(be: LatticePitBlockEntity): AABB = AABB(be.blockPos).expandTowards(4.0, 5.0, 4.0).inflate(1.0, 0.0, 1.0)
     }
 
     private fun extract(pit: LatticePitBlockEntity, out: State, partialTicks: Float, camera: Vec3, resolver: ItemModelResolver) {
@@ -298,8 +308,17 @@ object WorldPit {
         }
         val flash = Mth.sin(now * .9) > 0
         for (spot in inside?.pieces.orEmpty().filterValues { it.burst }.keys + listOfNotNull(run?.trouble)) if (flash) rect(spot, step * .5, .006, TROUBLE)
+        // What is being filled, as long as there is something to fill it with.
+        val rig = pit.rig()
+        if (rig != null && run != null) for ((spot, kind) in run.next(inside.pieces)) {
+            val piece = inside.pieces[spot]
+            if (kind == null || piece?.kind != kind || piece.burst || !run.free && pit.available.of(kind.unit) <= 0) continue
+            val (x, z) = LatticePitBlockEntity.offset(grid, spot)
+            out.beams += State.Beam(rig.nozzle.subtract(corner(pit)), Vec3(x, FLOOR + size * (motion.pieces[piece.id]?.fill ?: 0.0), z),
+                Microstructures.REGISTRY.of(level.registryAccess()).color(kind.microstructure), now)
+        }
         // Where the run waits for something.
-        run?.left(inside.pieces)?.let { (spot, kind) -> if (kind != null && inside.pieces[spot]?.kind != kind) rect(spot, step * .46, .006, if (flash) MISSING else LINKED) }
+        for ((spot, kind) in run?.next(inside.pieces).orEmpty()) if (kind != null && inside?.pieces?.get(spot)?.kind != kind) rect(spot, step * .46, .006, if (flash) MISSING else LINKED)
 
         val at = target
         if (at != null) rect(at, step * .5, .008, LOOKED)
@@ -329,7 +348,7 @@ object WorldPit {
         }
 
         if (!near || inside == null) return
-        val lines = describe(grid, inside, target, player, pit.available, pressure, awake)
+        val lines = describe(grid, inside, target, player, pit.available, pressure, awake, rig != null)
         val where = FemtoClientConfig.pitTexts()
         if (where == PitTexts.SCREEN) {
             if (target != null) {
@@ -350,13 +369,13 @@ object WorldPit {
     private fun name(unit: Materials): Component = unit.microstructures.keys.firstOrNull()?.let { Component.translatable("microstructure.femtocraft.${it.path}") }
         ?: Component.translatable("pit.femtocraft.say.nanites", NaniteArchetypes.byId(unit.nanites.keys.first())?.displayName ?: unit.nanites.keys.first())
 
-    private fun describe(grid: Grid, state: GridState, at: Int?, player: Player, available: Materials, pressure: Map<Int, Int>, awake: Set<Int>): List<Component> {
+    private fun describe(grid: Grid, state: GridState, at: Int?, player: Player, available: Materials, pressure: Map<Int, Int>, awake: Set<Int>, hasHead: Boolean): List<Component> {
         fun say(key: String, vararg args: Any) = Component.translatable("pit.femtocraft.say.$key", *args)
         fun hint(key: String, vararg args: Any) = say(key, *args).withStyle(ChatFormatting.AQUA)
         fun bad(key: String, vararg args: Any) = say(key, *args).withStyle(ChatFormatting.RED)
         fun less(key: String, vararg args: Any) = say(key, *args).withStyle(ChatFormatting.GRAY)
         val run = state.run
-        val filling = run?.left(state.pieces)
+        val filling = run?.next(state.pieces).orEmpty().map { it.at }
         val progress = run?.let { say("running", it.done.size, it.plan.size) }
         val piece = state.pieces[at]
         return when {
@@ -365,6 +384,7 @@ object WorldPit {
                 add(grid.displayName)
                 add(say("gives", Grid.PRESSURE))
                 val adding = grid.nodes.filterValues { it.catalyst == null }.keys
+                if (!hasHead) add(bad("no_head"))
                 add(progress ?: if (awake.none { it in adding }) bad("nothing_awake") else if (grid.waiting(state).isNotEmpty()) bad("slot_waits") else hint("run", awake.count { it in adding }, adding.size))
                 // What the pit cannot reach enough of.
                 val lacking = if (run?.free ?: player.abilities.instabuild) emptyList() else grid.cost(state).let { cost -> cost.units().filter { available.of(it) < cost.of(it) }.map { it to cost.of(it) } }
@@ -379,7 +399,7 @@ object WorldPit {
                 add(say("pressure", pressure[at] ?: 0, node.pressure).withStyle(if ((pressure[at] ?: 0) >= node.pressure) ChatFormatting.GREEN else ChatFormatting.GOLD))
                 for ((archetype, n) in node.nanites) add(say("takes", n, name(Materials(nanites = mapOf(archetype to 1)))).withStyle(ChatFormatting.GOLD))
                 add(if (run != null && at in run.done) say("done").withStyle(ChatFormatting.GREEN)
-                    else if (filling?.at == at) say("filling", run.filled, node.units.size).withStyle(ChatFormatting.AQUA)
+                    else if (run != null && at in filling) say("filling", run.filled[at] ?: 0, node.units.size).withStyle(ChatFormatting.AQUA)
                     else if (item != null && !isIn) if (player.mainHandItem.`is`(item.item)) hint("put", item.hoverName) else bad("slot_empty")
                     else if (at in awake) say("awake").withStyle(ChatFormatting.GREEN) else if (at in pressure) hint("too_little") else hint("unlinked"))
                 if (isIn && run == null) add(hint("take"))
@@ -393,7 +413,7 @@ object WorldPit {
                 add(piece.kind.displayName)
                 pressure[at]?.let { add(grid.leak(state, at).let { lost -> if (lost > 0) say("leaks", it, lost) else say("holds", it) }) }
                 if (grid.canMisbehave(state, at)) add(say("risk.${piece.kind.name.lowercase()}").withStyle(ChatFormatting.GOLD))
-                add(if (filling?.at == at) say("filling", run.filled, piece.kind.need).withStyle(ChatFormatting.AQUA) else say("needs", piece.kind.need, name(piece.kind.unit)))
+                add(if (run != null && at in filling) say("filling", run.filled[at] ?: 0, piece.kind.need).withStyle(ChatFormatting.AQUA) else say("needs", piece.kind.need, name(piece.kind.unit)))
                 add(hint("take"))
             }
         }
@@ -402,6 +422,7 @@ object WorldPit {
     private fun submit(state: State, poseStack: PoseStack, collector: SubmitNodeCollector) {
         val rects = state.rects.toList()
         if (rects.isNotEmpty()) collector.submitCustomGeometry(poseStack, RenderTypes.debugQuads()) { pose, buffer -> for (r in rects) flat(pose, buffer, r) }
+        for (beam in state.beams) collector.submitCustomGeometry(poseStack, RenderTypes.debugQuads()) { pose, buffer -> beam(pose, buffer, beam, state.eye) }
         for (block in state.blocks) {
             poseStack.pushPose()
             poseStack.translate(block.x, block.y, block.z)
@@ -423,6 +444,22 @@ object WorldPit {
         poseStack.popPose()
     }
 
+    /** From the head down to what it fills: a faint beam, with what is sent running along it. */
+    private fun beam(pose: PoseStack.Pose, buffer: VertexConsumer, beam: State.Beam, eye: Vec3) {
+        val way = beam.to.subtract(beam.from)
+        val side = way.cross(eye.subtract(beam.from)).normalize()
+        fun part(start: Double, end: Double, half: Double, alpha: Int) {
+            fun v(t: Double, s: Double) = beam.from.add(way.scale(t)).add(side.scale(s * half)).let { buffer.addVertex(pose, it.x.toFloat(), it.y.toFloat(), it.z.toFloat()).setColor(ARGB.color(alpha, beam.color)) }
+            v(start, -1.0)
+            v(start, 1.0)
+            v(end, 1.0)
+            v(end, -1.0)
+        }
+        part(0.0, 1.0, .05, 70)
+        part(0.0, 1.0, .015, 200)
+        for (i in 0 until LUMPS) ((beam.now * .05 + i.toDouble() / LUMPS) % 1).let { part(it, minOf(1.0, it + .04), .04, 255) }
+    }
+
     private fun flat(pose: PoseStack.Pose, buffer: VertexConsumer, r: State.Rect) {
         fun v(x: Double, z: Double) = buffer.addVertex(pose, x.toFloat(), r.y.toFloat(), z.toFloat()).setColor(r.color)
         v(r.x0, r.z0)
@@ -437,6 +474,8 @@ object WorldPit {
         val minecraft = Minecraft.getInstance()
         val player = minecraft.player ?: return
         val level = minecraft.level ?: return
+        // That goes over the pit.
+        if (player.mainHandItem.`is`(ArtsContent.PIT_HEAD_ITEM.get())) return
         val looked = looked?.takeIf { level.gameTime - lookedAt <= 2 && !it.pit.isRemoved && mayUse(player) } ?: return
         val state = looked.pit.shown ?: return
         val grid = Grids[state.grid] ?: return

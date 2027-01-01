@@ -112,6 +112,7 @@ object ArtsGameTests {
         DevGameTests.test("weave_is_added_once_and_keeps_the_item", body = ::weaves)
         DevGameTests.test("lattice_pit_builds_a_part", body = ::pitBuilds)
         DevGameTests.test("lattice_pit_by_hand", body = ::pitByHand)
+        DevGameTests.test("lattice_pit_head", body = ::pitHead)
         DevGameTests.test("integration_bench_holds_an_item", body = ::benchHolds)
         DevGameTests.test("pickaxe_is_opened_worked_on_and_closed", body = ::lattice)
         DevGameTests.test("rushing_a_lattice_leaves_flaws_then_shatters_it", body = ::rushes)
@@ -695,6 +696,8 @@ object ArtsGameTests {
     private val PIT = BlockPos(3, 1, 0)
 
     /** A pit, seen from a block that is not its home, next to drawers with [each] of every kind. */
+    private val HEAD = PIT.offset(2, 2, 2)
+
     /** The cutting edge's catalyst slot. */
     private const val SLOT = 46
 
@@ -703,6 +706,7 @@ object ArtsGameTests {
         val drawers = (1..2).map { helper.place<DrawersBlockEntity>(BlockPos(1, 1, it), ArtsContent.DRAWERS.get()) }
         PieceKind.entries.forEachIndexed { i, kind -> drawers[i / 4].tanks[i % 4].fill(kind.microstructure, each) }
         helper.setBlock(BlockPos(1, 2, 1), ArtsContent.DRAWER_PORT.get())
+        helper.setBlock(HEAD, ArtsContent.PIT_HEAD.get())
         return helper.getBlockEntity(PIT.offset(4, 0, 4), LatticePitBlockEntity::class.java)
     }
 
@@ -802,6 +806,39 @@ object ArtsGameTests {
         helper.assertValueEqual(items(helper).count { it.`is`(Items.IRON_INGOT) }, 1, "iron dropped by breaking it")
         helper.assertValueEqual(items(helper).count { it.`is`(PieceKind.CELL.stack().item) }, 1, "and the gel")
         helper.assertValueEqual(items(helper).count { it.`is`(Items.FLINT) }, 1, "and the catalyst")
+        leave(helper, player)
+        helper.succeed()
+    }
+
+    /** Nothing runs without a head, and splitters on it fill more at once. */
+    private fun pitHead(helper: GameTestHelper) {
+        val (player, team) = host(helper)
+        TechTree.unlock(helper.level.server, team, ARTS)
+        val pit = pit(helper)
+        helper.setBlock(HEAD, Blocks.AIR)
+        pit.start(player, Grids.CUTTING_EDGE)
+        for ((spot, kind) in Grids.CUTTING_EDGE_SOLVED) pit.put(spot, kind)
+        pit.fill(SLOT)
+        helper.assertFalse(pit.run(true), "no head")
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack(ArtsContent.PIT_HEAD_ITEM.get()))
+        val rim = helper.absolutePos(PIT)
+        fun use() = helper.level.getBlockState(rim).useItemOn(player.mainHandItem, helper.level, player, InteractionHand.MAIN_HAND,
+            net.minecraft.world.phys.BlockHitResult(rim.center, net.minecraft.core.Direction.UP, rim, false))
+        helper.assertTrue(use().consumesAction() && player.mainHandItem.isEmpty, "a head used on the rim is hung up")
+        helper.assertValueEqual(pit.rig()!!.at, helper.absolutePos(PIT.offset(2, 3, 2)), "three blocks over the middle")
+        helper.level.setBlockAndUpdate(pit.rig()!!.at, Blocks.AIR.defaultBlockState())
+        helper.setBlock(HEAD, ArtsContent.PIT_HEAD.get())
+        helper.setBlock(HEAD.above(), ArtsContent.PIT_SPLITTER.get())
+        helper.assertValueEqual(pit.rig()!!.lanes, 2, "pieces at once")
+        helper.assertTrue(pit.run(true), "it runs")
+        repeat(3) { pit.beat { 0 } }
+        val running = pit.grid()!!
+        helper.assertValueEqual(running.run!!.filled.values.toList(), listOf(3, 3), "two are filled side by side")
+        val ops = com.mojang.serialization.JsonOps.INSTANCE
+        helper.assertValueEqual(GridState.CODEC.parse(ops, GridState.CODEC.encodeStart(ops, running).getOrThrow()).getOrThrow(), running, "saved and loaded")
+        helper.setBlock(HEAD, Blocks.AIR)
+        pit.beat { 0 }
+        helper.assertValueEqual(pit.grid()!!, running, "stands still without the head")
         leave(helper, player)
         helper.succeed()
     }

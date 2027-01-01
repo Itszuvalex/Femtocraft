@@ -174,7 +174,7 @@ object DevShowcase {
         // something the team does not know; 82: the table's screen during the run; 83: with the next one ready, showing its risk;
         // 84: an integration bench with an open pickaxe; 85: its screen; 86: a wall of drawers with its port;
         // 87: the open pickaxe's inside floating over the bench, one node looked at; 88: a lattice pit being laid out;
-        // 89: its run, with things going wrong
+        // 89 and 90 (from further away, with its head): its run, with things going wrong
         Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
         Vec3(1.2, 2.2, -30.6) to Vec3(.5, 0.6, -32.5),
         Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
@@ -185,6 +185,7 @@ object DevShowcase {
         Vec3(9.5, 1.7, -35.4) to Vec3(9.5, 2.84, -38.5),
         Vec3(19.3, 3.2, -35.8) to Vec3(18.93, 0.4, -37.3),
         Vec3(18.1, 3.0, -36.6) to Vec3(18.5, 0.75, -40.5),
+        Vec3(21.5, 3.6, -34.6) to Vec3(18.5, 2.0, -38.5),
     )
 
     private fun camera(view: Int): Pair<Vec3, Vec3>? = VIEWS.getOrNull(view) ?: ARTS_VIEWS.getOrNull(view - ARTS_VIEW)
@@ -1008,9 +1009,11 @@ object DevShowcase {
         }
         val pit = at(16, 0, -41)
         fun pit() = level.getBlockEntity(pit) as? com.itszuvalex.femtocraft.arts.LatticePitBlockEntity
-        if (view in ARTS_VIEW + 8..ARTS_VIEW + 9) {
+        if (view in ARTS_VIEW + 8..ARTS_VIEW + 10) {
             if (t == 1 && pit() == null) {
                 FrameMultiblocks.LATTICE_PIT.formAt(level, pit)
+                level.setBlockAndUpdate(at(18, 3, -39), arts.PIT_HEAD.get().defaultBlockState())
+                for (y in 4..5) level.setBlockAndUpdate(at(18, y, -39), arts.PIT_SPLITTER.get().defaultBlockState())
                 level.setBlockAndUpdate(at(18, 0, -42), arts.DRAWERS.get().defaultBlockState())
                 level.setBlockAndUpdate(at(19, 0, -42), arts.DRAWER_PORT.get().defaultBlockState())
                 (level.getBlockEntity(at(18, 0, -42)) as? com.itszuvalex.femtocraft.arts.DrawersBlockEntity)?.tanks?.zip(listOf("mineral_mesh", "crystal_grains", "conductive_filaments", "capillaries"))
@@ -1024,9 +1027,9 @@ object DevShowcase {
             if (t in 15..15 + sketch.size) sketch.getOrNull(t - 15)?.let { (spot, kind) -> if (view == ARTS_VIEW + 8 || spot != 35) pit()?.put(spot, kind) }
             if (t == 10) p.inventory.setItem(5, net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.FLINT, 16))
             if (t == 50) pit()?.fill(46)
-            if (view == ARTS_VIEW + 9 && t == 60) pit()?.run(true)
+            if (view > ARTS_VIEW + 8 && t == 60) pit()?.run(true)
             // Well under way.
-            if (view == ARTS_VIEW + 9 && t == 61) repeat(38) { pit()?.beat() }
+            if (view > ARTS_VIEW + 8 && t == 61) repeat(6) { pit()?.beat() }
         }
         if (view in ARTS_VIEW + 2..ARTS_VIEW + 3 && t == MENU_DELAY) table()?.let { be ->
             if (view == ARTS_VIEW + 3) {
