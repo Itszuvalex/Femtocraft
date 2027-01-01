@@ -313,16 +313,18 @@ object WorldPit {
         val flash = Mth.sin(now * .9) > 0
         for (spot in inside?.pieces.orEmpty().filterValues { it.burst }.keys + listOfNotNull(run?.trouble)) if (flash) rect(spot, step * .5, .006, TROUBLE)
         // What is being filled, as long as there is something to fill it with.
-        val rig = pit.rig()
-        if (rig != null && run != null) for ((spot, kind) in run.next(inside.pieces)) {
+        val heads = pit.heads()
+        if (run != null) for ((head, step) in run.next(inside.pieces)) {
+            val (spot, kind) = step
+            val nozzle = heads.getOrNull(head)?.nozzle ?: continue
             val piece = inside.pieces[spot]
             if (kind == null || piece?.kind != kind || piece.burst || !run.free && pit.available.of(kind.unit) <= 0) continue
             val (x, z) = LatticePitBlockEntity.offset(grid, spot)
-            out.beams += State.Beam(rig.nozzle.subtract(corner(pit)), Vec3(x, FLOOR + size * (motion.pieces[piece.id]?.fill ?: 0.0), z),
+            out.beams += State.Beam(nozzle.subtract(corner(pit)), Vec3(x, FLOOR + size * (motion.pieces[piece.id]?.fill ?: 0.0), z),
                 Microstructures.REGISTRY.of(level.registryAccess()).color(kind.microstructure), now)
         }
         // Where the run waits for something.
-        for ((spot, kind) in run?.next(inside.pieces).orEmpty()) if (kind != null && inside?.pieces?.get(spot)?.kind != kind) rect(spot, step * .46, .006, if (flash) MISSING else LINKED)
+        for ((spot, kind) in run?.next(inside.pieces)?.values.orEmpty()) if (kind != null && inside?.pieces?.get(spot)?.kind != kind) rect(spot, step * .46, .006, if (flash) MISSING else LINKED)
 
         val at = target
         if (at != null) rect(at, step * .5, .008, LOOKED)
@@ -359,7 +361,7 @@ object WorldPit {
         }
 
         if (!near || inside == null) return
-        val lines = describe(grid, inside, target, player, pit.available, pressure, awake, rig != null)
+        val lines = describe(grid, inside, target, player, pit.available, pressure, awake, heads.isNotEmpty())
         val where = FemtoClientConfig.pitTexts()
         if (where == PitTexts.SCREEN) {
             if (target != null) {
@@ -388,7 +390,7 @@ object WorldPit {
         fun bad(key: String, vararg args: Any) = say(key, *args).withStyle(ChatFormatting.RED)
         fun less(key: String, vararg args: Any) = say(key, *args).withStyle(ChatFormatting.GRAY)
         val run = state.run
-        val filling = run?.next(state.pieces).orEmpty().map { it.at }
+        val filling = run?.next(state.pieces)?.values.orEmpty().map { it.at }
         val progress = run?.let { say("running", it.done.size, it.plan.size) }
         val piece = state.pieces[at]
         return when {

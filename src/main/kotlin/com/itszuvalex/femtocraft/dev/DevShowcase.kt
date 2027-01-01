@@ -174,7 +174,7 @@ object DevShowcase {
         // something the team does not know; 82: the table's screen during the run; 83: with the next one ready, showing its risk;
         // 84: an integration bench with an open pickaxe; 85: its screen; 86: a wall of drawers with its port;
         // 87: the open pickaxe's inside floating over the bench, one node looked at; 88: a lattice pit being laid out;
-        // 89 and 90 (from further away, with its head): its run, with things going wrong
+        // 89 and 90 (from further away, with its heads): its run, with things going wrong
         Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
         Vec3(1.2, 2.2, -30.6) to Vec3(.5, 0.6, -32.5),
         Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
@@ -1014,8 +1014,8 @@ object DevShowcase {
                 // An earlier run in this world left its own, one block lower.
                 for (x in 15..21) for (z in -43..-36) for (y in 0..6) level.setBlockAndUpdate(at(x, y, z), Blocks.AIR.defaultBlockState())
                 FrameMultiblocks.LATTICE_PIT.formAt(level, pit)
-                level.setBlockAndUpdate(at(18, 3, -39), arts.PIT_HEAD.get().defaultBlockState())
-                for (y in 4..5) level.setBlockAndUpdate(at(18, y, -39), arts.PIT_SPLITTER.get().defaultBlockState())
+                for ((x, z) in listOf(17 to -40, 19 to -40, 18 to -38)) level.setBlockAndUpdate(at(x, 3, z), arts.PIT_HEAD.get().defaultBlockState())
+                for (y in 4..5) level.setBlockAndUpdate(at(19, y, -40), arts.PIT_PUMP.get().defaultBlockState())
                 level.setBlockAndUpdate(at(18, 0, -42), arts.DRAWERS.get().defaultBlockState())
                 level.setBlockAndUpdate(at(19, 0, -42), arts.DRAWER_PORT.get().defaultBlockState())
                 (level.getBlockEntity(at(18, 0, -42)) as? com.itszuvalex.femtocraft.arts.DrawersBlockEntity)?.tanks?.zip(listOf("mineral_mesh", "crystal_grains", "conductive_filaments", "capillaries"))

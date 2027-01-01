@@ -982,9 +982,10 @@ piece is a cage with some of its material in it; the material rises in it and th
 material. Several layouts wake everything with nothing going wrong (searched with a script: 12 pieces at the least it found). The part only says what its nodes
 add; nothing has that effect yet, and FLOPS are not taken yet.
 
-First version of the block above (`PitRig`, AI-DESIGN `arts-pit-head`): a run needs a Lattice Head two to four blocks over the middle of the pit, and using one
-on the pit hangs it there. What comes from ports flies to it, and it sends it down: microstructures as a beam in their colour, nanites as motes. Each Lattice
-Splitter stacked on it (three at most) fills one more piece side by side. What the part is made from hovers over the core until it is done (Chris, 2027-01-01). Proposed next, not decided: modules that press trouble back and that place a saved
+First version of the block above (`PitHead`, AI-DESIGN `arts-pit-head`): a run needs a Lattice Head two to four blocks over the pit, and using one
+on a block of the pit hangs it three over that block. What comes from ports flies to it, and it sends it down: microstructures as a beam in their colour, nanites as motes. Each
+head (four at most) fills a piece of its own, and a tower of Lattice Pumps on one (three at most) makes that head faster (Chris, 2027-01-01: more heads rather than
+a taller tower, which is for speed). What the part is made from hovers over the core until it is done (Chris, 2027-01-01). Proposed next, not decided: modules that press trouble back and that place a saved
 pattern.
 
 Open: whether trees are generated from one shared pool of nodes, microstructures carried by the host's swarm as the cost, and trees for things that are not tools.

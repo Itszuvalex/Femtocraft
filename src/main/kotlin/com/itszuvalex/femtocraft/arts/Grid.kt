@@ -202,11 +202,11 @@ class Grid(val id: Identifier, nodes: List<Node>, vararg rows: String) {
     private fun units(step: Step): List<Materials> = step.kind?.let { kind -> List(kind.need) { kind.unit } } ?: nodes[step.at]?.units.orEmpty()
 
     /**
-     * One beat of a run, in which the next [lanes] steps are worked on side by side. [roll] gives a number below the one it gets; [take] brings one unit to a spot and says whether there was one.
+     * One beat of a run, in which each of [heads] works on a step of its own, bringing as many units as it says. [roll] gives a number below the one it gets; [take] brings one unit to a spot and says whether there was one.
      * What happened goes to [tell].
      */
-    fun beat(state: GridState, roll: (Int) -> Int, take: (Materials, Int) -> Boolean, tell: (RunEvent) -> Unit, lanes: Int = 1): GridState {
-        var run = state.run?.copy(lanes = lanes) ?: return state
+    fun beat(state: GridState, roll: (Int) -> Int, take: (Materials, Int) -> Boolean, tell: (RunEvent) -> Unit, heads: List<Int> = listOf(1)): GridState {
+        var run = state.run?.assign(state.pieces, heads.size) ?: return state
         var pieces = state.pieces
         fun now() = state.copy(pieces = pieces, run = run)
 
@@ -244,7 +244,8 @@ class Grid(val id: Identifier, nodes: List<Node>, vararg rows: String) {
 
         run = run.copy(beat = run.beat + 1)
         if (run.beat % Run.SPILL == 0) pieces.filterValues { it.burst }.keys.forEach { take(PieceKind.CHANNEL.unit, it) }
-        for (step in run.next(pieces)) {
+        run = run.assign(pieces, heads.size)
+        for ((head, step) in run.next(pieces)) {
             val piece = pieces[step.at]
             val units = units(step)
             val stall = run.beat % Run.STALL == 0
@@ -258,8 +259,10 @@ class Grid(val id: Identifier, nodes: List<Node>, vararg rows: String) {
                 continue
             }
             if (piece?.burst == true) continue
-            var filled = run.filled[step.at] ?: 0
-            if (filled < units.size && take(units[filled], step.at)) run = run.copy(filled = run.filled + (step.at to ++filled))
+            val before = run.filled[step.at] ?: 0
+            var filled = before
+            while (filled < minOf(units.size, before + heads[head]) && take(units[filled], step.at)) filled++
+            if (filled > before) run = run.copy(filled = run.filled + (step.at to filled))
             else if (filled < units.size && stall) tell(RunEvent.Stalled(step.at))
             if (filled >= units.size) {
                 if (piece != null) pieces = pieces + (step.at to piece.copy(fused = true))
@@ -267,6 +270,7 @@ class Grid(val id: Identifier, nodes: List<Node>, vararg rows: String) {
                 tell(RunEvent.Fused(step.at))
             }
         }
+        run = run.assign(pieces, heads.size)
         return now()
     }
 
@@ -322,24 +326,34 @@ data class Step(val at: Int, val kind: PieceKind?) {
 
 /**
  * A run under way: the [plan] is what was laid out, in the order it is filled, [done] what is, and [filled] how many units are in each
- * of those being worked on, which are [lanes] at a time.
+ * of those being worked on. [heads] are the spots they work on, [IDLE] for none: a head stays with its spot until that is done.
  * [trouble] goes wrong in [wait] beats.
  */
 data class Run(
-    val plan: List<Step>, val free: Boolean = false, val done: Set<Int> = emptySet(), val filled: Map<Int, Int> = emptyMap(), val beat: Int = 0, val trouble: Int? = null, val wait: Int = PAUSE, val lanes: Int = 1,
+    val plan: List<Step>, val free: Boolean = false, val done: Set<Int> = emptySet(), val filled: Map<Int, Int> = emptyMap(), val beat: Int = 0, val trouble: Int? = null, val wait: Int = PAUSE, val heads: List<Int> = emptyList(),
 ) {
     private fun isLeft(step: Step, pieces: Map<Int, Piece>) = if (step.kind == null) step.at !in done else pieces[step.at]?.fused != true
 
     /** The next to fill; null when all is done. */
     fun left(pieces: Map<Int, Piece>): Step? = plan.firstOrNull { isLeft(it, pieces) }
 
-    /** All that are being filled. */
-    fun next(pieces: Map<Int, Piece>): List<Step> = plan.asSequence().filter { isLeft(it, pieces) }.take(lanes).toList()
+    /** What is being filled, by the head that does. */
+    fun next(pieces: Map<Int, Piece>): Map<Int, Step> = heads.withIndex().mapNotNull { (head, at) -> plan.firstOrNull { it.at == at && isLeft(it, pieces) }?.let { head to it } }.toMap()
+
+    /** Gives each of [count] heads something to do: what it was at, or else the next that nobody works on. */
+    fun assign(pieces: Map<Int, Piece>, count: Int): Run {
+        val left = plan.filter { isLeft(it, pieces) }.mapTo(ArrayList()) { it.at }
+        val kept = List(count) { i -> heads.getOrNull(i)?.takeIf(left::remove) }
+        return copy(heads = kept.map { it ?: left.removeFirstOrNull() ?: IDLE })
+    }
 
     /** How many nodes it wakes. */
     val nodes: List<Int> get() = plan.filter { it.kind == null }.map { it.at }
 
     companion object {
+        /** In [heads], one with nothing to do. */
+        const val IDLE = -1
+
         // AI-DESIGN: arts-grid
         /** Ticks in a beat, which the rest is counted in. */
         const val BEAT_TICKS = 10
@@ -370,8 +384,8 @@ data class Run(
                 ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("beat", 0).forGetter(Run::beat),
                 ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("trouble").forGetter { Optional.ofNullable(it.trouble) },
                 ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("wait", PAUSE).forGetter(Run::wait),
-                ExtraCodecs.POSITIVE_INT.optionalFieldOf("lanes", 1).forGetter(Run::lanes),
-            ).apply(i) { plan, free, done, filled, beat, trouble, wait, lanes -> Run(plan, free, done, filled, beat, trouble.orElse(null), wait, lanes) }
+                Codec.INT.listOf().optionalFieldOf("heads", emptyList()).forGetter(Run::heads),
+            ).apply(i) { plan, free, done, filled, beat, trouble, wait, heads -> Run(plan, free, done, filled, beat, trouble.orElse(null), wait, heads) }
         }
     }
 }

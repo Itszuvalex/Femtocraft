@@ -341,7 +341,7 @@ BLOCKS = {
         *(([x, 6, z, x + 3, 16, z + 3], {"*": "cage"}) for x in (1, 12) for z in (1, 12)),
         *(([4, y, z, 12, y + 2, z + 3], {"*": "cage"}) for y in (6, 14) for z in (1, 12)), *(([x, y, 4, x + 3, y + 2, 12], {"*": "cage"}) for y in (6, 14) for x in (1, 12)),
         ([4.5, 7, 4.5, 11.5, 14, 11.5], {"*": "core"}), ([5, 2, 5, 11, 7, 11], {"*": "nozzle"}), ([6.5, 0, 6.5, 9.5, 2, 9.5], {"*": "core"})]), "self", "pickaxe"),
-    "lattice_splitter": ("Lattice Splitter", ("boxes", {"cage": tex("substrate"), "core": "minecraft:block/amethyst_block", "nozzle": "minecraft:block/copper_block"}, [
+    "lattice_pump": ("Lattice Pump", ("boxes", {"cage": tex("substrate"), "core": "minecraft:block/amethyst_block", "nozzle": "minecraft:block/copper_block"}, [
         ([1, 0, 1, 15, 2, 15], {"*": "cage"}), ([1, 14, 1, 15, 16, 15], {"*": "cage"}), ([6, 2, 6, 10, 14, 10], {"*": "core"}),
         *(([x, 2, z, x + 3, 14, z + 3], {"*": "nozzle"}) for x in (2, 11) for z in (2, 11))]), "self", "pickaxe"),
     "catalyst_stand": ("Catalyst Stand", ("boxes", {"side": tex("blocknanoweave"), "pot": "minecraft:block/terracotta", "top": "minecraft:block/amethyst_block"}, [
@@ -677,6 +677,7 @@ LANG = {
     "femtocraft.configuration.pit_texts.spot": "At the spot",
     "femtocraft.configuration.pit_texts.pit": "Over the pit",
     # AI-DESIGN: arts-grid
+    "message.femtocraft.pit.heads": "No more than %s heads work on a pit",
     "message.femtocraft.pit.empty": "Use an iron ingot on it to lay out a cutting edge",
     "message.femtocraft.pit.look": "Look at a spot in the grid, and use",
     "pit.femtocraft.cutting_edge": "Cutting Edge",
@@ -1195,7 +1196,7 @@ RECIPES = {
     "crystal_seed": shaped([" N ", "NAN", " N "], {"N": "minecraft:iron_nugget", "A": "minecraft:amethyst_shard"}, f"{NS}:crystal_seed", 4),
     # AI-DESIGN: arts-pit-head
     "lattice_head": shaped(["IRI", "IAI", " C "], {"I": "minecraft:iron_ingot", "R": "minecraft:redstone", "A": "minecraft:amethyst_shard", "C": "minecraft:copper_ingot"}, f"{NS}:lattice_head"),
-    "lattice_splitter": shaped(["ICI", "AAA", "ICI"], {"I": "minecraft:iron_ingot", "A": "minecraft:amethyst_shard", "C": "minecraft:copper_ingot"}, f"{NS}:lattice_splitter"),
+    "lattice_pump": shaped(["ICI", "CPC", "ICI"], {"I": "minecraft:iron_ingot", "P": "minecraft:piston", "C": "minecraft:copper_ingot"}, f"{NS}:lattice_pump"),
     "catalyst_stand": shapeless(["minecraft:flower_pot", "minecraft:amethyst_shard"], f"{NS}:catalyst_stand"),
     "integration_table": shaped([" A ", "ACA"], {"A": "minecraft:amethyst_shard", "C": "minecraft:crafting_table"}, f"{NS}:integration_table"),
     "conduit": shaped(["SSS", "CCC", "SSS"], {"C": f"{NS}:nano_channel", "S": f"{NS}:nanoweave_sheet"}, f"{NS}:conduit", 6),

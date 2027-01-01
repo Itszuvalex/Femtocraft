@@ -810,7 +810,7 @@ object ArtsGameTests {
         helper.succeed()
     }
 
-    /** Nothing runs without a head, and splitters on it fill more at once. */
+    /** Nothing runs without a head, more heads fill more at once, and a pump makes its head faster. */
     private fun pitHead(helper: GameTestHelper) {
         val (player, team) = host(helper)
         TechTree.unlock(helper.level.server, team, ARTS)
@@ -825,18 +825,20 @@ object ArtsGameTests {
         fun use() = helper.level.getBlockState(rim).useItemOn(player.mainHandItem, helper.level, player, InteractionHand.MAIN_HAND,
             net.minecraft.world.phys.BlockHitResult(rim.center, net.minecraft.core.Direction.UP, rim, false))
         helper.assertTrue(use().consumesAction() && player.mainHandItem.isEmpty, "a head used on the rim is hung up")
-        helper.assertValueEqual(pit.rig()!!.at, helper.absolutePos(PIT.offset(2, 3, 2)), "three blocks over the middle")
-        helper.level.setBlockAndUpdate(pit.rig()!!.at, Blocks.AIR.defaultBlockState())
+        helper.assertValueEqual(pit.heads().map { it.at }, listOf(helper.absolutePos(PIT.offset(0, 3, 0))), "three blocks over where it was used")
+        helper.level.setBlockAndUpdate(pit.heads().single().at, Blocks.AIR.defaultBlockState())
         helper.setBlock(HEAD, ArtsContent.PIT_HEAD.get())
-        helper.setBlock(HEAD.above(), ArtsContent.PIT_SPLITTER.get())
-        helper.assertValueEqual(pit.rig()!!.lanes, 2, "pieces at once")
+        helper.setBlock(HEAD.above(), ArtsContent.PIT_PUMP.get())
+        helper.setBlock(PIT.offset(3, 3, 3), ArtsContent.PIT_HEAD.get())
+        helper.assertValueEqual(pit.heads().map { it.speed }, listOf(2, 1), "the pump works for the head it is on")
         helper.assertTrue(pit.run(true), "it runs")
         repeat(3) { pit.beat { 0 } }
         val running = pit.grid()!!
-        helper.assertValueEqual(running.run!!.filled.values.toList(), listOf(3, 3), "two are filled side by side")
+        helper.assertValueEqual(running.run!!.filled.values.toList(), listOf(6, 3), "one piece for each head")
         val ops = com.mojang.serialization.JsonOps.INSTANCE
         helper.assertValueEqual(GridState.CODEC.parse(ops, GridState.CODEC.encodeStart(ops, running).getOrThrow()).getOrThrow(), running, "saved and loaded")
         helper.setBlock(HEAD, Blocks.AIR)
+        helper.setBlock(PIT.offset(3, 3, 3), Blocks.AIR)
         pit.beat { 0 }
         helper.assertValueEqual(pit.grid()!!, running, "stands still without the head")
         leave(helper, player)

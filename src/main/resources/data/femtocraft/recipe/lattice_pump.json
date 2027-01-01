@@ -3,16 +3,16 @@
   "category": "misc",
   "pattern": [
     "ICI",
-    "AAA",
+    "CPC",
     "ICI"
   ],
   "key": {
     "I": "minecraft:iron_ingot",
-    "A": "minecraft:amethyst_shard",
+    "P": "minecraft:piston",
     "C": "minecraft:copper_ingot"
   },
   "result": {
-    "id": "femtocraft:lattice_splitter",
+    "id": "femtocraft:lattice_pump",
     "count": 1
   }
 }

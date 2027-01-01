@@ -167,7 +167,7 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
     }
 
     /** The head over the middle with what is stacked on it, on both sides; null while there is none. */
-    fun rig(): PitRig? = level?.let { PitRig.find(it, anchor().offset(2, 0, 2)) }
+    fun heads(): List<PitHead> = level?.let { PitHead.find(it, anchor()) }.orEmpty()
 
     private fun supply(): Supply = Supply.near(level!!, anchor().offset(2, 0, 2), REACH + 2)
 
@@ -222,7 +222,7 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
     fun press(spot: Int): Boolean = change { grid, state -> grid.press(state, spot)?.also { sound(place(grid, spot), SoundEvents.PISTON_CONTRACT, 1.9f, .4f) } }
 
     /** Starts the run, [free] of cost in creative mode. It takes a head to send things down. */
-    fun run(free: Boolean): Boolean = rig() != null && change { grid, state -> grid.start(state, free)?.also { sound(center(), SoundEvents.BEACON_ACTIVATE, 1.5f, .6f) } }
+    fun run(free: Boolean): Boolean = heads().isNotEmpty() && change { grid, state -> grid.start(state, free)?.also { sound(center(), SoundEvents.BEACON_ACTIVATE, 1.5f, .6f) } }
 
     private fun change(by: (Grid, GridState) -> GridState?): Boolean {
         val state = state()?.grid ?: return false
@@ -247,12 +247,13 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
         val state = state()?.grid ?: return
         val grid = Grids[state.grid] ?: return
         val run = state.run ?: return
-        val rig = rig() ?: return
+        val heads = heads().ifEmpty { return }
         val supply = supply()
-        // All of it goes to the head, which sends it down.
-        val next = grid.beat(state, roll, { unit, _ ->
-            if (run.free) true.also { supply.show(level, unit, rig.middle) } else supply.take(level, unit, rig.middle)
-        }, { tell(level, grid, it) }, rig.lanes)
+        // All of it goes to the head that fills that spot, which sends it down.
+        fun to(spot: Int) = (heads.getOrNull(run.heads.indexOf(spot)) ?: heads.first()).middle
+        val next = grid.beat(state, roll, { unit, at ->
+            if (run.free) true.also { supply.show(level, unit, to(at)) } else supply.take(level, unit, to(at))
+        }, { tell(level, grid, it) }, heads.map { it.speed })
         // A spark jumps now and then from what is about to go wrong, or has.
         for (at in next.pieces.filterValues { it.burst }.keys + listOfNotNull(next.run?.trouble)) next.pieces[at]?.let { warn(level, place(grid, at), it.kind) }
         if (next.run?.left(next.pieces) != null) return set(next)
@@ -330,10 +331,10 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
             level.addParticle(WISP, out.x, out.y + .08 + random.nextDouble() * .12, out.z, way.x * .6, .15, way.z * .6)
         }
         val run = state.run ?: return
-        val rig = rig() ?: return
-        for (next in run.next(state.pieces)) if (next.kind == null) {
+        val heads = heads()
+        for ((head, next) in run.next(state.pieces)) if (next.kind == null) {
             val archetype = grid.nodes[next.at]?.nanites?.keys?.firstOrNull() ?: continue
-            FemtoParticles.flowTick(level, rig.nozzle, place(grid, next.at), NaniteArchetypes.byId(archetype)?.color ?: 0xFFFFFF)
+            FemtoParticles.flowTick(level, (heads.getOrNull(head) ?: continue).nozzle, place(grid, next.at), NaniteArchetypes.byId(archetype)?.color ?: 0xFFFFFF)
             // More of them the fuller it gets.
             if (random.nextInt(4) <= (run.filled[next.at] ?: 0)) FemtoParticles.show(level, FemtoParticles.orbiting(random, AABB.ofSize(place(grid, next.at).add(0.0, .1, 0.0), step * .6, .2, step * .6)), NaniteArchetypes.byId(archetype)?.color ?: 0xFFFFFF)
         }
@@ -344,6 +345,9 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
     }
 
     companion object {
+        /** How many blocks wide the pit is, rim included. */
+        const val SIDE = 5
+
         /** What a grid starts from. */
         @JvmField val STARTS_WITH: Item = Items.IRON_INGOT
 
@@ -368,8 +372,8 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
     }
 }
 
-/** What hangs over the middle of a pit: a head at [at], which sends everything down from its [nozzle], filling [lanes] pieces at a time. */
-data class PitRig(val at: BlockPos, val lanes: Int) {
+/** A head hanging over a pit at [at]: it fills one piece at a time, sending down [speed] units a beat from its [nozzle]. */
+data class PitHead(val at: BlockPos, val speed: Int) {
     val middle: Vec3 get() = at.center
     val nozzle: Vec3 get() = Vec3.atBottomCenterOf(at)
 
@@ -379,19 +383,25 @@ data class PitRig(val at: BlockPos, val lanes: Int) {
         const val PLACED_AT = 3
 
         // AI-DESIGN: arts-pit-head
-        /** How many modules count. */
-        const val MODULES = 3
+        /** How many heads over a pit work, and how many pumps stacked on one. */
+        const val MOST = 4
+        const val PUMPS = 3
 
-        /** The rig over [middle], the block in the middle of a pit. */
-        fun find(level: Level, middle: BlockPos): PitRig? {
-            val head = HEIGHTS.map(middle::above).firstOrNull { level.getBlockState(it).`is`(ArtsContent.PIT_HEAD.get()) } ?: return null
-            val splitters = (1..MODULES).takeWhile { level.getBlockState(head.above(it)).`is`(ArtsContent.PIT_SPLITTER.get()) }.size
-            return PitRig(head, 1 + splitters)
+        /** The heads over the pit whose lowest corner is [anchor], always in the same order. */
+        fun find(level: Level, anchor: BlockPos): List<PitHead> {
+            val found = ArrayList<PitHead>()
+            for (z in 0 until LatticePitBlockEntity.SIDE) for (x in 0 until LatticePitBlockEntity.SIDE) for (y in HEIGHTS) {
+                val at = anchor.offset(x, y, z)
+                if (!level.getBlockState(at).`is`(ArtsContent.PIT_HEAD.get())) continue
+                found += PitHead(at, 1 + (1..PUMPS).takeWhile { level.getBlockState(at.above(it)).`is`(ArtsContent.PIT_PUMP.get()) }.size)
+                if (found.size == MOST) return found
+            }
+            return found
         }
     }
 }
 
-/** Use it with an iron ingot to lay out a cutting edge, or with a head to hang that over it. */
+/** Use it with an iron ingot to lay out a cutting edge, or with a head to hang that over the block it is used on. */
 class LatticePitBlock(properties: BlockBehaviour.Properties) : FemtoEntityBlock<LatticePitBlockEntity>(properties, { ArtsContent.PIT_BE.get() }) {
     override fun createBlockStateDefinition(builder: StateDefinition.Builder<Block, BlockState>) {
         builder.add(FLOOR)
@@ -401,8 +411,12 @@ class LatticePitBlock(properties: BlockBehaviour.Properties) : FemtoEntityBlock<
 
     override fun useItemOn(itemStack: ItemStack, state: BlockState, level: Level, pos: BlockPos, player: Player, hand: InteractionHand, hitResult: BlockHitResult): InteractionResult {
         val be = level.getBlockEntity(pos) as? LatticePitBlockEntity ?: return InteractionResult.PASS
-        if (itemStack.`is`(ArtsContent.PIT_HEAD_ITEM.get()) && be.rig() == null) {
-            val at = BlockPos.containing(be.center()).above(PitRig.PLACED_AT)
+        if (itemStack.`is`(ArtsContent.PIT_HEAD_ITEM.get())) {
+            val at = pos.above(PitHead.PLACED_AT)
+            if (be.heads().size >= PitHead.MOST) {
+                if (player is ServerPlayer) player.sendOverlayMessage(Component.translatable("message.femtocraft.pit.heads", PitHead.MOST))
+                return InteractionResult.FAIL
+            }
             if (!level.getBlockState(at).canBeReplaced() || !level.mayInteract(player, at)) return InteractionResult.FAIL
             if (!level.isClientSide) {
                 level.setBlockAndUpdate(at, ArtsContent.PIT_HEAD.get().defaultBlockState())

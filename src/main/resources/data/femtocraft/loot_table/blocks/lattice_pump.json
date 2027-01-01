@@ -1,6 +1,6 @@
 {
   "type": "minecraft:block",
-  "random_sequence": "femtocraft:blocks/lattice_splitter",
+  "random_sequence": "femtocraft:blocks/lattice_pump",
   "pools": [
     {
       "rolls": 1.0,
@@ -13,7 +13,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "femtocraft:lattice_splitter"
+          "name": "femtocraft:lattice_pump"
         }
       ]
     }

@@ -135,16 +135,28 @@ class GridTest {
     }
 
     @Test
-    fun Lanes_FillSideBySide() {
+    fun Heads_FillSideBySide() {
         val started = grid.start(laid(Grids.CUTTING_EDGE_SOLVED))!!
-        fun beats(lanes: Int): Int {
+        fun beats(vararg heads: Int): Int {
             var now = started
             var beats = 0
-            while (now.run!!.left(now.pieces) != null && beats++ < 500) now = grid.beat(now, { 0 }, { _, _ -> true }, {}, lanes)
+            while (now.run!!.left(now.pieces) != null && beats++ < 500) now = grid.beat(now, { 0 }, { _, _ -> true }, {}, heads.toList())
             return beats
         }
-        assertTrue(beats(2) <= beats(1) * .6)
-        assertTrue(beats(4) < beats(2))
+        assertTrue(beats(1, 1) <= beats(1) * .6)
+        assertTrue(beats(1, 1, 1, 1) < beats(1, 1))
+        assertTrue(beats(2) <= beats(1) * .6, "a faster head")
+    }
+
+    @Test
+    fun Head_StaysWithItsSpot() {
+        var now = grid.start(laid(Grids.CUTTING_EDGE_SOLVED))!!
+        fun beat() { now = grid.beat(now, { 0 }, { _, _ -> true }, {}, listOf(3, 1)) }
+        beat()
+        val slow = now.run!!.heads[1]
+        while (now.run!!.done.isEmpty() && now.pieces.values.none { it.fused }) beat()
+        assertEquals(slow, now.run!!.heads[1])
+        assertTrue(now.run!!.heads[0] != slow)
     }
 
     @Test
