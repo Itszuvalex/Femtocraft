@@ -1062,7 +1062,7 @@ object DevShowcase {
         set(2, 0, 2, PowerContent.CRYSTAL_MOUNT.get())
         set(2, 1, 2, Blocks.SMOOTH_STONE)
         set(4, 1, 2, PowerContent.CRYSTAL_MOUNT.get())
-        // Crystals in two of them (the renderer turns them with the grips, in the crystal's color).
+        // Crystals in two of them (the renderer floats them, in the crystal's color).
         mountCrystal(level, BASE.offset(0, 0, 2), 0x00FFFF)
         mountCrystal(level, BASE.offset(2, 0, 2), 0xFF40C0)
         // The two mounts with crystals form a wireless network (a power beam between them); a charging array nearby

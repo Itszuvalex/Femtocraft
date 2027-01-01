@@ -1171,11 +1171,13 @@ For a new block model or renderer:
 `tools/gen_obj.py`): a square base, bed and roof with a post at each corner around the glass (the maintainer's pick of three drafts). Its pictures are cut from v3's
 texture (`square_chamber`). The sprinklers slide over the soil; v3's swung, which would put them at an angle.
 
+**Crystal mount** (maintainer: "sort of" breaks it): a stepped post at each corner instead of the slanted grips, and the crystal a
+stepped box (`crystal_mount` in `tools/gen_obj.py`, in v3's texture). The grips no longer turn; the crystal floats up and down.
+
 **Blocks that still break this** (every block model and renderer checked 2027-01-01; not changed, each needs the maintainer's word):
 
 | Block | What is not blocky |
 |---|---|
 | Power Sink | A sphere inside two round rings. Its model is a placeholder already (D33) |
-| Crystal Mount (maintainer: "sort of") | The grips holding the crystal are slanted throughout and turn all the time, and the crystal is a faceted gem. Its two plates are plain boxes |
 | Power Pedestal | Both plates slope in to a narrow waist, and its four rods circle that. Also a placeholder (D33) |
 | Crystal Cluster | Ten tapering, leaning crystals. Whether natural crystals count is the maintainer's call |
