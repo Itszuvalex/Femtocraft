@@ -28,6 +28,9 @@ object ArtsContent {
     @JvmField val TABLE = R.BLOCKS.registerBlock("integration_table", ::IntegrationTableBlock, UnaryOperator { it.strength(2.5f).sound(SoundType.WOOD).noOcclusion() })
     @JvmField val BENCH = R.BLOCKS.registerBlock("integration_bench", ::IntegrationBenchBlock, UnaryOperator { it.strength(2f).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion() })
     @JvmField val PIT = R.BLOCKS.registerBlock("lattice_pit", ::LatticePitBlock, UnaryOperator { it.strength(2f).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion() })
+    /** What hangs over a lattice pit ([PitHead]), and what makes one faster, stacked on it. */
+    @JvmField val PIT_HEAD = R.BLOCKS.registerBlock("lattice_head", ::Block, UnaryOperator { it.strength(1.5f).sound(SoundType.METAL).noOcclusion().lightLevel { 7 } })
+    @JvmField val PIT_PUMP = R.BLOCKS.registerBlock("lattice_pump", ::Block, UnaryOperator { it.strength(1.5f).sound(SoundType.METAL).noOcclusion() })
     @JvmField val WARY_LANTERN = R.BLOCKS.registerBlock("wary_lantern", ::WaryLanternBlock, UnaryOperator { p ->
         p.strength(3.5f).sound(SoundType.LANTERN).forceSolidOn().noOcclusion().pushReaction(PushReaction.DESTROY)
             .lightLevel { if (it.getValue(WaryLanternBlock.ALARMED)) 10 else 15 }
@@ -40,6 +43,8 @@ object ArtsContent {
     @JvmField val NANITE_PORT_ITEM = R.ITEMS.registerSimpleBlockItem("nanite_port", NANITE_PORT)
     @JvmField val STAND_ITEM = R.ITEMS.registerSimpleBlockItem("catalyst_stand", STAND)
     @JvmField val TABLE_ITEM = R.ITEMS.registerSimpleBlockItem("integration_table", TABLE)
+    @JvmField val PIT_HEAD_ITEM = R.ITEMS.registerSimpleBlockItem("lattice_head", PIT_HEAD)
+    @JvmField val PIT_PUMP_ITEM = R.ITEMS.registerSimpleBlockItem("lattice_pump", PIT_PUMP)
     @JvmField val WARY_LANTERN_ITEM = R.ITEMS.registerSimpleBlockItem("wary_lantern", WARY_LANTERN)
     @JvmField val CAPILLARY_BUCKET = R.ITEMS.registerItem("capillary_bucket", ::CapillaryBucketItem, UnaryOperator { it.stacksTo(1) })
 
