@@ -159,6 +159,10 @@ object DevShowcase {
         // 77: choosing what a frame builds; 78: the list scrolled to its end and the last one clicked
         Vec3(9.0, 4.5, -9.0) to Vec3(9.0, 1.0, 2.0),
         Vec3(9.0, 4.5, -9.0) to Vec3(9.0, 1.0, 2.0),
+        // 79: the Orbital Equalizer (D33) between a cube on wires and a crystal mount, feeding a furnace; 80: its screen; 81: as an item, in a frame
+        Vec3(37.0, 3.3, -32.2) to Vec3(37.0, 0.4, -37.0),
+        Vec3(37.0, 3.3, -32.2) to Vec3(37.0, 0.4, -37.0),
+        Vec3(37.5, 1.6, -18.2) to Vec3(37.5, 1.5, -16.0),
     )
 
     private const val ITEMS_VIEW = 22
@@ -216,6 +220,9 @@ object DevShowcase {
 
     /** The frame's multiblock selection, then scrolled down. */
     const val SELECTION_VIEW = 77
+
+    /** The first view of the Orbital Equalizer. */
+    const val EQUALIZER_VIEW = 79
 
     /** The colour tab (D32) and machines with their lights set. */
     const val LIGHTS_VIEW = 38
@@ -364,12 +371,13 @@ object DevShowcase {
         if (view >= ARCS_VIEW) arcViews(p, level, view, viewTicks)
         if (view in PLACING_VIEW until CUBES_VIEW && viewTicks == 1) placingViews(p, level, view)
         if (view in GATES_VIEW until SELECTION_VIEW) gateViews(p, level, view, viewTicks)
-        if (view in SELECTION_VIEW until VIEWS.size && viewTicks == 1) {
+        if (view in SELECTION_VIEW until EQUALIZER_VIEW && viewTicks == 1) {
             p.closeContainer()
             p.setGameMode(GameType.SPECTATOR)
             p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, FrameItem.withSelection(net.minecraft.world.item.ItemStack(IndustryContent.FRAME_ITEM.get()), FrameMultiblocks.GERMINATION_CHAMBER.id))
         }
-        if (view in SELECTION_VIEW until VIEWS.size && viewTicks == MENU_DELAY) FrameItem.openSelection(p)
+        if (view in SELECTION_VIEW until EQUALIZER_VIEW && viewTicks == MENU_DELAY) FrameItem.openSelection(p)
+        if (view in EQUALIZER_VIEW until VIEWS.size) equalizerViews(p, level, view, viewTicks)
         if (view in CUBES_VIEW until GATES_VIEW) cubeViews(p, level, view, viewTicks)
         if ((ticks - BUILD_AT) % VIEW_TICKS != 0) return
         if (view >= VIEWS.size) {
@@ -824,6 +832,27 @@ object DevShowcase {
             GATES_VIEW + 2 -> if (t == MENU_DELAY) module(pedestal)?.getModule(com.itszuvalex.itszulib.api.Modules.MENU, null)?.let { p.openMenu(it, it.menuPos()) }
             GATES_VIEW + 3 -> framed(level, listOf(PowerContent.POWER_PEDESTAL.get().asItem(), PowerContent.POWER_SINK.get().asItem()))
         }
+    }
+
+    /** An Orbital Equalizer on a conduit from a Micro Cube, with a crystal mount and a furnace near it. */
+    private fun equalizerViews(p: ServerPlayer, level: ServerLevel, view: Int, t: Int) {
+        val at = BASE.offset(37, 0, -37)
+        fun module(at: BlockPos) = level.getBlockEntity(at) as? com.itszuvalex.itszulib.api.adapters.IBlockEntity
+        if (t == 1) p.closeContainer()
+        if (view == EQUALIZER_VIEW && t == 1) {
+            p.setGameMode(GameType.SPECTATOR)
+            for (x in 31..46) for (z in -42..-29) for (y in -1..5) level.setBlockAndUpdate(BASE.offset(x, y, z), (if (y < 0) Blocks.SMOOTH_STONE else Blocks.AIR).defaultBlockState())
+            level.setBlockAndUpdate(at.west(), PowerContent.POWER_CONDUIT.get().defaultBlockState())
+            level.setBlockAndUpdate(at.west(2), PowerContent.MICRO_CUBE.get().defaultBlockState())
+            level.setBlockAndUpdate(at, PowerContent.ORBITAL_EQUALIZER.get().defaultBlockState())
+            (module(at.west(2)) as com.itszuvalex.femtocraft.power.PowerCube).battery.setStorage(40_000.0)
+            (module(at) as com.itszuvalex.femtocraft.power.OrbitalEqualizerBlockEntity).battery.setStorage(com.itszuvalex.femtocraft.power.OrbitalEqualizerBlockEntity.TARGET)
+            level.setBlockAndUpdate(at.offset(2, 0, -3), PowerContent.CRYSTAL_MOUNT.get().defaultBlockState())
+            mountCrystal(level, at.offset(2, 0, -3), 0xFF40C0)
+            level.setBlockAndUpdate(at.offset(3, 0, 0), com.itszuvalex.femtocraft.industry.IndustryContent.NANO_FURNACE.get().defaultBlockState())
+        }
+        if (view == EQUALIZER_VIEW + 1 && t == MENU_DELAY) module(at)?.getModule(com.itszuvalex.itszulib.api.Modules.MENU, null)?.let { p.openMenu(it, it.menuPos()) }
+        if (view == EQUALIZER_VIEW + 2 && t == 1) framed(level, listOf(PowerContent.ORBITAL_EQUALIZER.get().asItem()))
     }
 
     private fun look(p: ServerPlayer, view: Int) {

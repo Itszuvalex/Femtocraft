@@ -1,0 +1,160 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "femtocraft:block/orbital_equalizer",
+    "orbital_equalizer_lights": "femtocraft:block/orbital_equalizer_lights"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0.01
+      ],
+      "to": [
+        16,
+        16,
+        0.01
+      ],
+      "shade": false,
+      "faces": {
+        "north": {
+          "texture": "#orbital_equalizer_lights",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        0,
+        15.99
+      ],
+      "to": [
+        16,
+        16,
+        15.99
+      ],
+      "shade": false,
+      "faces": {
+        "south": {
+          "texture": "#orbital_equalizer_lights",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        0.01,
+        0,
+        0
+      ],
+      "to": [
+        0.01,
+        16,
+        16
+      ],
+      "shade": false,
+      "faces": {
+        "west": {
+          "texture": "#orbital_equalizer_lights",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        15.99,
+        0,
+        0
+      ],
+      "to": [
+        15.99,
+        16,
+        16
+      ],
+      "shade": false,
+      "faces": {
+        "east": {
+          "texture": "#orbital_equalizer_lights",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        15.99,
+        0
+      ],
+      "to": [
+        16,
+        15.99,
+        16
+      ],
+      "shade": false,
+      "faces": {
+        "up": {
+          "texture": "#orbital_equalizer_lights",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        0.01,
+        0
+      ],
+      "to": [
+        16,
+        0.01,
+        16
+      ],
+      "shade": false,
+      "faces": {
+        "down": {
+          "texture": "#orbital_equalizer_lights",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "tintindex": 0
+        }
+      }
+    }
+  ]
+}

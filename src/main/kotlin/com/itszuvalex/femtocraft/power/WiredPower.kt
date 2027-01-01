@@ -21,6 +21,28 @@ class WiredPowerNetwork(id: Int) : DistributingTileNetwork<WiredPowerConduit, Wi
 
     override fun create(): WiredPowerNetwork = WiredPowerNetwork(WirelessPowerNetwork.nextId())
 
+    /** What the network's own machines and sources could take and give at the last distribution, before it. */
+    var balance = PowerBalance.NONE
+        private set
+
+    private var gathered: Collection<DistributionParticipant>? = null
+
+    override fun participants(): Collection<DistributionParticipant> = gathered ?: super.participants()
+
+    override fun onTickEnd() {
+        val participants = super.participants()
+        balance = PowerBalance.of(
+            participants.filter { it.role != DistributionRole.CONSUMER }.map { it.resource },
+            participants.filter { it.role == DistributionRole.CONSUMER }.map { it.resource },
+        )
+        gathered = participants
+        try {
+            super.onTickEnd()
+        } finally {
+            gathered = null
+        }
+    }
+
     /**
      * The loaded leaves attached to this network's conduits, deduplicated by block (or multiblock structure).
      */

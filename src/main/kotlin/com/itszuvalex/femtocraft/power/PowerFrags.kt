@@ -215,7 +215,7 @@ class FragWirelessPowerNode @JvmOverloads constructor(
  * Exposes a battery as a wireless storage node (the node's own storage, e.g. the crystal mount's crystal). Port of v3's
  * `ModuleWirelessPowerStorageNode`.
  */
-class FragWirelessPowerStorageNode(
+open class FragWirelessPowerStorageNode(
     private val batteryOf: () -> IBattery,
     override val storageType: PowerStorageNodeType,
     private val rate: () -> Double,
@@ -333,7 +333,7 @@ fun BlockEntityFragmentCollection.addWirelessLeaf(leaf: FragWirelessPowerLeafNod
  * A battery reached through wired power conduits on any face, or those that [connects] allows. Port of v3's
  * `ModuleWiredPowerLeafNode`. The faces a conduit is attached to are saved and synced (key `Con`).
  */
-class FragWiredPowerLeafNode(
+open class FragWiredPowerLeafNode(
     private val batteryOf: () -> IBattery,
     override val powerType: PowerStorageNodeType,
     override val priority: Double = 0.0,

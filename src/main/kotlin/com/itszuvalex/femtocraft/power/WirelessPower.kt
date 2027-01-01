@@ -45,7 +45,9 @@ class WirelessPowerNetwork(id: Int) : TileNetwork<IWirelessPowerNetworkNode, Wir
         val consumers = nodes.filter { it.storageType == PowerStorageNodeType.CONSUMER }
         val producing = producers.map { PowerParticipant(it.battery, it::transferRate, it.priority) }
         val storing = storage.map { PowerParticipant(it.battery, it::transferRate, it.priority) }
-        val consuming = consumers.map { PowerParticipant(it.battery, it::transferRate, it.priority) }
+        val machines = consumers.map { PowerParticipant(it.battery, it::transferRate, it.priority) }
+        val spare = PowerBalance.of(producing + storing, machines).spare
+        val consuming = machines + storage.mapNotNull { node -> node.draw(spare).takeIf { it > 0 }?.let { PowerDraw(node.battery, it, node.priority) } }
         val result = DistributionAlgorithm(producing, storing, consuming).distribute()
         statistics.record(producing, storing, consuming, result)
         updateRenderLocations()

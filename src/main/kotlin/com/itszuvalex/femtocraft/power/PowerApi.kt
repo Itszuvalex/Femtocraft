@@ -41,6 +41,14 @@ interface IWirelessPowerStorageNode {
 
     /** Higher goes first among the storages of its role in the network (ItszuLib's `Distributable.priority`). */
     val priority: Double get() = 0.0
+
+    /**
+     * Power this storage asks for this tick as a consumer would, so from the network's other storage too, which would not
+     * give to it otherwise. Served at its [priority].
+     *
+     * @param spare What the network's own generators and storage can give beyond what its machines take.
+     */
+    fun draw(spare: Double): Double = 0.0
 }
 
 /**
@@ -143,6 +151,16 @@ interface IWiredPowerLeafNode : IWiredPowerConnectable {
 
 /** [battery] as a participant in a network's distribution. */
 class PowerParticipant(battery: IBattery, rate: () -> Double, override val priority: Double) : Distributable by DistributableBattery(battery, rate)
+
+/** Up to [wanted] more into [battery], as a consumer takes it ([IWirelessPowerStorageNode.draw]). */
+class PowerDraw(private val battery: IBattery, private val wanted: Double, override val priority: Double) : Distributable {
+    private var drawn = 0.0
+    override val max: Double get() = battery.maxStorage()
+    override val amount: Double get() = battery.storage()
+    override val transferMax: Double get() = wanted - drawn
+    override fun add(amount: Double): Double = battery.fill(minOf(amount, transferMax)).also { drawn += it }
+    override fun remove(amount: Double): Double = 0.0
+}
 
 /**
  * Conduit tiers; conduits only connect to their own tier. Port of v3's `IConduitTier` (only the crystal tier had

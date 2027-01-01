@@ -22,6 +22,7 @@ object ObjParts {
 
     /** The Micro Cube's lights, and those of each outer block of the Nano Cube ([cell]: `FrameMultiblock.CELL`; its middle, [NANO_CUBE_MIDDLE], has none). */
     const val MICRO_CUBE_LIGHTS = "micro_cube_lights"
+    const val ORBITAL_EQUALIZER_LIGHTS = "orbital_equalizer_lights"
     const val NANO_CUBE_MIDDLE = 13
     fun nanoCubeLights(cell: Int) = "nano_cube_lights_$cell"
 
@@ -49,7 +50,7 @@ object ObjParts {
     fun frame(group: String) = "frame_${group.lowercase()}"
 
     val NAMES: List<String> = listOf(MOUNT_CRYSTAL, MOUNT_BOTTOM_GRIP, MOUNT_TOP_GRIP, PEDESTAL_RODS, SINK_SPHERE, SINK_INNER_RING, SINK_OUTER_RING) + LIGHT_FACINGS.map { "machine_lights_$it" } +
-        MICRO_CUBE_LIGHTS + (0..26).filter { it != NANO_CUBE_MIDDLE }.map(::nanoCubeLights) +
+        MICRO_CUBE_LIGHTS + ORBITAL_EQUALIZER_LIGHTS + (0..26).filter { it != NANO_CUBE_MIDDLE }.map(::nanoCubeLights) +
         (1..3).map(::sprinkler) + (1..10).map(::clusterCrystal) + FRAME_GROUPS.map(::frame)
 
     private val keys = NAMES.associateWith { name -> StandaloneModelKey<BlockStateModelPart> { "${Femtocraft.ID}:part/$name" } }

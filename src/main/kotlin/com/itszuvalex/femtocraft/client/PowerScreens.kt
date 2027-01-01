@@ -56,6 +56,27 @@ class PowerGateScreen(menu: com.itszuvalex.femtocraft.power.PowerGateMenu, inven
     }
 }
 
+/** The Orbital Equalizer: what it holds, which way power goes through it, and the most it passes a tick. */
+class OrbitalEqualizerScreen(menu: com.itszuvalex.femtocraft.power.OrbitalEqualizerMenu, inventory: Inventory, title: Component) :
+    FemtoScreen<com.itszuvalex.femtocraft.power.OrbitalEqualizerMenu>(menu, inventory, title) {
+    override fun addComponents() {
+        fun label(text: () -> Component) = com.itszuvalex.itszulib.client.screen.Label(text, fixedWidth = 140)
+        addComponent(com.itszuvalex.itszulib.client.screen.Row(listOf(
+            powerGauge { menu.battery },
+            com.itszuvalex.itszulib.client.screen.Column(listOf(
+                label {
+                    when {
+                        kotlin.math.abs(menu.flow) < .05 -> Component.translatable("gui.femtocraft.orbital_equalizer.balanced")
+                        else -> Component.translatable("gui.femtocraft.orbital_equalizer." + if (menu.flow > 0) "to_wired" else "to_wireless", fmt1(kotlin.math.abs(menu.flow)))
+                    }
+                },
+                label { Component.translatable("gui.femtocraft.power_cube.stored", fmt0(menu.battery.stored), fmt0(menu.battery.capacity)) },
+                label { Component.translatable("gui.femtocraft.power_cube.rate", fmt0(com.itszuvalex.femtocraft.power.OrbitalEqualizerBlockEntity.TRANSFER_RATE)) },
+            ), gap = 5),
+        ), gap = 8), 8, 18)
+    }
+}
+
 private fun fmt0(power: Double) = "%,d".format(java.util.Locale.ROOT, Math.round(power))
 
 /**
