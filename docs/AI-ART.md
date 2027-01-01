@@ -48,6 +48,7 @@ and with the 1.7.10 alpha's repository (`Itszuvalex/Femtocraft-alpha-1`):
   the chip items), `block/machine_lights_*.png` (the machine colour layer grown by a pixel),
   `block/obj/germination_chamber_glass.png` (v3's colour texture made transparent), `particle/*.png` (slices of v3's
   sheet) and `models/block/obj/*.obj` (v3's models, converted by `tools/gen_obj.py`),
+  `block/orbital_equalizer*.png` (the alpha's, split into base and light),
   `block/obj/power_sink*.png` and `block/obj/power_pedestal.png` (v3's, their guide lines and holes filled, the sink's lights in grey).
 - **Looks written as code or JSON** rather than art files: screen layouts and theme colours, the box models, and effects
   drawn by renderers.

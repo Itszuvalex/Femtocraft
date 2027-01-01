@@ -145,6 +145,16 @@ object PowerContent {
     @JvmField
     val POWER_GATE_MENU = R.blockMenu<PowerGateBlockEntity, PowerGateMenu>("power_gate", ::PowerGateMenu)
 
+    // The block that evens out wired and wireless power (DECISIONS D33).
+    @JvmField
+    val ORBITAL_EQUALIZER = gate("orbital_equalizer", ::OrbitalEqualizerBlock)
+
+    @JvmField
+    val ORBITAL_EQUALIZER_BE = R.blockEntity("orbital_equalizer", ::OrbitalEqualizerBlockEntity, ORBITAL_EQUALIZER::get)
+
+    @JvmField
+    val ORBITAL_EQUALIZER_MENU = R.blockMenu<OrbitalEqualizerBlockEntity, OrbitalEqualizerMenu>("orbital_equalizer", ::OrbitalEqualizerMenu)
+
     fun init() {
         PowerModules.init()
         PowerCrystals.COMPONENT

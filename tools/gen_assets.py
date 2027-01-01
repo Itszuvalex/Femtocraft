@@ -130,10 +130,10 @@ def machine_lights_textures():
 # (art/power_cubes, whose blue and green are part of the picture): the base with holes where any frame has colour, and the
 # colour as light, relative to its brightest shade (PowerCubes.kt's COLORs) and keeping the original's animation, for the
 # renderer to tint. The light layer is grown by a texel, as the machine lights' is.
-POWER_CUBES = {"micro_cube": "MicroCube_output", "nano_cube_port": "BlockNanoCubePort_output",
+POWER_CUBES = {"micro_cube": "MicroCube_output", "orbital_equalizer": "BlockOrbitalEqualizer", "nano_cube_port": "BlockNanoCubePort_output",
                **{f"nano_cube_{p}": f"BlockNanoCubeFrame_{p}"
                   for p in ("top_left", "top", "top_right", "left", "right", "bot_left", "bot", "bot_right")}}
-POWER_CUBE_BRIGHTEST = {"micro_cube": 0xCD, "nano_cube": 0xC3}
+POWER_CUBE_BRIGHTEST = {"micro_cube": 0xCD, "orbital_equalizer": 0xCD, "nano_cube": 0xC3}
 
 
 def power_cube_textures():
@@ -217,7 +217,12 @@ def cube_model(elements, particle):
             "textures": {"particle": tex(particle), **{t: tex(t) for t in used}}, "elements": elements}
 
 
-MICRO_CUBE_FACES = {d: "micro_cube" for d in CUBE_FACES}
+# Single blocks made like the cubes: one texture on every side, its colour drawn by the block's renderer.
+LIT_CUBES = ["micro_cube", "orbital_equalizer"]
+
+
+def lit_cube_faces(name):
+    return {d: name for d in CUBE_FACES}
 
 
 def tex(name):
@@ -244,7 +249,7 @@ def drop_count(name, item, lo, hi):
 
 
 # Block model kinds:
-#   ("micro_cube",), ("nano_cube",)   the power cubes: their faces without the colour, which their renderer draws; the Nano
+#   ("lit_cube",), ("nano_cube",)     the power cubes (and others of LIT_CUBES): their faces without the colour, which their renderer draws; the Nano
 #                                     Cube's picture spans its 3x3x3 blocks, so it has a model per block (nano_cube_cell)
 #   ("gate_obj", groups)              the OBJ model named like the block, of which [groups] stand still (the renderer
 #                                     turns the rest) and the item shows all
@@ -276,11 +281,12 @@ BLOCKS = {
     "crystal_storage_array": ("Crystal Storage Array", ("machine", "crystalstoragearray_front"), "self", "pickaxe"),
     "crystal_heat_exchanger": ("Crystal Heat Exchanger", ("machine", "crystalheatexchanger_front"), "self", "pickaxe"),
     # Wired power storage (DECISIONS D33), the 1.7.10 alpha's; the Nano Cube is placed by frames or its packed item.
-    "micro_cube": ("Micro Cube", ("micro_cube",), "self", "pickaxe"),
+    "micro_cube": ("Micro Cube", ("lit_cube",), "self", "pickaxe"),
     "nano_cube": ("Nano Cube", ("nano_cube",), "none", "pickaxe", False),
     # The one-way gates between wired and wireless power (DECISIONS D33), on models v3 made for blocks it never finished.
     "power_pedestal": ("Power Pedestal", ("gate_obj", ["Box001"]), "self", "pickaxe"),
     "power_sink": ("Power Sink", ("gate_obj", ["Frame"]), "self", "pickaxe"),
+    "orbital_equalizer": ("Orbital Equalizer", ("lit_cube",), "self", "pickaxe"),
     "power_conduit_crystal": ("Crystal Power Conduit", ("conduit_obj", "wire_thin_power", "wire_thin_power_color"), "self", "pickaxe"),
     "glow_stick": ("Glow Stick", ("glow_stick",), "self", None),
     # The 1.7.10 alpha's cryo-endothermal generator (DECISIONS D21), with its textures.
@@ -556,6 +562,11 @@ LANG = {
     "block.femtocraft.power_pedestal.tooltip.conduits": "Conduits attach to its top and bottom",
     "block.femtocraft.power_sink.tooltip": "Draws wireless power into the wired network",
     "block.femtocraft.power_sink.tooltip.conduits": "Conduits attach to its bottom",
+    "block.femtocraft.orbital_equalizer.tooltip": "Evens out wired and wireless power, keeping itself half charged",
+    "block.femtocraft.orbital_equalizer.tooltip.conduits": "Conduits attach to every side",
+    "gui.femtocraft.orbital_equalizer.to_wired": "Wireless to wired: %s DE/t",
+    "gui.femtocraft.orbital_equalizer.to_wireless": "Wired to wireless: %s DE/t",
+    "gui.femtocraft.orbital_equalizer.balanced": "Balanced",
     "tooltip.femtocraft.contents.power": "Power: %s / %s DE",
     "multiblock.femtocraft.archive": "Archive",
     "archive.femtocraft.contact.title": "WE ARE THE ARCHIVE",
@@ -938,6 +949,7 @@ RECIPES = {
     # The alpha's pattern (batteries and tempered titanium).
     "power_pedestal": shaped(["SRS", " M ", "SCS"], {"S": f"{NS}:riftiron_ingot_devoid", "R": f"{NS}:energy_regulator", "M": f"{NS}:crystal_mount", "C": f"{NS}:power_conduit_crystal"}, f"{NS}:power_pedestal"),
     "power_sink": shaped(["SMS", "R R", "SCS"], {"S": f"{NS}:riftiron_ingot_devoid", "R": f"{NS}:energy_regulator", "M": f"{NS}:crystal_mount", "C": f"{NS}:power_conduit_crystal"}, f"{NS}:power_sink"),
+    "orbital_equalizer": shaped(["PSP", "MLM", "PDP"], {"P": f"{NS}:phasemetal_ingot_devoid", "S": f"{NS}:power_sink", "M": f"{NS}:micro_cube", "L": f"{NS}:micro_logic_core", "D": f"{NS}:power_pedestal"}, f"{NS}:orbital_equalizer"),
     "micro_cube": shaped(["BTB", "TBT", "BTB"], {"B": f"{NS}:crystal_battery", "T": f"{NS}:riftiron_ingot_devoid"}, f"{NS}:micro_cube"),
     "codex": shapeless(["minecraft:book", f"{NS}:crackling_dust"], f"{NS}:codex"),
     "hive_core_shell": shaped([" S ", "NDN", " S "], {"S": f"{NS}:nanoweave_sheet", "N": f"{NS}:nano_channel", "D": f"{NS}:crackling_dust"}, f"{NS}:hive_core_shell"),
@@ -1042,7 +1054,8 @@ def part_models():
     models = {name: obj_model(obj, textures, show(obj, groups)) for name, (obj, textures, groups) in parts.items()}
     for facing in ("north", "east", "south", "west"):
         models[f"machine_lights_{facing}"] = machine_lights_model(facing)
-    models["micro_cube_lights"] = cube_model(cube_lights(MICRO_CUBE_FACES, 0.01), "micro_cube")
+    for name in LIT_CUBES:
+        models[f"{name}_lights"] = cube_model(cube_lights(lit_cube_faces(name), 0.01), name)
     for cell in range(27):
         if nano_cube_cell(cell):
             models[f"nano_cube_lights_{cell}"] = cube_model(cube_lights(nano_cube_cell(cell), 0.01), "nano_cube_port")
@@ -1052,7 +1065,7 @@ def part_models():
 # Block items whose item model is not the block model.
 # The frame's and mount's block models leave their renderers' parts out, so their items show the whole thing.
 ITEM_MODELS = {"crystal_cluster": "crystal_cluster_full", "frame": "frame_full", "crystal_mount": "crystal_mount_item",
-               "micro_cube": "micro_cube_item", "power_pedestal": "power_pedestal_item", "power_sink": "power_sink_item"}
+               **{name: f"{name}_item" for name in LIT_CUBES}, "power_pedestal": "power_pedestal_item", "power_sink": "power_sink_item"}
 
 # Machines with lights (DECISIONS D32): a colour effect drawn by their block entity renderer
 # (client/FemtoRenderers.MachineLightsRenderer), so the block model leaves the colour layer out and the item has its own.
@@ -1098,8 +1111,8 @@ def extra_models(name, kind):
     k = kind[0]
     if k == "machine" and name in LIT_MACHINES:
         return {ITEM_MODELS[name]: machine_model(kind[1])}
-    if k == "micro_cube":
-        return {ITEM_MODELS[name]: cube_model(cube_base(MICRO_CUBE_FACES) + cube_lights(MICRO_CUBE_FACES, 0.05), "micro_cube")}
+    if k == "lit_cube":
+        return {ITEM_MODELS[name]: cube_model(cube_base(lit_cube_faces(name)) + cube_lights(lit_cube_faces(name), 0.05), name)}
     if k == "nano_cube":
         return {f"{name}_{cell}": cube_model(cube_base(nano_cube_cell(cell)), "nano_cube_port") if nano_cube_cell(cell)
                 else {"textures": {"particle": tex("nano_cube_port")}} for cell in range(27)}
@@ -1220,8 +1233,8 @@ def block_model(name, kind):
     k = kind[0]
     if k == "arcing_horn":
         return arcing_horn()
-    if k == "micro_cube":
-        return cube_model(cube_base(MICRO_CUBE_FACES), "micro_cube")
+    if k == "lit_cube":
+        return cube_model(cube_base(lit_cube_faces(name)), name)
     if k == "nano_cube":
         # The whole cube, a third as big: what its item shows.
         elements = []
@@ -1332,6 +1345,7 @@ ITEM_TINTS = {
     "nano_cube": 0xFF22C326,
     "power_pedestal": 0xFF33CCFF,
     "power_sink": 0xFF33CCFF,
+    "orbital_equalizer": 0xFF33CCFF,
     "glow_stick": 0xFFFFE0C0,
     "hive": 0xFF5AE6FF,
     "crystal_cluster": 0xFF73E6FF,
