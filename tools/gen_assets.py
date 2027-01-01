@@ -308,7 +308,7 @@ BLOCKS = {
     # --- nanite ---
     "nanite_extractor": ("Nanite Extractor", ("machine", "naniteextractor_front"), "self", "pickaxe"),
     "nanite_infuser": ("Nanite Infuser", ("machine", "naniteinfuser_front"), "self", "pickaxe"),
-    # --- hive --- (v3's model for a small nanite hive, which v3 never used)
+    # --- hive --- (the frame and textures of v3's model for a small nanite hive, which v3 never used, around a blocky core: D34)
     "hive": ("Nanite Hive", ("obj", "nanite_hive", {"texture": "nanite_hive", "color": "nanite_hive_color"}), "self", "pickaxe"),
     # The core a swarm pushed out, as the same model at half size; hives place it.
     "swarm_cluster": ("Nanite Swarm", ("obj", "swarm_cluster", {"texture": "nanite_hive", "color": "nanite_hive_color"}), "none", None, False),

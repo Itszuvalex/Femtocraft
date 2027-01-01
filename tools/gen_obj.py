@@ -15,10 +15,9 @@ The output OBJs are normalized, so model JSONs and renderers need no scaling or 
   index 0, fullbright; `glass` is `#glass` with tint index 0, fullbright (v3's glass: the colour texture at alpha 30,
   saved as art/obj_models/growth_chamber/growth chamber_glass.png).
 - `o`/`g` nesting is flattened to top-level groups, named as in v3, for the model JSONs' `visibility` maps.
-- Colour layers of the groups in SMOOTH_COLOR are pushed out along vertex normals instead, so a round surface's layer
-  has no seams between its faces.
 - Textures in FILLED had holes under their colour layer and labels beside the parts the model uses. The world showed
   through the slit between the layers, and the labels through rounding at the edges; both are filled from the nearest texel.
+- A model in CORES has one of v3's groups replaced by plain boxes, drawn from the same textures (DECISIONS D34).
 - UVs keep v3's orientation; model JSONs set `flip_v` (v3's renderer drew `1 - v`).
 """
 import os
@@ -35,8 +34,20 @@ TEX_OUT = os.path.join(ASSETS, "textures", "block", "obj")
 # Pushes the colour layer off the base faces, in blocks.
 COLOR_OFFSET = 0.004
 
-# Groups (model, group) whose colour layer follows the surface's vertex normals.
-SMOOTH_COLOR = {("nanite_hive", "Sphere001"), ("swarm_cluster", "Sphere001")}
+
+def hive_core():
+    """
+    The blocky core of a nanite hive, in place of v3's ball: eight cells around a light that shows in the seams between
+    them. Each face of a cell is one of the holes in the ball's texture.
+
+    Returns (from, to, {side: (u, v) of the face's top left texel}, lit) per box, in pixels; lit is drawn as light only.
+    """
+    cells = [((x, y, z), (x + 4, y + 4, z + 4), {side: (37, 5) for side in SIDES}, False) for x in (3, 9) for y in (3, 9) for z in (3, 9)]
+    return cells + [((4, 4, 4), (12, 12, 12), {side: (44, 44) for side in SIDES}, True)]
+
+
+# Groups (model, group) replaced by boxes.
+CORES = {("nanite_hive", "Sphere001"): hive_core, ("swarm_cluster", "Sphere001"): hive_core}
 
 # Base textures whose holes and unused texels are filled: texture name -> the model whose UVs say what is used.
 FILLED = {"nanite_hive": "nanite_hive", "germination_chamber": "germination_chamber",
@@ -159,21 +170,6 @@ def normal(face, v, vn):
     return [x / length for x in n]
 
 
-def vertex_normals(faces, v, vn):
-    """The normal at each position of [faces]: the mean of its faces' distinct normals."""
-    sums = {}
-    for face in faces:
-        n = normal(face, v, vn)
-        for c in face:
-            sums.setdefault(tuple(round(x, 4) for x in v[c[0]]), set()).add(tuple(round(x, 3) for x in n))
-    out = {}
-    for at, normals in sums.items():
-        n = [sum(m[i] for m in normals) for i in range(3)]
-        length = sum(x * x for x in n) ** 0.5 or 1.0
-        out[at] = [x / length for x in n]
-    return out
-
-
 def used_texels(model, size):
     """The texels (x, y) that [model]'s faces draw any part of from its #texture."""
     v, vt, _, groups = parse(os.path.join(ART, MODELS[model][0]))
@@ -224,8 +220,42 @@ def fmt(x):
     return "0" if s in ("-0", "") else s
 
 
+# The corners of a box's faces seen from outside, from the top left, anticlockwise: which end (0 from, 1 to) each axis has.
+SIDES = {
+    "north": ((1, 1, 0), (1, 0, 0), (0, 0, 0), (0, 1, 0)), "south": ((0, 1, 1), (0, 0, 1), (1, 0, 1), (1, 1, 1)),
+    "west": ((0, 1, 0), (0, 0, 0), (0, 0, 1), (0, 1, 1)), "east": ((1, 1, 1), (1, 0, 1), (1, 0, 0), (1, 1, 0)),
+    "up": ((0, 1, 0), (0, 1, 1), (1, 1, 1), (1, 1, 0)), "down": ((0, 0, 1), (0, 0, 0), (1, 0, 0), (1, 0, 1)),
+}
+
+
+def box_faces(boxes, v, vt, size=64):
+    """
+    Adds the corners of [boxes] (as [hive_core] gives them) to [v], centred on x/z = 0 like v3's models, and their UVs to
+    [vt], a texel a pixel. Returns the faces drawn with the texture and those drawn only as light.
+    """
+    solid, lit = [], []
+    for lo, hi, sides, glows in boxes:
+        for side, (u, w) in sides.items():
+            axis = {"north": 2, "south": 2, "west": 0, "east": 0, "up": 1, "down": 1}[side]
+            wide, tall = {0: (hi[2] - lo[2], hi[1] - lo[1]), 1: (hi[0] - lo[0], hi[2] - lo[2]), 2: (hi[0] - lo[0], hi[1] - lo[1])}[axis]
+            if glows:  # one texel of light over the whole face
+                u, w, wide, tall = u + .4, w + .4, .2, .2
+            face = []
+            for ends, (right, down) in zip(SIDES[side], ((0, 0), (0, 1), (1, 1), (1, 0))):
+                at = [(lo, hi)[end][i] / 16 for i, end in enumerate(ends)]
+                v.append((at[0] - .5, at[1], at[2] - .5))
+                vt.append(((u + right * wide) / size, 1 - (w + down * tall) / size))
+                face.append((len(v) - 1, len(vt) - 1, None))
+            (lit if glows else solid).append(face)
+    return solid, lit
+
+
 def convert(name, src, offset, scale, material, color_groups):
     v, vt, vn, groups = parse(os.path.join(ART, src))
+    lights = {}
+    for group in groups:
+        if (name, group[0]) in CORES:
+            group[1], lights[group[0]] = box_faces(CORES[(name, group[0])](), v, vt)
     v = [tuple(c * scale + offset[i] for i, c in enumerate(p)) for p in v]
     out = [f"# Generated by tools/gen_obj.py from art/obj_models/{src}; blocks, origin at the block's lowest corner.",
            "mtllib femtocraft.mtl"]
@@ -248,17 +278,15 @@ def convert(name, src, offset, scale, material, color_groups):
         body += ["f " + " ".join(corner(c, c[0]) for c in face) for face in faces]
         if color_groups == "all" or gname in color_groups:
             body.append("usemtl color")
-            smooth = vertex_normals(faces, v, vn) if (name, gname) in SMOOTH_COLOR else None
             for face in faces:
                 n = normal(face, v, vn)
                 corners = []
                 for c in face:
                     p = v[c[0]]
-                    if smooth:
-                        n = smooth[tuple(round(x, 4) for x in p)]
                     extra.append(tuple(p[i] + n[i] * COLOR_OFFSET for i in range(3)))
                     corners.append(corner(c, len(v) + len(extra) - 1))
                 body.append("f " + " ".join(corners))
+            body += ["f " + " ".join(corner(c, c[0]) for c in face) for face in lights.get(gname, [])]
     out += [f"v {fmt(x)} {fmt(y)} {fmt(z)}" for x, y, z in extra]
     out += body
     with open(os.path.join(OBJ_OUT, f"{name}.obj"), "w", encoding="utf-8", newline="\n") as f:

@@ -1153,3 +1153,26 @@ like the cubes').
   power is lost when it is broken, as the gates' is.
 - **Placeholders**: it holds 20,000 and passes up to 1,000 a tick (a gate: 2,000 and 200). The recipe takes both gates, two
   Micro Cubes, a Micro Logic Core and four Phasemetal ingots. No research is needed.
+
+## D34. Blocks stay blocky — DECIDED (maintainer, 2027-01-01)
+
+"Things should stay blocky, keep right angles and stuff. Roundedness is kept to a minimum."
+
+For a new block model or renderer:
+
+- Build it from boxes whose faces are at right angles to the block's axes. No spheres, rings, cylinders, chamfers or slanted sides.
+- Show shape with texture, steps and gaps between boxes, not with more polygons.
+- Reuse the original textures where a model is rebuilt.
+
+**Nanite hive** (the maintainer's pick of three drafts): v3's ball is replaced by eight cells around a light that shows between them in the core's colour
+(`hive_core` in `tools/gen_obj.py`), inside v3's frame and in v3's textures. The swarm it pushes out is the same at half size.
+
+**Blocks that still break this** (every block model and renderer checked 2027-01-01; not changed, each needs the maintainer's word):
+
+| Block | What is not blocky |
+|---|---|
+| Germination Chamber (maintainer: "definitely") | Six-sided throughout: the glass and the plates at its middle and top are hexagons, the base slopes from a square to one, and two of the three sprinklers stand at an angle (all three swing) |
+| Power Sink | A sphere inside two round rings. Its model is a placeholder already (D33) |
+| Crystal Mount (maintainer: "sort of") | The grips holding the crystal are slanted throughout and turn all the time, and the crystal is a faceted gem. Its two plates are plain boxes |
+| Power Pedestal | Both plates slope in to a narrow waist, and its four rods circle that. Also a placeholder (D33) |
+| Crystal Cluster | Ten tapering, leaning crystals. Whether natural crystals count is the maintainer's call |
