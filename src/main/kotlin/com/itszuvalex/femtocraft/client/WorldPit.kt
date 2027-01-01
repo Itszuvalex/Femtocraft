@@ -58,7 +58,7 @@ object WorldPit {
     /** How much of a fused piece still shows. */
     private const val FLUSH = .12
     private const val BRIGHT = 0xF000F0
-    private const val LETTER = .0105f
+    private const val LETTER = .0135f
     private const val LINE = 10
     private const val TEXT_BACK = 0xB0101418.toInt()
     private const val PALETTE_STEP = .5
@@ -260,12 +260,13 @@ object WorldPit {
         val step = LatticePitBlockEntity.WIDTH / grid.size
         val size = step * FILLS
         val floor = FLOOR + .004
+        // Four times [y] apart: closer, they flicker into each other from a few blocks away.
         fun rect(spot: Int, half: Double, y: Double, color: Int) {
             val (x, z) = LatticePitBlockEntity.offset(grid, spot)
-            out.rects += State.Rect(x - half, z - half, x + half, z + half, floor + y, color)
+            out.rects += State.Rect(x - half, z - half, x + half, z + half, floor + y * 4, color)
         }
-        val open = motion.board * LatticePitBlockEntity.WIDTH / 2
-        out.rects += State.Rect(MIDDLE - open, MIDDLE - open, MIDDLE + open, MIDDLE + open, floor, BOARD)
+        // Spot by spot: these are drawn from far to near, so one large quad would cover half of what lies on it.
+        for (spot in 0 until grid.size * grid.size) rect(spot, step / 2 * motion.board, 0.0, BOARD)
         fun block(x: Double, z: Double, up: Double, stack: ItemStack, high: Double = 1.0, bright: Boolean = false) {
             out.blocks += State.Block(x, FLOOR + size * (up * high - .5), z, size, icon(stack, ItemDisplayContext.NONE), bright)
         }

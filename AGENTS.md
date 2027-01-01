@@ -273,6 +273,9 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   (`IntegrationBenchBlockEntity`, a 3x3x1 frame multiblock), adds nodes and closes it, in `LatticeScreen` or by looking and clicking in the world (`client/WorldLattice` draws and picks, `BenchHands` checks and acts on the server; setting `FemtoClientConfig`). A picked node is an `Infusion`: the bench draws its microstructures and nanites one by one from ports nearby (`Supply`, every `Lattice.INFUSE_TICKS`) and locks it in once all are there. From then on the item is held open (`Holding`): nanites every `Lattice.HOLD_TICKS` (`Supply.hold`), else heat, and in the end it closes itself. `Lattice` holds the pure rules (strain, holds, room, infusing, haste); the item keeps a `LatticeState`
   (component `femtocraft:lattice`, nodes in the order they went in). Nanites come from `NaniteSources` (hosts of the team, then hives). Try it: `/itszulib research unlock <player>
   femtocraft:nanite_arts`, or `-Pshowcase=80` (the bench with an open pickaxe is view 84, its screen 85, a wall of drawers 86, the inside of a pickaxe in the world 87).
+  The lattice pit (`LatticePit.kt`, a 5x5x1 frame multiblock, views 88 and 89) is the draft that is to replace that tree: a part is laid out as pieces on a `Grid`
+  (pure rules, any size drawn to fit the floor) and then fused in a run, beat by beat (`Grid.beat`), while pieces with a reason to (`Grid.canMisbehave`) go wrong and players press them
+  down or push them back. `PitHands` acts on the server; `client/WorldPit` draws, picks and animates by piece id. Inside `buildList`, `size` is the list's.
 - **Machine lights** (DECISIONS D32): machines with a crystal colour use `crystalColorEffect { ... }`
   (`fragList.addColorEffect`), ItszuLib's colour effect with "From crystal" as its source, so their screens get the
   "Col" colour tab (solid, pulse, fade, cycle length, picker). Test "no colour" with `FragDerivedColor.isNone`. Their

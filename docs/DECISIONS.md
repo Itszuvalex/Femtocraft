@@ -943,6 +943,23 @@ tension, supports hold them, seven nodes fit and none come out. Each takes 3 s t
 and adding while three settle shatters the item. Unheld heat burns the digger, unheld tension damages the item and wears
 it faster; a closed item can be opened again. The one-block table, stands and vessels stay until
 everything they make has a tree, and have crafting recipes.
+The pit (maintainer, 2027-01-01): picking a path through a tree "just doesn't feel right", and heat and tension were placeholders, so the tree is not built on.
+
+- Instead a grid to place pieces in, with nodes in it that wake by connecting to them, so that one grid can be solved in different ways. Larger
+  things have smaller grids in them: solve one, then plug it in as a node of the larger.
+- It lies in an open pit in the world. Pieces come out of and go into the floor or slide to their next place, with piston sounds. The pit keeps
+  its size and the grid is drawn smaller, up to 9x9; 3x3 is only for the most basic crafts.
+- A piece always does the same: no better versions of the basics. Composites of two carry both side effects, or one is removed by how they are
+  made, and keep the benefits of both.
+- Arranging comes first, without hurry. Then a run that has to be kept alive by hand, as pieces go wrong in their own ways.
+- The first crafts only arrange microstructures. Nanites are the first addition, then FLOPS and others; saved patterns are a later tier, a payoff for automation.
+- Next: nodes need an amount of something even when connected, one quantity to begin with (Flow, proposed), which is what makes composites needed.
+
+First draft built (`Grid`, `LatticePit`, AI-DESIGN `arts-grid`): one 7x7 grid, the Cutting Edge, with three nodes that want filaments to the core and a
+microstructure beside them. In the run pieces fuse from the core outward, one every 1.5 s, each drawing one more unit. Loose filament ends knock a neighbour out, gel
+creeps, capillaries without mesh burst, grains without room push a neighbour out; each warns for 2.5 s in which pressing it stops it. What is knocked out is an
+item to push back in. A gap holds the run up and goes on drawing material. Nothing can go wrong in a good layout. The part does nothing yet.
+
 Open: whether trees are generated from one shared pool of nodes, microstructures carried by the host's swarm as the cost, and trees for things that are not tools.
 
 Open: the final name for microstructures and the set of them; whether markers are the right way to direct constructs; whether the
