@@ -227,6 +227,8 @@ object Lattices {
             if (state(stack).open) event.toolTip.add(Component.translatable("lattice.femtocraft.open").withStyle(ChatFormatting.YELLOW))
             else if (of(stack) != null && event.entity?.let { NaniteHost.isHost(it) && TechTree.isResearched(it, TECHNOLOGY) } == true)
                 event.toolTip.add(Component.translatable("lattice.femtocraft.hint").withStyle(ChatFormatting.DARK_AQUA))
+            if (Grids.of(stack) != null && event.entity?.let { NaniteHost.isHost(it) && TechTree.isResearched(it, TECHNOLOGY) } == true)
+                event.toolTip.add(Component.translatable("pit.femtocraft.hint").withStyle(ChatFormatting.DARK_AQUA))
             for (kind in Strain.entries) if (flaw(stack, kind) > 0) event.toolTip.add(kind.flaw.copy().withStyle(ChatFormatting.RED))
         }
     }

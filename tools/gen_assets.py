@@ -402,7 +402,6 @@ ITEMS = {
     "codex": ("Archive Codex", "codex"),
     "hive_core_shell": ("Hive Core Shell", "hive_core_shell"),
     "capillary_bucket": ("Capillary Bucket", "capillary_bucket"),
-    "cutting_edge": ("Cutting Edge", "cutting_edge"),
     "lattice_link": ("Lattice Link", None),
     "lattice_brace": ("Lattice Brace", None),
     "gel_cell": ("Gel Cell", None),
@@ -540,25 +539,6 @@ ITEM_GLYPHS = {
         "......mmmm......",
         "................",
     ]),
-    # A blade's edge, its inner lines lit.
-    "cutting_edge": ({"d": (40, 46, 56, 255), "m": (104, 114, 128, 255), "l": (196, 210, 222, 255), "w": (240, 250, 255, 255), "c": (90, 226, 255, 255)}, [
-        "................",
-        "............dd..",
-        "...........dlwd.",
-        "..........dlwwd.",
-        ".........dmlwd..",
-        "........dmcwd...",
-        ".......dmclwd...",
-        "......dmcmwd....",
-        ".....dmcmlwd....",
-        "....dmcmmwd.....",
-        "...dmcmmlwd.....",
-        "..dmccmlwd......",
-        "..dmmmlwd.......",
-        "...ddllwd.......",
-        ".....dddd.......",
-        "................",
-    ]),
     # A bucket with red veins running up it.
     "capillary_bucket": ({"d": (52, 54, 60, 255), "m": (120, 126, 136, 255), "l": (190, 196, 206, 255), "i": (30, 32, 38, 255), "r": (230, 80, 90, 255), "p": (150, 40, 52, 255)}, [
         "................",
@@ -678,8 +658,12 @@ LANG = {
     "femtocraft.configuration.pit_texts.pit": "Over the pit",
     # AI-DESIGN: arts-grid
     "message.femtocraft.pit.heads": "No more than %s heads work on a pit",
-    "message.femtocraft.pit.empty": "Use an iron ingot on it to lay out a cutting edge",
+    "message.femtocraft.pit.empty": "Use an iron, diamond or netherite pickaxe on it to work on its edge",
     "message.femtocraft.pit.look": "Look at a spot in the grid, and use",
+    "message.femtocraft.pit.complete": "There is nothing left to add to %s",
+    "pit.femtocraft.hint": "Your nanites can work on its edge in a lattice pit",
+    "pit.femtocraft.say.into": "Worked into: %s",
+    "pit.femtocraft.say.has": "It can do that already",
     "pit.femtocraft.cutting_edge": "Cutting Edge",
     "pit.femtocraft.piece.link": "Carries pressure from the core. Leaks through open sides, and loose ends spark.",
     "pit.femtocraft.piece.brace": "Closes the sides of what it touches, so they do not leak. Never moves.",
@@ -690,9 +674,9 @@ LANG = {
     "pit.femtocraft.say.risk.cell": "Has room to creep",
     "pit.femtocraft.say.risk.channel": "Needs a brace next to it: will burst",
     "pit.femtocraft.say.risk.seed": "No room to grow: will push something out",
-    "pit.femtocraft.adds.supple": "Supple edge: wears out slower",
-    "pit.femtocraft.adds.keen": "Keen edge: mines faster",
-    "pit.femtocraft.adds.diamond": "Crystalline edge: mines what diamond does",
+    "pit.femtocraft.adds.supple": "Supple edge: lasts twice as long",
+    "pit.femtocraft.adds.swift": "Swift edge: digs half as fast again",
+    "pit.femtocraft.adds.crystalline": "Crystalline edge: mines what diamond does",
     "pit.femtocraft.say.empty": "Empty. Hold a lattice piece to put it here",
     "pit.femtocraft.say.put": "Use to put a %s here",
     "pit.femtocraft.say.take": "Use to take it out",
@@ -719,7 +703,7 @@ LANG = {
     "pit.femtocraft.say.awake": "Awake",
     "pit.femtocraft.say.too_little": "Not enough pressure to wake",
     "pit.femtocraft.say.unlinked": "Lead pressure here from the core",
-    "pit.femtocraft.say.nothing_awake": "No node is awake yet",
+    "pit.femtocraft.say.nothing_awake": "No node with something new is awake yet",
     "pit.femtocraft.say.run": "Use to fill and fuse it: %s of %s nodes awake",
     "pit.femtocraft.say.running": "Fusing: %s / %s",
     "pit.femtocraft.say.clear": "Sneak and use to give it up: fused pieces are lost",
@@ -1109,6 +1093,8 @@ LANG = {
 }
 
 TAGS = {
+    # AI-DESIGN: arts-grid
+    ("item", NS, "takes_cutting_edge"): ["minecraft:iron_pickaxe", "minecraft:diamond_pickaxe", "minecraft:netherite_pickaxe"],
     # (registry, namespace, path): values
     # What steadies an integration table nearby (arts/IntegrationTable.kt).
     ("block", NS, "steadies_integration"): ["minecraft:amethyst_cluster", f"{NS}:crystal_cluster"],
@@ -2133,6 +2119,8 @@ WEAVES = {
     "self_mending": ("Self-mending", "Repairs itself slowly while carried"),
     "wall_grip": ("Wall grip", "Walk against a wall to climb it, sneak to hang on"),
     "luminous_eyes": ("Luminous eyes", "See where it is dark"),
+    "supple_edge": ("Supple edge", "Lasts twice as long"),
+    "crystalline_edge": ("Crystalline edge", "Mines what diamond does"),
     "swift_edge": ("Swift edge", "Digs half as fast again"),
     "keen_edge": ("Keen edge", "Digs faster still, by its old speed again"),
 }

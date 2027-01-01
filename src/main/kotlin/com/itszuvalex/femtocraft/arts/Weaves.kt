@@ -5,14 +5,19 @@ import com.itszuvalex.femtocraft.Femtocraft
 import net.minecraft.ChatFormatting
 import net.minecraft.core.BlockPos
 import net.minecraft.core.component.DataComponentType
+import net.minecraft.core.component.DataComponents
+import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.chat.Component
 import net.minecraft.network.codec.ByteBufCodecs
 import net.minecraft.resources.Identifier
+import net.minecraft.tags.BlockTags
 import net.minecraft.world.effect.MobEffectInstance
 import net.minecraft.world.effect.MobEffects
 import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.component.Tool
+import net.minecraft.world.level.block.Blocks
 import net.neoforged.neoforge.common.NeoForge
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent
 import net.neoforged.neoforge.event.tick.PlayerTickEvent
@@ -27,6 +32,12 @@ import net.neoforged.neoforge.registries.DeferredHolder
 open class Weave(val id: Identifier, val slot: EquipmentSlot?) {
     val displayName: Component get() = Component.translatable("weave.${id.namespace}.${id.path}")
     val description: Component get() = Component.translatable("weave.${id.namespace}.${id.path}.desc")
+
+    /** Whether it would give [stack] something it does not have yet. */
+    open fun isNewTo(stack: ItemStack): Boolean = !Weaves.has(stack, id)
+
+    /** Changes [stack] as it gets this, for what an item can do by itself. */
+    open fun weaveInto(stack: ItemStack) {}
 
     /** Every tick on both sides, for [stack] that [player] carries (in [slot], if it has one). */
     open fun tick(player: Player, stack: ItemStack) {}
@@ -58,12 +69,19 @@ object Weaves {
 
     /** A copy of [stack] with the weave [id]. */
     fun added(stack: ItemStack, id: Identifier): ItemStack =
-        stack.copy().also { if (!has(it, id)) it.set(COMPONENT.get(), of(it) + id) }
+        stack.copy().also {
+            if (has(it, id)) return@also
+            it.set(COMPONENT.get(), of(it) + id)
+            get(id)?.weaveInto(it)
+        }
 
     // AI-DESIGN: arts-items
     @JvmField val SELF_MENDING = register(SelfMendingWeave)
     @JvmField val WALL_GRIP = register(WallGripWeave)
     @JvmField val LUMINOUS_EYES = register(LuminousEyesWeave)
+
+    @JvmField val SUPPLE_EDGE = register(SuppleEdgeWeave)
+    @JvmField val CRYSTALLINE_EDGE = register(CrystallineEdgeWeave)
 
     fun init() {
         NeoForge.EVENT_BUS.addListener { event: PlayerTickEvent.Post -> tick(event.entity) }
@@ -104,6 +122,31 @@ object SelfMendingWeave : Weave(femtoWeave("self_mending"), null) {
         // A change to the tool in hand would restart its swing.
         if (player.swinging && player.mainHandItem === stack) return
         stack.damageValue -= 1
+    }
+}
+
+/** Makes a tool last longer. */
+object SuppleEdgeWeave : Weave(femtoWeave("supple_edge"), EquipmentSlot.MAINHAND) {
+    // AI-DESIGN: arts-items
+    /** How many times as long. */
+    const val LASTS = 2
+
+    override fun isNewTo(stack: ItemStack) = super.isNewTo(stack) && stack.isDamageableItem
+
+    override fun weaveInto(stack: ItemStack) {
+        if (stack.isDamageableItem) stack.set(DataComponents.MAX_DAMAGE, stack.maxDamage * LASTS)
+    }
+}
+
+/** Lets a tool mine whatever diamond ones do, at its own speed. */
+object CrystallineEdgeWeave : Weave(femtoWeave("crystalline_edge"), EquipmentSlot.MAINHAND) {
+    override fun isNewTo(stack: ItemStack) = super.isNewTo(stack) && !stack.isCorrectToolForDrops(Blocks.OBSIDIAN.defaultBlockState())
+
+    override fun weaveInto(stack: ItemStack) {
+        val tool = stack.get(DataComponents.TOOL) ?: return
+        val rules = tool.rules.filter { it.correctForDrops.orElse(true) }
+        val cannot = Tool.Rule.deniesDrops(BuiltInRegistries.BLOCK.getOrThrow(BlockTags.INCORRECT_FOR_DIAMOND_TOOL))
+        stack.set(DataComponents.TOOL, Tool(listOf(cannot) + rules, tool.defaultMiningSpeed, tool.damagePerBlock, tool.canDestroyBlocksInCreative))
     }
 }
 

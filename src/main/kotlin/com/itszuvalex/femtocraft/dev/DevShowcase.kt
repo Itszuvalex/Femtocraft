@@ -1013,6 +1013,7 @@ object DevShowcase {
             if (t == 1 && pit() == null) {
                 // An earlier run in this world left its own, one block lower.
                 for (x in 15..21) for (z in -43..-36) for (y in 0..6) level.setBlockAndUpdate(at(x, y, z), Blocks.AIR.defaultBlockState())
+                level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity::class.java, net.minecraft.world.phys.AABB(pit).inflate(12.0)).forEach { it.discard() }
                 FrameMultiblocks.LATTICE_PIT.formAt(level, pit)
                 for ((x, z) in listOf(17 to -40, 19 to -40, 18 to -38)) level.setBlockAndUpdate(at(x, 3, z), arts.PIT_HEAD.get().defaultBlockState())
                 for (y in 4..5) level.setBlockAndUpdate(at(19, y, -40), arts.PIT_PUMP.get().defaultBlockState())
@@ -1021,8 +1022,7 @@ object DevShowcase {
                 (level.getBlockEntity(at(18, 0, -42)) as? com.itszuvalex.femtocraft.arts.DrawersBlockEntity)?.tanks?.zip(listOf("mineral_mesh", "crystal_grains", "conductive_filaments", "capillaries"))
                     ?.forEach { (tank, kind) -> tank.fill(id(kind), 60) }
             }
-            val grid = com.itszuvalex.femtocraft.arts.Grids.CUTTING_EDGE
-            if (t == 10) pit()?.start(p, grid)
+            if (t == 10) pit()?.start(p, net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE))
             if (t == 10) com.itszuvalex.femtocraft.arts.PieceKind.entries.forEachIndexed { i, kind -> p.inventory.setItem(i, kind.stack(16)) }
             // The one that runs has a brace missing, so that the gel creeps.
             val sketch = com.itszuvalex.femtocraft.arts.Grids.CUTTING_EDGE_SOLVED.entries.sortedBy { it.key }

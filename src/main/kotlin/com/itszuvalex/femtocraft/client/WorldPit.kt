@@ -39,6 +39,7 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemDisplayContext
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
+import net.minecraft.world.level.ClipContext
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
@@ -81,6 +82,9 @@ object WorldPit {
     /** What is worked on hovers over the core: its middle over the floor, and its size. */
     private const val BASE_OVER = .62
     private const val BASE_SIZE = .5
+
+    /** How far from the eye texts are drawn. */
+    private const val TEXT_NEAR = .6
 
     /** Blocks from which texts are drawn. */
     private const val RANGE = 9.0
@@ -226,7 +230,7 @@ object WorldPit {
     private fun approach(from: Double, to: Double, by: Double) = if (from < to) minOf(to, from + by) else maxOf(to, from - by)
 
     class State : BlockEntityRenderState() {
-        internal class Block(val x: Double, val y: Double, val z: Double, val size: Double, val icon: ItemStackRenderState, val bright: Boolean, val tall: Double = 1.0, val turn: Float = 0f, val tilt: Float = 0f)
+        internal class Block(val x: Double, val y: Double, val z: Double, val size: Double, val icon: ItemStackRenderState, val bright: Boolean, val tall: Double = 1.0, val turn: Float = 0f)
         internal class Beam(val from: Vec3, val to: Vec3, val color: Int, val now: Double)
         internal class Rect(val x0: Double, val z0: Double, val x1: Double, val z1: Double, val y: Double, val color: Int)
         internal class Text(val line: FormattedCharSequence, val width: Int)
@@ -331,12 +335,8 @@ object WorldPit {
         if (at != null && at !in (inside?.pieces?.filterValues { !it.fused }?.keys.orEmpty())) rect(at, step * .42, .010, GROOVE)
 
         LatticePitBlockEntity.offset(grid, grid.core).let { (x, z) -> block(x, z, motion.board, ItemStack(Items.LODESTONE), .9) }
-        // Turned to the viewer, swaying a little: upright, a flat item could not be told from above.
         if (inside != null) LatticePitBlockEntity.offset(grid, grid.core).let { (x, z) ->
-            val at = Vec3(x, FLOOR + BASE_OVER + .03 * Mth.sin(now * .08), z)
-            val to = at.subtract(camera.subtract(corner(pit)))
-            out.blocks += State.Block(x, at.y, z, BASE_SIZE * motion.board, icon(ItemStack(LatticePitBlockEntity.STARTS_WITH), ItemDisplayContext.NONE), true,
-                turn = (atan2(-to.x, -to.z) + .35 * Mth.sin(now * .05)).toFloat(), tilt = atan2(to.y, to.horizontalDistance()).toFloat())
+            out.blocks += State.Block(x, FLOOR + BASE_OVER + .03 * Mth.sin(now * .08), z, BASE_SIZE * motion.board, icon(pit.shownBase, ItemDisplayContext.NONE), true, turn = (now * .05 % Mth.TWO_PI).toFloat())
         }
         for (spot in grid.inclusions) LatticePitBlockEntity.offset(grid, spot).let { (x, z) -> block(x, z, motion.board, ItemStack(Items.COBBLED_DEEPSLATE), .75) }
         for ((spot, node) in grid.nodes) LatticePitBlockEntity.offset(grid, spot).let { (x, z) ->
@@ -361,7 +361,7 @@ object WorldPit {
         }
 
         if (!near || inside == null) return
-        val lines = describe(grid, inside, target, player, pit.available, pressure, awake, heads.isNotEmpty())
+        val lines = describe(pit.shownBase, grid, inside, target, player, pit.available, pressure, awake, heads.isNotEmpty())
         val where = FemtoClientConfig.pitTexts()
         if (where == PitTexts.SCREEN) {
             if (target != null) {
@@ -370,6 +370,8 @@ object WorldPit {
             }
             return
         }
+        // Texts are in front of everything, so none for a pit behind something.
+        if (target == null && !isInSight(pit, player, camera)) return
         val board = board(camera.subtract(corner(pit)), target?.takeIf { where == PitTexts.SPOT }?.let { LatticePitBlockEntity.offset(grid, it) },
             // Clear of what hovers over the core.
             if (target == grid.core) BASE_OVER + BASE_SIZE * .7 else TEXT_OVER)
@@ -380,11 +382,16 @@ object WorldPit {
         for (line in lines) out.texts += State.Text(line.visualOrderText, font.width(line))
     }
 
+    private fun isInSight(pit: LatticePitBlockEntity, player: Player, camera: Vec3): Boolean {
+        val hit = player.level().clip(ClipContext(camera, corner(pit).add(MIDDLE, FLOOR + .1, MIDDLE), ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player))
+        return hit.type == HitResult.Type.MISS || (player.level().getBlockEntity(hit.blockPos) as? LatticePitBlockEntity)?.home() === pit
+    }
+
     /** The name of what one unit is. */
     private fun name(unit: Materials): Component = unit.microstructures.keys.firstOrNull()?.let { Component.translatable("microstructure.femtocraft.${it.path}") }
         ?: Component.translatable("pit.femtocraft.say.nanites", NaniteArchetypes.byId(unit.nanites.keys.first())?.displayName ?: unit.nanites.keys.first())
 
-    private fun describe(grid: Grid, state: GridState, at: Int?, player: Player, available: Materials, pressure: Map<Int, Int>, awake: Set<Int>, hasHead: Boolean): List<Component> {
+    private fun describe(base: ItemStack, grid: Grid, state: GridState, at: Int?, player: Player, available: Materials, pressure: Map<Int, Int>, awake: Set<Int>, hasHead: Boolean): List<Component> {
         fun say(key: String, vararg args: Any) = Component.translatable("pit.femtocraft.say.$key", *args)
         fun hint(key: String, vararg args: Any) = say(key, *args).withStyle(ChatFormatting.AQUA)
         fun bad(key: String, vararg args: Any) = say(key, *args).withStyle(ChatFormatting.RED)
@@ -397,8 +404,9 @@ object WorldPit {
             at == null -> listOf(progress ?: grid.displayName)
             at == grid.core -> buildList {
                 add(grid.displayName)
+                add(say("into", base.hoverName).withStyle(ChatFormatting.GRAY))
                 add(say("gives", Grid.PRESSURE))
-                val adding = grid.nodes.filterValues { it.catalyst == null }.keys
+                val adding = grid.nodes.filterValues { LatticePitBlockEntity.isNew(it, base) }.keys
                 if (!hasHead) add(bad("no_head"))
                 add(progress ?: if (awake.none { it in adding }) bad("nothing_awake") else if (grid.waiting(state).isNotEmpty()) bad("slot_waits") else hint("run", awake.count { it in adding }, adding.size))
                 // What the pit cannot reach enough of.
@@ -410,6 +418,7 @@ object WorldPit {
                 val node = grid.nodes.getValue(at)
                 val item = node.catalystItem?.let(::ItemStack)
                 add(if (item == null) node.adds else say("slot", item.hoverName))
+                if (item == null && !LatticePitBlockEntity.isNew(node, base)) add(less("has"))
                 val isIn = at in state.catalysts
                 add(say("pressure", pressure[at] ?: 0, node.pressure).withStyle(if ((pressure[at] ?: 0) >= node.pressure) ChatFormatting.GREEN else ChatFormatting.GOLD))
                 for ((archetype, n) in node.nanites) add(say("takes", n, name(Materials(nanites = mapOf(archetype to 1)))).withStyle(ChatFormatting.GOLD))
@@ -442,15 +451,17 @@ object WorldPit {
             poseStack.pushPose()
             poseStack.translate(block.x, block.y, block.z)
             if (block.turn != 0f) poseStack.mulPose(Axis.YP.rotation(block.turn))
-            if (block.tilt != 0f) poseStack.mulPose(Axis.XP.rotation(block.tilt))
             poseStack.scale(block.size.toFloat(), (block.size * block.tall).toFloat(), block.size.toFloat())
             block.icon.submit(poseStack, collector, if (block.bright) BRIGHT else state.light, OverlayTexture.NO_OVERLAY, 0)
             poseStack.popPose()
         }
         poseStack.pushPose()
-        poseStack.translate(state.board)
+        // Just before the eye and as much smaller: it looks the same, but no rim or piece is in front of it.
+        val near = minOf(1.0, TEXT_NEAR / state.board.distanceTo(state.eye).coerceAtLeast(.01))
+        poseStack.translate(state.eye.lerp(state.board, near))
         poseStack.mulPose(Axis.YP.rotation(state.turn))
         poseStack.mulPose(Axis.XP.rotation(state.tilt))
+        poseStack.scale(near.toFloat(), near.toFloat(), near.toFloat())
         state.texts.forEachIndexed { i, text ->
             poseStack.pushPose()
             poseStack.translate(0f, (state.texts.size - i) * LINE * LETTER, 0f)
