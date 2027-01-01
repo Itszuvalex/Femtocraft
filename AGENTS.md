@@ -210,7 +210,8 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   ("Offer items", `ArchiveResearch.deliver`; DECISIONS D20); claimed Archives and their last status are
   kept in `ArchiveRegistry` (a crash-safe store) for the Codex's list. Machines fed by a host take nanites
   with `NaniteHost.drawTo(player, amount, level, target)`, which shows them flowing to the target
-  (`FemtoParticles.naniteFlow`). The Archive Codex item (`CodexItem`, `CodexItem.open`) opens the tree, queue and the team's Archives anywhere. Hosts see
+  (`FemtoParticles.naniteFlow`: a `NaniteTrail`, whose motes appear in place one after another; never give nanites a velocity
+  to make them travel, the maintainer finds that looks wrong). The Archive Codex item (`CodexItem`, `CodexItem.open`) opens the tree, queue and the team's Archives anywhere. Hosts see
   their status at the top left (`client/HostOverlay`; other systems add lines with `HostOverlay.addLine`). Gate content
   with `TechTree.isResearched(player, id)`.
 - **Host strains and talents** (DECISIONS D28): every host has the same archetypes (`NaniteArchetypes`: Archive, then

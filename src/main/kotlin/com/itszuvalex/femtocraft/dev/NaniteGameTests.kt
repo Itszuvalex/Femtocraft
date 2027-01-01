@@ -1,6 +1,7 @@
 package com.itszuvalex.femtocraft.dev
 
 import com.itszuvalex.femtocraft.dev.DevGameTests.place
+import com.itszuvalex.femtocraft.core.NaniteTrail
 import com.itszuvalex.femtocraft.cyber.CyberContent
 import com.itszuvalex.femtocraft.industry.ConfiguratorItem
 import com.itszuvalex.femtocraft.industry.ConfiguratorMode
@@ -17,13 +18,18 @@ import com.itszuvalex.femtocraft.nanite.NanoLashEntity
 import com.itszuvalex.femtocraft.nanite.PlayerNanites
 import com.itszuvalex.itszulib.api.adapters.IItemStack
 import com.itszuvalex.itszulib.core.EnumAutomaticIO
+import io.netty.buffer.Unpooled
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
+import net.minecraft.core.particles.ParticleTypes
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.nbt.NbtOps
+import net.minecraft.network.RegistryFriendlyByteBuf
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
+import net.minecraft.world.phys.Vec3
+import net.neoforged.neoforge.network.connection.ConnectionType
 
 /**
  * Game tests for the nanite area.
@@ -41,6 +47,7 @@ object NaniteGameTests {
         DevGameTests.test("player_nanites_fill_and_drain_machine", body = ::playerTransfer)
         DevGameTests.test("configurator_nanite_mode_cycles_nanite_faces", body = ::configurator)
         DevGameTests.test("nano_lash_throws_and_cools_down", body = ::nanoLash)
+        DevGameTests.test("nanite_trail_reaches_clients", body = ::naniteTrail)
     }
 
     private fun tank(helper: GameTestHelper) {
@@ -129,6 +136,16 @@ object NaniteGameTests {
         val config = be.getModule(NaniteModules.NANITE_STORAGE_CONFIGURABLE, null)!!
         ConfiguratorItem.cycle(config, Direction.UP, backward = false)
         helper.assertValueEqual(config.getIOForAbsoluteFacing(Direction.UP), EnumAutomaticIO.INPUT, "nanite face IO cycled")
+        helper.succeed()
+    }
+
+    /** A trail is one particle whose target, colour and swarm survive the particle packet's codec. */
+    private fun naniteTrail(helper: GameTestHelper) {
+        val trail = NaniteTrail(Vec3(1.5, -20.25, 300.0), 0xFF40C080.toInt(), 12)
+        val buffer = RegistryFriendlyByteBuf(Unpooled.buffer(), helper.level.registryAccess(), ConnectionType.NEOFORGE)
+        ParticleTypes.STREAM_CODEC.encode(buffer, trail)
+        helper.assertValueEqual(ParticleTypes.STREAM_CODEC.decode(buffer), trail, "trail read from a packet")
+        helper.assertValueEqual(buffer.readableBytes(), 0, "bytes left over")
         helper.succeed()
     }
 
