@@ -1156,11 +1156,12 @@ like the cubes').
 
 ## D34. Blocks stay blocky — DECIDED (maintainer, 2027-01-01)
 
-"Things should stay blocky, keep right angles and stuff. Roundedness is kept to a minimum."
+"Things should stay blocky, keep right angles and stuff. Roundedness is kept to a minimum." Later the same day: "45 degree angles work too", "if used sparingly".
 
 For a new block model or renderer:
 
-- Build it from boxes whose faces are at right angles to the block's axes. No spheres, rings, cylinders, chamfers or slanted sides.
+- Build it from boxes whose faces are at right angles to the block's axes. No spheres, rings or cylinders.
+- A 45 degree side is fine here and there, as an accent. No other slants, and not so many that a shape reads as round.
 - Show shape with texture, steps and gaps between boxes, not with more polygons.
 - Reuse the original textures where a model is rebuilt.
 
@@ -1180,5 +1181,5 @@ spins any more, v3's did ("if it's blocky, it probably shouldn't rotate"); the c
 | Block | What is not blocky |
 |---|---|
 | Power Sink | A sphere inside two round rings. Its model is a placeholder already (D33) |
-| Power Pedestal | Both plates slope in to a narrow waist, and its four rods circle that. Also a placeholder (D33) |
+| Power Pedestal | Its rods circle its waist, so they pass through every angle. Its shape is fine: boxes, and plates with 45 degree sides. Also a placeholder (D33) |
 | Crystal Cluster | Ten tapering, leaning crystals. Whether natural crystals count is the maintainer's call |
