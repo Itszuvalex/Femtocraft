@@ -1148,7 +1148,7 @@ like the cubes').
 - **Placeholders**: it holds 20,000 and passes up to 1,000 a tick (a gate: 2,000 and 200). The recipe takes both gates, two
   Micro Cubes, a Micro Logic Core and four Phasemetal ingots. No research is needed.
 
-## D34. Blocks stay blocky — DECIDED (maintainer, 2027-01-01; the hive's new core is a draft)
+## D34. Blocks stay blocky — DECIDED (maintainer, 2027-01-01)
 
 "Things should stay blocky, keep right angles and stuff. Roundedness is kept to a minimum."
 
@@ -1158,7 +1158,7 @@ For a new block model or renderer:
 - Show shape with texture, steps and gaps between boxes, not with more polygons.
 - Reuse the original textures where a model is rebuilt.
 
-**Nanite hive**: v3's ball is replaced by eight cells around a light that shows between them in the core's colour
+**Nanite hive** (the maintainer's pick of three drafts): v3's ball is replaced by eight cells around a light that shows between them in the core's colour
 (`hive_core` in `tools/gen_obj.py`), inside v3's frame and in v3's textures. The swarm it pushes out is the same at half size.
 
 **Blocks that still break this** (every block model and renderer checked 2027-01-01; not changed, each needs the maintainer's word):
