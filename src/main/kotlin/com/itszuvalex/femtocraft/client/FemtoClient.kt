@@ -32,6 +32,7 @@ object FemtoClient {
         modBus.addListener(Previews::registerPipelines)
         modBus.addListener(HostOverlay::register)
         modBus.addListener(CoreEatingOverlay::register)
+        modBus.addListener(PitOverlay::register)
         modBus.addListener(CoreVersionDecorator::register)
         FemtoKeys.register(modBus)
         FemtoClientConfig.register()

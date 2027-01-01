@@ -960,6 +960,7 @@ The pit (maintainer, 2027-01-01): picking a path through a tree "just doesn't fe
 - Looking at a node says what it adds and what more it costs (nanites, FLOPS), which has to be worked on too.
 - Pressure, so that there is a reason to use each piece other than matching it to a node. Patterns also have locked spots to deal with and plan around.
 - A slot in the grid in which an item has to be placed as a catalyst.
+- What one looks at is described at the spot by default; a client setting moves that to the screen or over the pit.
 
 First draft built (`Grid`, `LatticePit`, AI-DESIGN `arts-grid`): one 7x7 grid, the Cutting Edge. The core gives pressure 10 and nodes wake when 5, 8 or 11
 reach them; the last also takes four Industry nanites. Branches do not share pressure. Pieces (`PieceItem`) have crafting recipes, go in from the hand and come

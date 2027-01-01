@@ -43,14 +43,11 @@ import net.minecraft.world.phys.Vec3
 import net.neoforged.neoforge.client.event.InputEvent
 import net.neoforged.neoforge.client.network.ClientPacketDistributor
 import java.util.WeakHashMap
-import kotlin.math.asin
 import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
  * The grid on the floor of a lattice pit (DECISIONS D30): its pieces, moving up, down and around as it changes, and for hosts a few lines
- * over the far rim about what they look at. Everything is done by looking and using, with pieces from the hand. Places here are in blocks from the
+ * about what they look at, where they want them ([PitTexts]). Everything is done by looking and using, with pieces from the hand. Places here are in blocks from the
  * pit's lowest corner, where its home block is.
  */
 object WorldPit {
@@ -69,9 +66,8 @@ object WorldPit {
     private const val TEXT_UP = 1.15
     private const val TEXT_AWAY = 2.3
 
-    /** How far over what is looked at texts may be (radians), and how far away they are then. */
-    private const val TEXT_ABOVE = .2
-    private const val TEXT_NEAR = 2.6
+    /** How far over the spot looked at texts are. */
+    private const val TEXT_OVER = .5
 
     /** Blocks from which texts are drawn. */
     private const val RANGE = 9.0
@@ -99,21 +95,21 @@ object WorldPit {
 
     private class Board(val at: Vec3, val turn: Double, val tilt: Double)
 
-    /**
-     * Where the texts are and how they are turned to face [eye]: over the far rim, or for somebody looking down steeply, who would not see that,
-     * just above what they look at.
-     */
-    private fun board(eye: Vec3, look: Vec3): Board {
-        val away = Vec3(MIDDLE - eye.x, 0.0, MIDDLE - eye.z).let { if (it.lengthSqr() < .01) Vec3(0.0, 0.0, -1.0) else it.normalize() }
-        val rim = Vec3(MIDDLE + away.x * TEXT_AWAY, TEXT_UP, MIDDLE + away.z * TEXT_AWAY)
-        val to = rim.subtract(eye)
-        val highest = asin(look.y.coerceIn(-1.0, 1.0)) + TEXT_ABOVE
-        val turn = atan2(-away.x, -away.z)
-        val pitch = atan2(to.y, to.horizontalDistance())
-        if (pitch <= highest) return Board(rim, turn, pitch)
-        val far = minOf(TEXT_NEAR, to.length())
-        return Board(eye.add(away.x * cos(highest) * far, sin(highest) * far, away.z * cos(highest) * far), turn, highest)
+    /** Where the texts are, turned to face [eye]: over the spot looked at, or over the far rim. */
+    private fun board(eye: Vec3, spot: Pair<Double, Double>?): Board {
+        val at = if (spot != null) Vec3(spot.first, FLOOR + TEXT_OVER, spot.second) else {
+            val away = Vec3(MIDDLE - eye.x, 0.0, MIDDLE - eye.z).let { if (it.lengthSqr() < .01) Vec3(0.0, 0.0, -1.0) else it.normalize() }
+            Vec3(MIDDLE + away.x * TEXT_AWAY, TEXT_UP, MIDDLE + away.z * TEXT_AWAY)
+        }
+        val to = at.subtract(eye)
+        return Board(at, atan2(-to.x, -to.z), atan2(to.y, to.horizontalDistance()))
     }
+
+    private var hud: List<Component> = emptyList()
+    private var hudAt = 0L
+
+    /** What to show on the screen about the spot the player looks at, if that is where they want it. */
+    fun onScreen(): List<Component> = if ((Minecraft.getInstance().level?.gameTime ?: return emptyList()) - hudAt in 0..2) hud else emptyList()
 
     /** The spot the player looks at. */
     private fun target(pit: LatticePitBlockEntity, grid: Grid, state: GridState, player: Player, partialTicks: Float): Int? {
@@ -312,12 +308,21 @@ object WorldPit {
         }
 
         if (!near || inside == null) return
-        val board = board(camera.subtract(corner(pit)), player.getViewVector(partialTicks))
+        val lines = describe(grid, inside, target, player, pit.available, pressure, awake)
+        val where = FemtoClientConfig.pitTexts()
+        if (where == PitTexts.SCREEN) {
+            if (target != null) {
+                hud = lines
+                hudAt = level.gameTime
+            }
+            return
+        }
+        val board = board(camera.subtract(corner(pit)), target?.takeIf { where == PitTexts.SPOT }?.let { LatticePitBlockEntity.offset(grid, it) })
         out.board = board.at
         out.turn = board.turn.toFloat()
         out.tilt = board.tilt.toFloat()
         val font = Minecraft.getInstance().font
-        for (line in describe(grid, inside, target, player, pit.available, pressure, awake)) out.texts += State.Text(line.visualOrderText, font.width(line))
+        for (line in lines) out.texts += State.Text(line.visualOrderText, font.width(line))
     }
 
     /** The name of what one unit is. */

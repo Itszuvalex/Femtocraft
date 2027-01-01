@@ -664,6 +664,11 @@ LANG = {
     "femtocraft.configuration.section.femtocraft.client.toml.title": "Display",
     "femtocraft.configuration.in_world_indicators": "In-world indicators",
     "femtocraft.configuration.in_world_indicators.tooltip": "Show what a nanite host sees floating in the world, such as the inside of an item on an integration bench. If off, screens show it instead.",
+    "femtocraft.configuration.pit_texts": "Lattice pit texts",
+    "femtocraft.configuration.pit_texts.tooltip": "Where to show what you look at in a lattice pit.",
+    "femtocraft.configuration.pit_texts.screen": "On the screen",
+    "femtocraft.configuration.pit_texts.spot": "At the spot",
+    "femtocraft.configuration.pit_texts.pit": "Over the pit",
     # AI-DESIGN: arts-grid
     "message.femtocraft.pit.empty": "Use an iron ingot on it to lay out a cutting edge",
     "message.femtocraft.pit.look": "Look at a spot in the grid, and use",

@@ -430,10 +430,10 @@ class IntegrationTableBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlock
         val item = blockPos.above().center.subtract(0.0, .2, 0.0)
         // Few enough to leave the item in sight.
         if (random.nextInt(4) == 0) FemtoParticles.show(level, FemtoParticles.orbiting(random, AABB.ofSize(item, .5, .5, .5)), COLOR)
-        for (at in drawsOn) if (random.nextInt(4) == 0) {
+        for (at in drawsOn) {
             val be = level.getBlockEntity(at)
             val color = (be as? VesselBlockEntity)?.tank?.kind?.let { Microstructures.REGISTRY.of(level.registryAccess()).color(it) } ?: COLOR
-            FemtoParticles.show(level, FemtoParticles.flowing(random, at.center.add(0.0, if (be is VesselBlockEntity) .2 else .5, 0.0), item), color)
+            FemtoParticles.flowTick(level, at.center.add(0.0, if (be is VesselBlockEntity) .2 else .5, 0.0), item, color)
         }
         if (random.nextInt(40) == 0) level.playLocalSound(blockPos, SoundEvents.BEACON_AMBIENT, SoundSource.BLOCKS, .7f, 1.5f, false)
     }
