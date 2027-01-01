@@ -5,6 +5,7 @@ import com.mojang.serialization.MapCodec
 import io.netty.buffer.ByteBuf
 import net.minecraft.core.particles.ColorParticleOption
 import net.minecraft.core.particles.ParticleType
+import net.minecraft.network.RegistryFriendlyByteBuf
 import net.minecraft.network.codec.StreamCodec
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.util.RandomSource
@@ -15,7 +16,9 @@ import net.neoforged.neoforge.registries.DeferredHolder
 
 /**
  * v3's two particles, colored by their [ColorParticleOption] (client side: `client/FemtoParticleProviders.kt`):
- * `femtocraft:power` (crystals, mounts) and `femtocraft:nanite` (frames building, dumb dust, the shift device).
+ * `femtocraft:power` (crystals, mounts) and `femtocraft:nanite` (frames building, dumb dust, the shift device). Nanites look
+ * right about a place and wrong drifting from one to another (maintainer), so whatever travels is a [NaniteTrail]
+ * ([naniteFlow], [flowTick]), not motes given a velocity.
  */
 object FemtoParticles {
     @JvmField
@@ -23,6 +26,14 @@ object FemtoParticles {
 
     @JvmField
     val NANITE: DeferredHolder<ParticleType<*>, ParticleType<ColorParticleOption>> = colored("nanite")
+
+    @JvmField
+    val NANITE_TRAIL: DeferredHolder<ParticleType<*>, ParticleType<NaniteTrail>> = FemtoRegistries.PARTICLE_TYPES.register("nanite_trail") { ->
+        object : ParticleType<NaniteTrail>(false) {
+            override fun codec(): MapCodec<NaniteTrail> = NaniteTrail.CODEC
+            override fun streamCodec(): StreamCodec<in RegistryFriendlyByteBuf, NaniteTrail> = NaniteTrail.STREAM_CODEC
+        }
+    }
 
     private fun colored(name: String): DeferredHolder<ParticleType<*>, ParticleType<ColorParticleOption>> =
         FemtoRegistries.PARTICLE_TYPES.register(name) { ->
@@ -52,29 +63,23 @@ object FemtoParticles {
     }
 
     /**
-     * v3's shift device effect (`MessageNaniteTeleport`): nanites around the start and end of a teleport, and a stream
-     * flowing from one to the other over a second.
+     * v3's shift device effect (`MessageNaniteTeleport`): nanites around the start and end of a teleport, and trails of them
+     * from one to the other.
      */
     fun teleportEffect(level: ServerLevel, start: Vec3, end: Vec3) {
         val random = level.random
         fun around(at: Vec3) = at.add(random.nextDouble() - .5, random.nextDouble() * 2, random.nextDouble() - .5)
         repeat(10) { sendNanite(level, around(start), randomColor(random, 100)) }
         repeat(10) { sendNanite(level, around(end), randomColor(random, 100)) }
-        val velocity = end.subtract(start).scale(1.0 / 20)
-        repeat(20) { sendNanite(level, around(start), randomColor(random, 100), velocity) }
+        repeat(3) { naniteFlow(level, start.add(0.0, 1.0, 0.0), end.add(0.0, 1.0, 0.0), randomColor(random, 100), 4) }
     }
 
     /**
-     * A stream of [count] nanites flowing from around [from] to [to] (a host feeding a machine, say). Each starts at
-     * the velocity that the particle's drag (0.96 a tick) brings to rest at [to], so they settle on the target over
-     * their three-second life rather than overshooting.
+     * Nanites passing from [from] to [to] (a host feeding a machine, say): a [NaniteTrail], ending in [count] of them
+     * swarming around [to].
      */
     fun naniteFlow(level: ServerLevel, from: Vec3, to: Vec3, color: Int, count: Int = 6) {
-        val random = level.random
-        repeat(count) {
-            val start = from.add((random.nextDouble() - .5) * .4, (random.nextDouble() - .5) * .4, (random.nextDouble() - .5) * .4)
-            sendNanite(level, start, color, to.subtract(start).scale(1.0 - NANITE_FRICTION))
-        }
+        level.sendParticles(NaniteTrail(to, color or OPAQUE, count), from.x, from.y, from.z, 0, 0.0, 0.0, 0.0, 0.0)
     }
 
     /** [count] nanites flying apart from [at]. */
@@ -101,10 +106,9 @@ object FemtoParticles {
         )
     }
 
-    /** A mote from around [from] that comes to rest at [to]. */
-    fun flowing(random: RandomSource, from: Vec3, to: Vec3): Mote {
-        fun jitter() = (random.nextDouble() - .5) * .6
-        return Mote(from.add(jitter(), jitter(), jitter()), to.subtract(from).scale(1.0 - NANITE_FRICTION))
+    /** One client tick of nanites passing from [from] to [to] for as long as something lasts: a [NaniteTrail] now and then. */
+    fun flowTick(level: Level, from: Vec3, to: Vec3, color: Int) {
+        if (level.random.nextInt(FLOW_INTERVAL) == 0) level.addParticle(NaniteTrail(to, color or OPAQUE, 0), from.x, from.y, from.z, 0.0, 0.0, 0.0)
     }
 
     /** Shows [mote] on this client. */
@@ -112,13 +116,13 @@ object FemtoParticles {
         level.addParticle(nanite(color), mote.at.x, mote.at.y, mote.at.z, mote.velocity.x, mote.velocity.y, mote.velocity.z)
 
     /**
-     * One client tick of nanites at work between two things: a swarm around [around] and a stream from [from] to [to]. A hive
+     * One client tick of nanites at work between two things: a swarm around [around] and trails from [from] to [to]. A hive
      * studying shows it around its subject; a hive drawing on a host, around the host.
      */
     fun swarmTick(level: Level, around: AABB, from: Vec3, to: Vec3, color: Int) {
         val random = level.random
         if (random.nextInt(2) == 0) show(level, orbiting(random, around), color)
-        if (random.nextInt(4) == 0) show(level, flowing(random, from, to), color)
+        flowTick(level, from, to, color)
     }
 
     /** Sends nearby clients [count] motes swarming around [box]. */
@@ -128,6 +132,9 @@ object FemtoParticles {
     }
 
     private const val ORBIT_SPEED = .05
+
+    /** Average ticks between the trails of [flowTick]. */
+    private const val FLOW_INTERVAL = 16
 
     /** The nanite particle's drag (`FemtoParticleProviders.NaniteParticle`). */
     const val NANITE_FRICTION = 0.96

@@ -163,7 +163,9 @@ its texture scrolling along it, fullbright and translucent (vanilla's beacon bea
 `textures/particles/particles.png` into `textures/particle/`). Power particles rise from crystal mounts with a crystal
 and from crystal clusters (`animateTick`, in their colour); nanite particles are sent by the server while a frame
 builds, when dumb dust converts a block, and around a shift device teleport (v3's `MessageNaniteTeleport`: bursts at
-both ends and a stream flowing between them). The glow stick has v3's model at last (its `GlowStickRenderer` was never
+both ends and a stream flowing between them; since 2027-01-01 the stream, like every flow of nanites, is a
+`femtocraft:nanite_trail`, whose motes stand still and appear one after another along the way, as the maintainer found drifting ones
+strange). The glow stick has v3's model at last (its `GlowStickRenderer` was never
 registered): a 4x4 stick with the colored texture over it in the stick's random pale colour.
 
 **Pass 5 (done): the nanite gauge.** `client/NaniteOverlay.kt` ports v3's `PlayerNaniteCapabilitiesOverlay`: a HUD
