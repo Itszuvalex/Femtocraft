@@ -958,13 +958,26 @@ The pit (maintainer, 2027-01-01): picking a path through a tree "just doesn't fe
 - Pieces are items in the hand from the beginning, not picked from a row, which also gives those knocked out a use. They are structural, crafted
   empty, and have to be filled with microstructures, which stay in the drawers (something like 8 each).
 - Looking at a node says what it adds and what more it costs (nanites, FLOPS), which has to be worked on too.
+- Pressure, so that there is a reason to use each piece other than matching it to a node. Patterns also have locked spots to deal with and plan around.
+- A slot in the grid in which an item has to be placed as a catalyst.
 
-First draft built (`Grid`, `LatticePit`, AI-DESIGN `arts-grid`): one 7x7 grid, the Cutting Edge, with three nodes that want links to the core and a
-certain piece beside them; one also takes four Industry nanites. Pieces (`PieceItem`: link, brace, gel cell, channel, seed) have crafting recipes, go in from the
-hand and come back out whole. The run fills them from the core outward, a unit every half second from drawers and nanite ports in reach, each sinking as it
-fills. Loose link ends knock a neighbour out, gel creeps, channels without a brace burst, seeds without room push a neighbour out; each warns
-for 2.5 s in which pressing it stops it. What is knocked out is an item to push back in. A gap holds the run up and goes on losing material. Nothing can go
-wrong in a good layout. The part only says what its nodes add; nothing has that effect yet, and FLOPS are not taken yet.
+First draft built (`Grid`, `LatticePit`, AI-DESIGN `arts-grid`): one 7x7 grid, the Cutting Edge. The core gives pressure 10 and nodes wake when 5, 8 or 11
+reach them; the last also takes four Industry nanites. Branches do not share pressure. Pieces (`PieceItem`) have crafting recipes, go in from the hand and come
+back out whole:
+
+| Piece | Good for | Goes wrong |
+| --- | --- | --- |
+| Lattice link | Carries pressure, and leaks 1 for each open side beyond its way in and out (branches are open sides too) | A loose end knocks a neighbour out |
+| Lattice brace | Closes the sides it touches | Never |
+| Gel cell | Links touching it do not leak | Creeps into an empty spot |
+| Lattice channel | Carries without leaking | Bursts without a brace beside it |
+| Crystal seed | Adds 3 to each node touching it | Without an empty spot beside it, pushes a neighbour out |
+
+Locked spots are inclusions, which only close sides, and cracks, which count as two open sides. The catalyst slot takes a flint, needs pressure 7, and nothing
+can be run before it is awake. The run fills pieces from the core outward, a unit every half second from drawers and nanite ports in reach, each sinking as it
+fills. Trouble warns for 2.5 s in which pressing it stops it. What is knocked out is an item to push back in. A gap holds the run up and goes on losing
+material. Several layouts wake everything with nothing going wrong (searched with a script: 12 pieces at the least it found). The part only says what its nodes
+add; nothing has that effect yet, and FLOPS are not taken yet.
 
 Open: whether trees are generated from one shared pool of nodes, microstructures carried by the host's swarm as the cost, and trees for things that are not tools.
 

@@ -695,6 +695,9 @@ object ArtsGameTests {
     private val PIT = BlockPos(3, 1, 0)
 
     /** A pit, seen from a block that is not its home, next to drawers with [each] of every kind. */
+    /** The cutting edge's catalyst slot. */
+    private const val SLOT = 46
+
     private fun pit(helper: GameTestHelper, each: Int = 64): LatticePitBlockEntity {
         FrameMultiblocks.LATTICE_PIT.formAt(helper.level, helper.absolutePos(PIT))
         val drawers = (1..2).map { helper.place<DrawersBlockEntity>(BlockPos(1, 1, it), ArtsContent.DRAWERS.get()) }
@@ -718,6 +721,9 @@ object ArtsGameTests {
         helper.assertTrue(pit.start(player, Grids.CUTTING_EDGE) && !pit.start(player, Grids.CUTTING_EDGE), "laid out once")
         helper.assertValueEqual(pit.home()!!.available.microstructures[PieceKind.CELL.microstructure] ?: 0, 64, "what clients are told there is")
         for ((spot, kind) in Grids.CUTTING_EDGE_SOLVED) helper.assertTrue(pit.put(spot, kind), "a piece at $spot")
+        helper.assertFalse(pit.run(false), "not without the catalyst")
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack(Items.FLINT, 2))
+        helper.assertTrue(pit.put(player, SLOT) && !pit.put(player, SLOT) && player.mainHandItem.count == 1, "one goes into the slot")
         val saved = pit.grid()!!
         val ops = com.mojang.serialization.JsonOps.INSTANCE
         helper.assertTrue(pit.run(false), "it starts")
@@ -734,7 +740,7 @@ object ArtsGameTests {
         while (pit.grid() != null && beats++ < 100) pit.beat { 0 }
         helper.assertValueEqual(tank.amount, 6, "nanites left")
         val part = items(helper).single { it.`is`(ArtsContent.CUTTING_EDGE.get()) }
-        helper.assertValueEqual(part.get(PartMake.COMPONENT.get())!!.nodes.toSet(), Grids.CUTTING_EDGE.nodes.values.map { it.id }.toSet(), "what it gives")
+        helper.assertValueEqual(part.get(PartMake.COMPONENT.get())!!.nodes.toSet(), Grids.CUTTING_EDGE.nodes.values.filter { it.catalyst == null }.map { it.id }.toSet(), "what it gives")
         helper.assertValueEqual(items(helper).size, 1, "nothing thrown out")
         val left = drawersNear(helper).let(DrawersBlockEntity::contents)
         for ((kind, n) in Grids.CUTTING_EDGE_SOLVED.values.groupingBy { it }.eachCount()) helper.assertValueEqual(left[kind.microstructure] ?: 0, 64 - n * kind.need, "$kind left")
@@ -763,7 +769,11 @@ object ArtsGameTests {
         helper.assertFalse(act(PitAction.PUT, 0), "out of reach")
         player.snapTo(near)
         hold(ItemStack(Items.STICK))
-        helper.assertFalse(act(PitAction.PUT, 0), "not a piece")
+        helper.assertFalse(act(PitAction.PUT, 0) || act(PitAction.PUT, SLOT), "not a piece, nor the catalyst")
+        hold(ItemStack(Items.FLINT))
+        helper.assertTrue(act(PitAction.PUT, SLOT) && player.mainHandItem.isEmpty && !act(PitAction.PUT, SLOT), "the catalyst goes in")
+        helper.assertTrue(act(PitAction.TAKE, SLOT) && player.inventory.countItem(Items.FLINT) == 1 && !act(PitAction.TAKE, SLOT), "and comes back")
+        pit.fill(SLOT)
         player.inventory.clearContent()
 
         // One loose filament, at the end of the order: with nobody pressing it, it knocks something out.
@@ -782,13 +792,16 @@ object ArtsGameTests {
         helper.assertTrue(loose < pit.grid()!!.pieces.size, "some is fused")
         helper.assertTrue(act(PitAction.CLEAR) && pit.grid() == null, "given up")
         helper.assertValueEqual(player.inventory.countItem(Items.IRON_INGOT), 1, "the iron comes back")
+        helper.assertValueEqual(player.inventory.countItem(Items.FLINT), 1, "and the catalyst, not used yet")
         helper.assertValueEqual(PieceKind.entries.sumOf { carried(it) }, loose, "and what was not fused")
         pit.start(player, Grids.CUTTING_EDGE)
         pit.put(0, PieceKind.CELL)
+        pit.fill(SLOT)
         helper.level.destroyBlock(helper.absolutePos(PIT.offset(2, 0, 4)), false)
         helper.assertBlockPresent(Blocks.AIR, PIT)
         helper.assertValueEqual(items(helper).count { it.`is`(Items.IRON_INGOT) }, 1, "iron dropped by breaking it")
         helper.assertValueEqual(items(helper).count { it.`is`(PieceKind.CELL.stack().item) }, 1, "and the gel")
+        helper.assertValueEqual(items(helper).count { it.`is`(Items.FLINT) }, 1, "and the catalyst")
         leave(helper, player)
         helper.succeed()
     }

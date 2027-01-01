@@ -11,7 +11,7 @@ import kotlin.random.Random
 class GridTest {
     private val grid = Grids.CUTTING_EDGE
 
-    private fun laid(pieces: Map<Int, PieceKind>) = pieces.entries.fold(GridState(grid.id)) { s, (at, kind) -> grid.add(s, at, kind)!! }
+    private fun laid(pieces: Map<Int, PieceKind>) = pieces.entries.fold(GridState(grid.id, catalysts = setOf(46))) { s, (at, kind) -> grid.add(s, at, kind)!! }
 
     /** Runs [state] for [beats] with nobody helping; what happened. */
     private fun run(state: GridState, beats: Int, random: Random = Random(1), take: (Materials, Int) -> Boolean = { _, _ -> true }): Pair<GridState, List<RunEvent>> {
@@ -33,23 +33,50 @@ class GridTest {
         assertEquals(cost, taken)
         assertEquals(Materials.NONE, grid.cost(done))
         assertNull(done.run!!.left(done.pieces))
-        assertEquals(state.pieces.size + 3, events.size)
+        assertEquals(state.pieces.size + 4, events.size)
         assertEquals(grid.nodes.keys, done.run.nodes.toSet())
     }
 
     @Test
-    fun Node_NeedsBothLinksAndWhatItWants() {
-        val gel = Grids.CUTTING_EDGE_SOLVED.filterKeys { it in setOf(17, 16, 9, 1) }
-        assertEquals(setOf(2), grid.awake(laid(gel)))
-        assertTrue(grid.awake(laid(gel - 1)).isEmpty())
-        assertTrue(grid.awake(laid(gel - 16)).isEmpty())
-        assertNull(grid.start(laid(gel - 16)), "nothing awake, nothing to fuse")
+    fun Node_WakesOnceEnoughPressureReachesIt() {
+        val links = mapOf(17 to PieceKind.LINK, 16 to PieceKind.LINK, 9 to PieceKind.LINK)
+        assertEquals(setOf(2), grid.awake(laid(links)))
+        assertTrue(grid.awake(laid(links - 16)).isEmpty())
+        assertNull(grid.start(laid(links)), "the slot is not awake")
+        // Two straight links in the open leave 6; a seed adds to the node, a crack takes more.
+        val east = mapOf(25 to PieceKind.LINK, 26 to PieceKind.LINK)
+        assertEquals(mapOf(25 to 8, 26 to 6, 27 to 6), grid.pressure(laid(east)))
+        assertEquals(9, grid.pressure(laid(east + (20 to PieceKind.SEED)))[27])
+        assertEquals(7, grid.pressure(laid(mapOf(31 to PieceKind.LINK)))[31])
+    }
+
+    @Test
+    fun Leak_StopsWhereSidesAreClosed() {
+        fun at(vararg others: Pair<Int, PieceKind>) = grid.leak(laid(mapOf(25 to PieceKind.LINK, *others)), 25)
+        assertEquals(2, at())
+        assertEquals(1, at(18 to PieceKind.BRACE))
+        assertEquals(0, at(18 to PieceKind.BRACE, 32 to PieceKind.SEED))
+        assertEquals(0, at(18 to PieceKind.CELL), "gel seals all of it")
+        assertEquals(2, at(18 to PieceKind.LINK, 32 to PieceKind.CHANNEL), "a branch is an open side")
+        assertEquals(0, grid.leak(laid(mapOf(25 to PieceKind.CHANNEL)), 25))
+    }
+
+    @Test
+    fun Slot_HoldsTheRunUpUntilFilled() {
+        val empty = Grids.CUTTING_EDGE_SOLVED.entries.fold(GridState(grid.id)) { s, (at, kind) -> grid.add(s, at, kind)!! }
+        assertEquals(setOf(46), grid.waiting(empty))
+        assertNull(grid.start(empty))
+        val full = grid.fill(empty, 46)!!
+        assertNull(grid.fill(full, 46))
+        assertNull(grid.fill(full, 2), "not a slot")
+        assertNull(grid.fill(grid.start(full)!!, 46, false), "not while it runs")
+        assertEquals(empty, grid.fill(full, 46, false))
     }
 
     @Test
     fun Add_OnlyWhereNothingIs() {
         val state = laid(mapOf(0 to PieceKind.CELL))
-        for (taken in listOf(0, 2, grid.core, -1, 49)) assertNull(grid.add(state, taken, PieceKind.BRACE), "$taken")
+        for (taken in listOf(0, 2, 5, 12, grid.core, -1, 49)) assertNull(grid.add(state, taken, PieceKind.BRACE), "$taken")
         assertTrue(grid.remove(state, 0)!!.pieces.isEmpty())
         assertNull(grid.remove(state, 1))
     }
@@ -58,7 +85,7 @@ class GridTest {
 
     @Test
     fun Misbehaving_DependsOnWhatIsAround() {
-        assertTrue(grid.canMisbehave(single(PieceKind.LINK, 40), 40))
+        assertTrue(grid.canMisbehave(single(PieceKind.LINK, 48), 48))
         assertTrue(grid.canMisbehave(single(PieceKind.CHANNEL, 42), 42))
         assertFalse(grid.canMisbehave(single(PieceKind.CHANNEL, 42, 43 to PieceKind.BRACE), 42))
         assertTrue(grid.canMisbehave(single(PieceKind.CELL, 42), 42))
@@ -96,20 +123,21 @@ class GridTest {
     @Test
     fun Gap_StallsAndDrainsUntilFilled() {
         val started = grid.start(laid(Grids.CUTTING_EDGE_SOLVED))!!
-        val first = started.run!!.left(started.pieces)!!.at
+        val (first, kind) = started.run!!.left(started.pieces)!!
         var taken = 0
         val (stalled, events) = run(started.copy(pieces = started.pieces - first), 30, take = { _, _ -> taken++; true })
         assertTrue(stalled.pieces.values.none { it.fused })
         assertTrue(taken >= 5 && events.filterIsInstance<RunEvent.Stalled>().size >= 5)
         // What is pushed back in counts at once, whatever its number.
-        val (mended, _) = run(grid.add(stalled, first, PieceKind.LINK)!!, PieceKind.LINK.need)
+        val (mended, _) = run(grid.add(stalled, first, kind!!)!!, kind.need)
         assertTrue(mended.pieces.getValue(first).fused)
         assertNotNull(mended.run!!.left(mended.pieces))
     }
 
     @Test
     fun Fused_StaysWhereItIs() {
-        val (state, _) = run(grid.start(laid(Grids.CUTTING_EDGE_SOLVED))!!, PieceKind.LINK.need)
+        val started = grid.start(laid(Grids.CUTTING_EDGE_SOLVED))!!
+        val (state, _) = run(started, started.run!!.left(started.pieces)!!.kind!!.need)
         val at = state.pieces.entries.single { it.value.fused }.key
         assertNull(grid.remove(state, at))
     }

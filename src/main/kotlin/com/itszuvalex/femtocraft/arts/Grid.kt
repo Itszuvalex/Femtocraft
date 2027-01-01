@@ -3,9 +3,11 @@ package com.itszuvalex.femtocraft.arts
 import com.itszuvalex.femtocraft.Femtocraft
 import com.mojang.serialization.Codec
 import com.mojang.serialization.codecs.RecordCodecBuilder
+import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
 import net.minecraft.util.ExtraCodecs
+import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import java.util.Optional
 
@@ -15,20 +17,23 @@ import java.util.Optional
  */
 enum class PieceKind(path: String, val itemName: String, val need: Int) {
     // AI-DESIGN: arts-grid
-    /** Connects nodes to the core. A loose end sparks and knocks a neighbour out. */
+    /** Carries pressure from the core, and leaks through sides that are not closed ([Grid.leak]). A loose end sparks and knocks a neighbour out. */
     LINK("conductive_filaments", "lattice_link", 4),
 
-    /** Does nothing, and nothing moves it. Braces channels and boxes in cells. */
+    /** Only closes the sides of what touches it, and nothing moves it. Braces channels and boxes in cells. */
     BRACE("mineral_mesh", "lattice_brace", 8),
 
-    /** Its gel creeps into an empty spot next to it. */
+    /** Seals links: those touching it leak nothing. Its gel creeps into an empty spot next to it. */
     CELL("gel_matrix", "gel_cell", 8),
 
-    /** Bursts unless a brace is next to it, and spills until somebody presses it shut. */
+    /** Carries pressure without leaking. Bursts unless a brace is next to it, and spills until somebody presses it shut. */
     CHANNEL("capillaries", "lattice_channel", 8),
 
-    /** Grows: with no empty spot next to it, it pushes a neighbour out. */
+    /** Presses on the nodes touching it ([Grid.PUSH]). Grows: with no empty spot next to it, it pushes a neighbour out. */
     SEED("crystal_grains", "crystal_seed", 8);
+
+    /** Whether pressure goes through it. */
+    val carries: Boolean get() = this == LINK || this == CHANNEL
 
     val microstructure: Identifier = Identifier.fromNamespaceAndPath(Femtocraft.ID, path)
 
@@ -48,8 +53,12 @@ enum class PieceKind(path: String, val itemName: String, val need: Int) {
     }
 }
 
-/** A node of a grid, which gives what is built what [adds] says. It wants a piece of kind [wants] next to it, and takes [nanites] (by archetype) in the run. */
-data class Node(val id: String, val wants: PieceKind, val nanites: Map<String, Int> = emptyMap()) {
+/**
+ * A node of a grid, which gives what is built what [adds] says. It needs [pressure] to wake, and takes [nanites] (by archetype) in the run.
+ * With a [catalyst], an item's id, it is a slot instead: it adds nothing, but the run needs it awake, with that item put in by hand, which is used up.
+ */
+data class Node(val id: String, val pressure: Int, val nanites: Map<String, Int> = emptyMap(), val catalyst: Identifier? = null) {
+    val catalystItem: Item? get() = catalyst?.let(BuiltInRegistries.ITEM::getValue)
     val adds: Component get() = Component.translatable("pit.femtocraft.adds.$id")
 
     /** What it takes, unit by unit. */
@@ -58,20 +67,25 @@ data class Node(val id: String, val wants: PieceKind, val nanites: Map<String, I
 
 /**
  * What can be built inside something: a square of [size] by [size] spots, the same one every time, with the core and the [nodes] to wake
- * in it from the start. A node wakes once links connect it to the core and the piece it wants is next to it. Spots are
+ * in it from the start. Pressure goes out from the core through links and channels, less with every leak, and a node wakes once enough reaches it. Spots are
  * numbered row by row. Pure rules, so that a mainframe can play it as well.
  *
- * @param rows `C` the core, `1` to `9` the nodes in order, `.` an empty spot.
+ * @param rows `C` the core, `1` to `9` the nodes in order, `#` an inclusion and `~` a crack (locked spots: an inclusion only closes sides, a crack
+ * leaks [CRACK] times), `.` an empty spot.
  */
 class Grid(val id: Identifier, nodes: List<Node>, vararg rows: String) {
     val size: Int = rows.size
     val core: Int
     val nodes: Map<Int, Node>
+    val inclusions: Set<Int>
+    val cracks: Set<Int>
 
     init {
         require(rows.all { it.length == size }) { "$id is not square" }
         fun all(c: Char) = (0 until size * size).filter { rows[it / size][it % size] == c }
         core = all('C').single()
+        inclusions = all('#').toSet()
+        cracks = all('~').toSet()
         this.nodes = nodes.withIndex().associate { (i, node) -> all('1' + i).single() to node }
     }
 
@@ -80,29 +94,58 @@ class Grid(val id: Identifier, nodes: List<Node>, vararg rows: String) {
     operator fun contains(spot: Int): Boolean = spot in 0 until size * size
 
     /** Whether something that never moves is there. */
-    fun isTaken(spot: Int): Boolean = spot == core || spot in nodes
+    fun isTaken(spot: Int): Boolean = spot == core || spot in nodes || spot in inclusions || spot in cracks
 
     // Written out: inside buildList, `size` would be the list's.
     fun neighbours(spot: Int): List<Int> = listOfNotNull(
         (spot - 1).takeIf { spot % size > 0 }, (spot + 1).takeIf { spot % size < size - 1 },
         (spot - size).takeIf { spot >= size }, (spot + size).takeIf { it < size * size })
 
-    /** The nodes and links connected to the core. A node that is awake passes it on. */
-    fun live(state: GridState): Set<Int> {
-        val seen = linkedSetOf(core)
-        val open = ArrayDeque(seen)
-        while (open.isNotEmpty()) for (next in neighbours(open.removeFirst())) {
-            val piece = state.pieces[next]
-            if (next !in seen && (next in nodes || piece?.kind == PieceKind.LINK)) {
-                seen += next
-                open += next
-            }
-        }
-        return seen - core
+    private fun carries(state: GridState, spot: Int) = state.pieces[spot]?.kind?.carries == true
+
+    /**
+     * How much pressure is lost on the way through [spot]. A link has four sides: two are for its way in and out, and it loses one through each
+     * further one that is not closed by the grid's edge, an inclusion or a piece that carries nothing. So a straight one in the open loses two.
+     */
+    fun leak(state: GridState, spot: Int): Int {
+        if (state.pieces[spot]?.kind != PieceKind.LINK) return 0
+        val around = neighbours(spot)
+        if (around.any { state.pieces[it]?.kind == PieceKind.CELL }) return 0
+        val open = around.sumOf { if (it in cracks) CRACK else if (it == core || it in nodes || carries(state, it) || isEmpty(state, it)) 1 else 0 }
+        return maxOf(0, open - 2)
     }
 
-    /** The connected nodes that also have what they want next to them. */
-    fun awake(state: GridState): Set<Int> = live(state).filter { at -> nodes[at]?.let { node -> neighbours(at).any { state.pieces[it]?.kind == node.wants } } ?: false }.toSet()
+    /** The pressure behind each link, channel and node it gets to, by the best way from the core; branches do not share it. A node passes on what it gets. */
+    fun pressure(state: GridState): Map<Int, Int> {
+        val flow = hashMapOf(core to PRESSURE)
+        val open = java.util.PriorityQueue<Pair<Int, Int>>(compareBy({ -it.second }, { it.first }))
+        open += core to PRESSURE
+        while (open.isNotEmpty()) {
+            val (at, here) = open.remove()
+            if (here < flow.getValue(at)) continue
+            for (next in neighbours(at)) {
+                if (next !in nodes && !carries(state, next)) continue
+                val there = here - leak(state, next)
+                if (there > (flow[next] ?: 0)) {
+                    flow[next] = there
+                    open += next to there
+                }
+            }
+        }
+        flow -= core
+        // What seeds add stays in the node.
+        return flow.mapValues { (at, p) -> if (at in nodes) p + PUSH * neighbours(at).count { state.pieces[it]?.kind == PieceKind.SEED } else p }
+    }
+
+    /** The nodes with enough pressure, and what goes into them. */
+    fun awake(state: GridState): Set<Int> = pressure(state).filter { (at, p) -> nodes[at]?.let { p >= it.pressure && (it.catalyst == null || at in state.catalysts) } ?: false }.keys
+
+    /** The slots a run still waits for. */
+    fun waiting(state: GridState): Set<Int> = nodes.filterValues { it.catalyst != null }.keys - awake(state)
+
+    /** Puts the catalyst into the slot at [spot], or takes it out again. */
+    fun fill(state: GridState, spot: Int, isIn: Boolean = true): GridState? =
+        if (nodes[spot]?.catalyst == null || state.run != null || isIn == spot in state.catalysts) null else state.copy(catalysts = if (isIn) state.catalysts + spot else state.catalysts - spot)
 
     fun canAdd(state: GridState, spot: Int): Boolean = spot in this && !isTaken(spot) && spot !in state.pieces
 
@@ -124,7 +167,7 @@ class Grid(val id: Identifier, nodes: List<Node>, vararg rows: String) {
         val around = neighbours(spot)
         return when (piece.kind) {
             PieceKind.BRACE -> false
-            PieceKind.LINK -> around.count { it == core || it in nodes || state.pieces[it]?.kind == PieceKind.LINK } < 2
+            PieceKind.LINK -> around.count { it == core || it in nodes || carries(state, it) } < 2
             PieceKind.CELL -> around.any { isEmpty(state, it) }
             PieceKind.CHANNEL -> around.none { state.pieces[it]?.kind == PieceKind.BRACE }
             PieceKind.SEED -> around.none { isEmpty(state, it) } && loose(state, spot).isNotEmpty()
@@ -136,9 +179,9 @@ class Grid(val id: Identifier, nodes: List<Node>, vararg rows: String) {
         (state.pieces.values.filter { !it.fused }.map { Materials(mapOf(it.kind.microstructure to it.kind.need)) } +
             awake(state).filter { state.run?.done?.contains(it) != true }.map { Materials(nanites = nodes.getValue(it).nanites) }).fold(Materials.NONE, Materials::plus)
 
-    /** Starts filling and fusing what is laid out, [free] of cost in creative mode; null unless a node is awake. */
+    /** Starts filling and fusing what is laid out, [free] of cost in creative mode; null unless every slot and a node that adds something is awake. */
     fun start(state: GridState, free: Boolean = false): GridState? {
-        if (state.run != null || awake(state).isEmpty()) return null
+        if (state.run != null || waiting(state).isNotEmpty() || awake(state).all { nodes.getValue(it).catalyst != null }) return null
         return state.copy(run = Run(order(state), free))
     }
 
@@ -232,6 +275,18 @@ class Grid(val id: Identifier, nodes: List<Node>, vararg rows: String) {
             else -> null
         }
     }
+
+    companion object {
+        // AI-DESIGN: arts-grid
+        /** What the core gives. */
+        const val PRESSURE = 10
+
+        /** What a seed adds to each node touching it. */
+        const val PUSH = 3
+
+        /** For how many open sides a crack counts. */
+        const val CRACK = 2
+    }
 }
 
 /** What happens in a beat of a run. */
@@ -320,8 +375,8 @@ data class Piece(val id: Int, val kind: PieceKind, val fused: Boolean = false, v
     }
 }
 
-/** What is being built in the [grid], by spot, and the [run] once it is being fused. */
-data class GridState(val grid: Identifier, val pieces: Map<Int, Piece> = emptyMap(), val next: Int = 0, val run: Run? = null) {
+/** What is being built in the [grid], by spot, with the slots that have their [catalysts], and the [run] once it is being fused. */
+data class GridState(val grid: Identifier, val pieces: Map<Int, Piece> = emptyMap(), val next: Int = 0, val run: Run? = null, val catalysts: Set<Int> = emptySet()) {
     companion object {
         private val PLACED: Codec<Pair<Int, Piece>> = RecordCodecBuilder.create { i ->
             i.group(ExtraCodecs.NON_NEGATIVE_INT.fieldOf("spot").forGetter { it.first }, Piece.CODEC.fieldOf("piece").forGetter { it.second }).apply(i) { spot, piece -> spot to piece }
@@ -334,7 +389,8 @@ data class GridState(val grid: Identifier, val pieces: Map<Int, Piece> = emptyMa
                 PLACED.listOf().xmap({ it.toMap() }, { it.toList() }).optionalFieldOf("pieces", emptyMap()).forGetter(GridState::pieces),
                 ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("next", 0).forGetter(GridState::next),
                 Run.CODEC.optionalFieldOf("run").forGetter { Optional.ofNullable(it.run) },
-            ).apply(i) { grid, pieces, next, run -> GridState(grid, pieces, next, run.orElse(null)) }
+                Codec.INT.listOf().xmap({ it.toSet() }, { it.sorted() }).optionalFieldOf("catalysts", emptySet()).forGetter(GridState::catalysts),
+            ).apply(i) { grid, pieces, next, run, catalysts -> GridState(grid, pieces, next, run.orElse(null), catalysts) }
         }
     }
 }
@@ -342,22 +398,22 @@ data class GridState(val grid: Identifier, val pieces: Map<Int, Piece> = emptyMa
 /** The grids there are. */
 object Grids {
     // AI-DESIGN: arts-grid
-    /** The first one: three nodes around the core. It can be laid out so that nothing goes wrong. */
+    /** The first one: three nodes around the core and a slot. Links alone wake the first node; it can be laid out so that nothing goes wrong. */
     @JvmField
     val CUTTING_EDGE = Grid(Identifier.fromNamespaceAndPath(Femtocraft.ID, "cutting_edge"),
-        listOf(Node("supple", PieceKind.CELL), Node("keen", PieceKind.CHANNEL), Node("diamond", PieceKind.SEED, mapOf("Industry" to 4))),
-        "..1....",
-        ".......",
-        ".......",
-        "...C...",
-        "......3",
-        ".2.....",
-        ".......")
+        listOf(Node("supple", 5), Node("keen", 8), Node("diamond", 11, mapOf("Industry" to 4)), Node("slot", 7, catalyst = Identifier.withDefaultNamespace("flint"))),
+        "..1..#.",
+        ".....~.",
+        ".#.....",
+        "...C..3",
+        "..~....",
+        ".2...#.",
+        "....4..")
 
     /** One way to lay it out with no trouble at all, for tests and the showcase. */
     internal val CUTTING_EDGE_SOLVED: Map<Int, PieceKind> = mapOf(
-        PieceKind.LINK to listOf(17, 16, 9, 25, 26, 33, 31, 38, 37), PieceKind.CELL to listOf(1), PieceKind.SEED to listOf(27),
-        PieceKind.CHANNEL to listOf(35), PieceKind.BRACE to listOf(0, 8, 28),
+        PieceKind.LINK to listOf(9, 16, 17, 26, 37, 38, 39), PieceKind.CHANNEL to listOf(25, 31), PieceKind.BRACE to listOf(32, 35),
+        PieceKind.SEED to listOf(34, 43), PieceKind.CELL to listOf(42),
     ).flatMap { (kind, spots) -> spots.map { it to kind } }.toMap()
 
     private val all = listOf(CUTTING_EDGE).associateBy(Grid::id)

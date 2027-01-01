@@ -101,10 +101,13 @@ class PitState(private val onChanged: Runnable) : IMultiblockState {
         contents().forEach { Block.popResource(level.toMinecraft(), anchor.offset(2, 1, 2), it) }
     }
 
-    /** What is got back without finishing: the iron, and every piece that is not fused. */
+    /** What is got back without finishing: the iron, the catalysts not used yet, and every piece that is not fused. */
     fun contents(): List<ItemStack> = grid?.let { g ->
-        listOf(ItemStack(LatticePitBlockEntity.STARTS_WITH)) + g.pieces.values.filter { !it.fused }.groupingBy { it.kind }.eachCount().map { (kind, n) -> kind.stack(n) }
+        listOf(ItemStack(LatticePitBlockEntity.STARTS_WITH)) + catalysts(g) + g.pieces.values.filter { !it.fused }.groupingBy { it.kind }.eachCount().map { (kind, n) -> kind.stack(n) }
     }.orEmpty()
+
+    private fun catalysts(g: GridState): List<ItemStack> =
+        g.catalysts.filter { g.run?.done?.contains(it) != true }.mapNotNull { at -> Grids[g.grid]?.nodes?.get(at)?.catalystItem?.let(::ItemStack) }
 
     override fun serialize(output: ValueOutput) {
         grid?.let { output.store("Grid", GridState.CODEC, it) }
@@ -187,14 +190,22 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
     fun put(spot: Int, kind: PieceKind): Boolean =
         change { grid, state -> grid.add(state, spot, kind)?.also { sound(place(grid, spot), SoundEvents.PISTON_EXTEND, 1.4f, .4f) } }
 
-    /** Puts the piece in the player's hand at [spot]. */
+    /** Puts the catalyst into the slot at [spot], or takes it out. */
+    fun fill(spot: Int, isIn: Boolean = true): Boolean =
+        change { grid, state -> grid.fill(state, spot, isIn)?.also { sound(place(grid, spot), if (isIn) SoundEvents.PISTON_EXTEND else SoundEvents.PISTON_CONTRACT, 1f, .4f) } }
+
+    private fun catalyst(spot: Int): Item? = state()?.grid?.let { Grids[it.grid] }?.nodes?.get(spot)?.catalystItem
+
+    /** Puts the piece, or the catalyst, in the player's hand at [spot]. */
     fun put(player: Player, spot: Int): Boolean {
         val held = player.mainHandItem
+        catalyst(spot)?.let { item -> return (held.`is`(item) && fill(spot)).also { if (it) held.consume(1, player) } }
         return put(spot, PieceItem.kind(held) ?: return false).also { if (it) held.consume(1, player) }
     }
 
-    /** Takes the piece at [spot] back out. */
+    /** Takes the piece or catalyst at [spot] back out. */
     fun take(player: Player, spot: Int): Boolean {
+        catalyst(spot)?.let { item -> return fill(spot, false).also { if (it && !player.abilities.instabuild) player.inventory.placeItemBackInInventory(ItemStack(item)) } }
         val piece = state()?.grid?.pieces?.get(spot) ?: return false
         if (!change { grid, state -> grid.remove(state, spot)?.also { sound(place(grid, spot), SoundEvents.PISTON_CONTRACT, 1.4f, .4f) } }) return false
         if (!player.abilities.instabuild) player.inventory.placeItemBackInInventory(piece.kind.stack())
@@ -242,7 +253,7 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
         sound(out, SoundEvents.PISTON_CONTRACT, .5f, .7f)
         sound(out, SoundEvents.BEACON_POWER_SELECT, 1.6f, .7f)
         FemtoParticles.naniteBurst(level, out, 0x9FE8FF, 60)
-        drop(level, out, ItemStack(ArtsContent.CUTTING_EDGE.get()).also { it.set(PartMake.COMPONENT.get(), PartMake(run.nodes.map { at -> grid.nodes.getValue(at).id })) }, Vec3.ZERO)
+        drop(level, out, ItemStack(ArtsContent.CUTTING_EDGE.get()).also { it.set(PartMake.COMPONENT.get(), PartMake(run.nodes.map(grid.nodes::getValue).filter { it.catalyst == null }.map { it.id })) }, Vec3.ZERO)
     }
 
     private fun warn(level: ServerLevel, at: Vec3, kind: PieceKind) {
