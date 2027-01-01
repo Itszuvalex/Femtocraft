@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "NCN"
+  ],
+  "key": {
+    "N": "minecraft:iron_nugget",
+    "C": "minecraft:copper_ingot"
+  },
+  "result": {
+    "id": "femtocraft:lattice_link",
+    "count": 8
+  }
+}

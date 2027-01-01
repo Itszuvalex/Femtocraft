@@ -396,7 +396,11 @@ ITEMS = {
     "hive_core_shell": ("Hive Core Shell", "hive_core_shell"),
     "capillary_bucket": ("Capillary Bucket", "capillary_bucket"),
     "cutting_edge": ("Cutting Edge", "cutting_edge"),
-    "loose_piece": ("Loose Piece", "loose_piece"),
+    "lattice_link": ("Lattice Link", None),
+    "lattice_brace": ("Lattice Brace", None),
+    "gel_cell": ("Gel Cell", None),
+    "lattice_channel": ("Lattice Channel", None),
+    "crystal_seed": ("Crystal Seed", None),
     "hive_core": ("Hive Core", None),
     "crackling_dust": ("Crackling Dust", "dust_crystal"),
     "riftiron_dust": ("Riftiron Dust", "dust_riftiron"),
@@ -548,25 +552,6 @@ ITEM_GLYPHS = {
         ".....dddd.......",
         "................",
     ]),
-    # A small cube that came loose, with a few sparks.
-    "loose_piece": ({"d": (40, 46, 56, 255), "m": (104, 114, 128, 255), "l": (176, 190, 204, 255), "k": (72, 80, 92, 255), "c": (90, 226, 255, 255)}, [
-        "................",
-        "..c..........c..",
-        "......dddd......",
-        "....ddllllddc...",
-        "...dllllllllld..",
-        "...dmdllllddkd..",
-        "...dmmmddkkkkd..",
-        "...dmmmmkkkkkd..",
-        "...dmcmmkkckkd..",
-        "...dmmmmkkkkkd..",
-        "...dmmmmkkkkkd..",
-        "....ddmmkkkdd...",
-        ".c....ddddd...c.",
-        "................",
-        "....c......c....",
-        "................",
-    ]),
     # A bucket with red veins running up it.
     "capillary_bucket": ({"d": (52, 54, 60, 255), "m": (120, 126, 136, 255), "l": (190, 196, 206, 255), "i": (30, 32, 38, 255), "r": (230, 80, 90, 255), "p": (150, 40, 52, 255)}, [
         "................",
@@ -681,40 +666,40 @@ LANG = {
     "femtocraft.configuration.in_world_indicators.tooltip": "Show what a nanite host sees floating in the world, such as the inside of an item on an integration bench. If off, screens show it instead.",
     # AI-DESIGN: arts-grid
     "message.femtocraft.pit.empty": "Use an iron ingot on it to lay out a cutting edge",
-    "message.femtocraft.pit.look": "Look at the grid or the row of microstructures, and use",
+    "message.femtocraft.pit.look": "Look at a spot in the grid, and use",
     "pit.femtocraft.cutting_edge": "Cutting Edge",
-    "pit.femtocraft.piece.filaments": "Connect nodes to the core. Loose ends spark and knock pieces out.",
-    "pit.femtocraft.piece.mesh": "Never moves. Braces capillaries and boxes in gel.",
-    "pit.femtocraft.piece.gel": "Creeps into empty spots next to it.",
-    "pit.femtocraft.piece.capillaries": "Burst and spill unless mesh is next to them.",
-    "pit.femtocraft.piece.grains": "Grow, and push a neighbour out if no spot next to them is empty.",
-    "pit.femtocraft.say.risk.filaments": "Loose end: will spark",
-    "pit.femtocraft.say.risk.gel": "Has room to creep",
-    "pit.femtocraft.say.risk.capillaries": "Needs mesh next to it: will burst",
-    "pit.femtocraft.say.risk.grains": "No room to grow: will push something out",
-    "pit.femtocraft.say.choose": "Use to build with it",
-    "pit.femtocraft.say.add": "Use to build %s here",
-    "pit.femtocraft.say.put_back": "Use to push the loose %s in here",
-    "pit.femtocraft.say.building": "Being built: %s / %s",
-    "pit.femtocraft.say.pick_up": "Use to lift it, then use an empty spot to slide it there",
-    "pit.femtocraft.say.put_down": "Use to put it down",
-    "pit.femtocraft.say.slide": "Use to slide it here",
-    "pit.femtocraft.say.no_way": "Nothing empty leads here",
-    "pit.femtocraft.say.remove": "Sneak and use to sink it for good",
+    "pit.femtocraft.piece.link": "Connects nodes to the core. Loose ends spark and knock pieces out.",
+    "pit.femtocraft.piece.brace": "Never moves. Braces channels and boxes in gel cells.",
+    "pit.femtocraft.piece.cell": "Creeps into empty spots next to it.",
+    "pit.femtocraft.piece.channel": "Bursts and spills unless a brace is next to it.",
+    "pit.femtocraft.piece.seed": "Grows, and pushes a neighbour out if no spot next to it is empty.",
+    "pit.femtocraft.say.risk.link": "Loose end: will spark",
+    "pit.femtocraft.say.risk.cell": "Has room to creep",
+    "pit.femtocraft.say.risk.channel": "Needs a brace next to it: will burst",
+    "pit.femtocraft.say.risk.seed": "No room to grow: will push something out",
+    "pit.femtocraft.adds.supple": "Supple edge: wears out slower",
+    "pit.femtocraft.adds.keen": "Keen edge: mines faster",
+    "pit.femtocraft.adds.diamond": "Crystalline edge: mines what diamond does",
+    "pit.femtocraft.say.empty": "Empty. Hold a lattice piece to put it here",
+    "pit.femtocraft.say.put": "Use to put a %s here",
+    "pit.femtocraft.say.take": "Use to take it out",
+    "pit.femtocraft.say.needs": "Empty: takes %s %s",
+    "pit.femtocraft.say.filling": "Filling: %s / %s",
+    "pit.femtocraft.say.lacking": "Not enough in reach: %s (%s / %s)",
+    "pit.femtocraft.say.nanites": "%s nanites",
+    "pit.femtocraft.say.takes": "Also takes %s %s",
+    "pit.femtocraft.say.done": "Done",
     "pit.femtocraft.say.press": "Use to press it down!",
     "pit.femtocraft.say.fused": "Fused",
-    "pit.femtocraft.say.node": "Node: wants %s next to it",
+    "pit.femtocraft.say.wants": "Wants a %s next to it",
     "pit.femtocraft.say.awake": "Awake",
-    "pit.femtocraft.say.wants": "Connected, but still without what it wants",
-    "pit.femtocraft.say.unlinked": "Connect it to the core with filaments",
+    "pit.femtocraft.say.wants_still": "Connected, but still without what it wants",
+    "pit.femtocraft.say.unlinked": "Connect it to the core with links",
     "pit.femtocraft.say.nothing_awake": "No node is awake yet",
-    "pit.femtocraft.say.still_building": "Not everything is built yet",
-    "pit.femtocraft.say.run": "Use to fuse it: %s of %s nodes awake",
+    "pit.femtocraft.say.run": "Use to fill and fuse it: %s of %s nodes awake",
     "pit.femtocraft.say.running": "Fusing: %s / %s",
-    "pit.femtocraft.say.clear": "Sneak and use to give it up",
-    "item.femtocraft.loose_piece.of": "Loose %s",
-    "tooltip.femtocraft.loose_piece": "Push it back into the gap in the lattice pit",
-    "tooltip.femtocraft.part.awake": "Nodes awake: %s",
+    "pit.femtocraft.say.clear": "Sneak and use to give it up: fused pieces are lost",
+    "tooltip.femtocraft.lattice_piece": "Empty: a lattice pit fills it with %s %s",
     "message.femtocraft.bench.empty": "Lay a pickaxe on it to work on what is inside",
     "message.femtocraft.lattice.unknown": "The nanites cannot find a way in: research Nanite Arts",
     "message.femtocraft.lattice.shattered": "Too much at once: your %s shattered",
@@ -1180,6 +1165,11 @@ RECIPES = {
     "microstructure_drawers": shaped(["IBI", "BAB", "IBI"], {"I": "minecraft:iron_ingot", "B": "minecraft:glass_bottle", "A": "minecraft:amethyst_shard"}, f"{NS}:microstructure_drawers"),
     "drawer_port": shaped([" A ", "IHI", " A "], {"I": "minecraft:iron_ingot", "H": "minecraft:hopper", "A": "minecraft:amethyst_shard"}, f"{NS}:drawer_port"),
     "nanite_port": shaped([" R ", "IHI", " R "], {"I": "minecraft:iron_ingot", "H": "minecraft:hopper", "R": "minecraft:redstone"}, f"{NS}:nanite_port"),
+    "lattice_link": shaped(["NCN"], {"N": "minecraft:iron_nugget", "C": "minecraft:copper_ingot"}, f"{NS}:lattice_link", 8),
+    "lattice_brace": shaped(["N N", " I ", "N N"], {"N": "minecraft:iron_nugget", "I": "minecraft:iron_ingot"}, f"{NS}:lattice_brace", 8),
+    "gel_cell": shaped(["NGN", "G G", "NGN"], {"N": "minecraft:iron_nugget", "G": "minecraft:glass_pane"}, f"{NS}:gel_cell", 4),
+    "lattice_channel": shaped(["NCN", "N N", "NCN"], {"N": "minecraft:iron_nugget", "C": "minecraft:copper_ingot"}, f"{NS}:lattice_channel", 4),
+    "crystal_seed": shaped([" N ", "NAN", " N "], {"N": "minecraft:iron_nugget", "A": "minecraft:amethyst_shard"}, f"{NS}:crystal_seed", 4),
     "catalyst_stand": shapeless(["minecraft:flower_pot", "minecraft:amethyst_shard"], f"{NS}:catalyst_stand"),
     "integration_table": shaped([" A ", "ACA"], {"A": "minecraft:amethyst_shard", "C": "minecraft:crafting_table"}, f"{NS}:integration_table"),
     "conduit": shaped(["SSS", "CCC", "SSS"], {"C": f"{NS}:nano_channel", "S": f"{NS}:nanoweave_sheet"}, f"{NS}:conduit", 6),
@@ -1661,6 +1651,15 @@ def power_crystal_item():
     return {"model": {"type": "minecraft:select", "property": "minecraft:custom_model_data", "index": 0,
                       "cases": [{"when": s, "model": model(s)} for s in ["small", "medium", "large"]],
                       "fallback": model("small")}}
+
+
+# The pieces of a lattice pit, and the block whose texture each has. A block with studs on its corners.
+PIECES = {"lattice_link": "copper_block", "lattice_brace": "iron_block", "gel_cell": "slime_block", "lattice_channel": "nether_wart_block", "crystal_seed": "amethyst_block"}
+
+
+def piece_model(block):
+    studs = [([x, y, z, x + 5, y + 5, z + 5], {"*": "stud"}) for x in (0, 11) for y in (0, 11) for z in (0, 11)]
+    return block_model("piece", ("boxes", {"body": f"minecraft:block/{block}", "stud": tex("substrate")}, [([1, 1, 1, 15, 15, 15], {"*": "body"}), *studs]))
 
 
 def configurator_item():
@@ -2222,6 +2221,10 @@ def main():
         write(os.path.join(ASSETS, "models", "block", "part", f"{name}.json"), model)
     for name, (display, texture) in ITEMS.items():
         lang[f"item.{NS}.{name}"] = display
+        if name in PIECES:
+            write(os.path.join(ASSETS, "items", f"{name}.json"), {"model": {"type": "minecraft:model", "model": f"{NS}:item/{name}"}})
+            write(os.path.join(ASSETS, "models", "item", f"{name}.json"), piece_model(PIECES[name]))
+            continue
         if name == "power_crystal":
             write(os.path.join(ASSETS, "items", f"{name}.json"), power_crystal_item())
             for size in ["small", "medium", "large"]:

@@ -183,7 +183,7 @@ object DevShowcase {
         Vec3(11.8, 3.0, -34.2) to Vec3(9.5, 0.9, -38.5),
         Vec3(-1.2, 2.2, -34.6) to Vec3(-.8, 1.3, -39.5),
         Vec3(9.5, 1.7, -35.4) to Vec3(9.5, 2.84, -38.5),
-        Vec3(18.5, 2.6, -35.2) to Vec3(18.64, 0.5, -38.5),
+        Vec3(18.5, 2.6, -35.2) to Vec3(19.79, 0.3, -38.07),
         Vec3(16.0, 3.0, -35.4) to Vec3(18.2, 0.3, -38.0),
     )
 
@@ -1018,11 +1018,12 @@ object DevShowcase {
             }
             val grid = com.itszuvalex.femtocraft.arts.Grids.CUTTING_EDGE
             if (t == 10) pit()?.start(p, grid)
+            if (t == 10) com.itszuvalex.femtocraft.arts.PieceKind.entries.forEachIndexed { i, kind -> p.inventory.setItem(i, kind.stack(16)) }
             // Laid out badly on purpose: some of it has reason to go wrong.
             val sketch = com.itszuvalex.femtocraft.arts.Grids.CUTTING_EDGE_SOLVED.entries.sortedBy { it.key }
-            if (t in 15..15 + sketch.size) sketch.getOrNull(t - 15)?.let { (spot, kind) -> if (view == ARTS_VIEW + 8 || kind != com.itszuvalex.femtocraft.arts.PieceKind.MESH) pit()?.add(p, spot, kind) }
-            if (view == ARTS_VIEW + 8 && t == 185) pit()?.add(p, 44, com.itszuvalex.femtocraft.arts.PieceKind.GRAINS)
-            if (view == ARTS_VIEW + 9 && t == 60) pit()?.run()
+            if (t in 15..15 + sketch.size) sketch.getOrNull(t - 15)?.let { (spot, kind) -> if (view == ARTS_VIEW + 8 || kind != com.itszuvalex.femtocraft.arts.PieceKind.BRACE) pit()?.put(spot, kind) }
+            if (view == ARTS_VIEW + 8 && t == 185) pit()?.put(44, com.itszuvalex.femtocraft.arts.PieceKind.SEED)
+            if (view == ARTS_VIEW + 9 && t == 60) pit()?.run(true)
         }
         if (view in ARTS_VIEW + 2..ARTS_VIEW + 3 && t == MENU_DELAY) table()?.let { be ->
             if (view == ARTS_VIEW + 3) {

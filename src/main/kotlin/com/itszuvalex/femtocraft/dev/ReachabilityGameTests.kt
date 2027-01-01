@@ -89,7 +89,7 @@ object ReachabilityGameTests {
             producers += Producer("building ${mb.id}", mb.required().map { setOf(it.item) }, setOf(mb.packedItem?.invoke() ?: mb.block.asItem()))
         }
         producers += Producer("fusing a cutting edge", listOf(setOf(FrameMultiblocks.LATTICE_PIT.block.asItem()), setOf(LatticePitBlockEntity.STARTS_WITH)),
-            setOf(ArtsContent.CUTTING_EDGE.get(), ArtsContent.LOOSE_PIECE.get()))
+            setOf(ArtsContent.CUTTING_EDGE.get()))
         producers += Producer("filling a hive core shell", listOf(setOf(HiveContent.HIVE_CORE_SHELL.get())), setOf(HiveContent.HIVE_CORE.get()))
         val access = helper.level.registryAccess()
         fun found(blocks: List<Identifier>) = blocks.mapNotNull { BuiltInRegistries.BLOCK.getOptional(it).orElse(null)?.asItem() }

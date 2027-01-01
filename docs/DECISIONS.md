@@ -955,10 +955,16 @@ The pit (maintainer, 2027-01-01): picking a path through a tree "just doesn't fe
 - The first crafts only arrange microstructures. Nanites are the first addition, then FLOPS and others; saved patterns are a later tier, a payoff for automation.
 - Next: nodes need an amount of something even when connected, one quantity to begin with (Flow, proposed), which is what makes composites needed.
 
-First draft built (`Grid`, `LatticePit`, AI-DESIGN `arts-grid`): one 7x7 grid, the Cutting Edge, with three nodes that want filaments to the core and a
-microstructure beside them. In the run pieces fuse from the core outward, one every 1.5 s, each drawing one more unit. Loose filament ends knock a neighbour out, gel
-creeps, capillaries without mesh burst, grains without room push a neighbour out; each warns for 2.5 s in which pressing it stops it. What is knocked out is an
-item to push back in. A gap holds the run up and goes on drawing material. Nothing can go wrong in a good layout. The part does nothing yet.
+- Pieces are items in the hand from the beginning, not picked from a row, which also gives those knocked out a use. They are structural, crafted
+  empty, and have to be filled with microstructures, which stay in the drawers (something like 8 each).
+- Looking at a node says what it adds and what more it costs (nanites, FLOPS), which has to be worked on too.
+
+First draft built (`Grid`, `LatticePit`, AI-DESIGN `arts-grid`): one 7x7 grid, the Cutting Edge, with three nodes that want links to the core and a
+certain piece beside them; one also takes four Industry nanites. Pieces (`PieceItem`: link, brace, gel cell, channel, seed) have crafting recipes, go in from the
+hand and come back out whole. The run fills them from the core outward, a unit every half second from drawers and nanite ports in reach, each sinking as it
+fills. Loose link ends knock a neighbour out, gel creeps, channels without a brace burst, seeds without room push a neighbour out; each warns
+for 2.5 s in which pressing it stops it. What is knocked out is an item to push back in. A gap holds the run up and goes on losing material. Nothing can go
+wrong in a good layout. The part only says what its nodes add; nothing has that effect yet, and FLOPS are not taken yet.
 
 Open: whether trees are generated from one shared pool of nodes, microstructures carried by the host's swarm as the cost, and trees for things that are not tools.
 

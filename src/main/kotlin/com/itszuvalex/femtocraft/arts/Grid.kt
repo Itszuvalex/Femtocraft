@@ -6,62 +6,73 @@ import com.mojang.serialization.codecs.RecordCodecBuilder
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
 import net.minecraft.util.ExtraCodecs
-import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
-import net.minecraft.world.item.Items
 import java.util.Optional
 
 /**
- * A microstructure as a piece of a grid. It always does the same, in every grid (DECISIONS D30): each goes wrong its own way while the
+ * A piece of a grid: crafted empty, put in by hand, and filled with [need] units of its [microstructure] in the run. It always does the same, in every grid (DECISIONS D30): each goes wrong its own way while the
  * grid is being fused ([Grid.canMisbehave]), and a good layout gives it no reason to.
  */
-enum class PieceKind(path: String, private val block: () -> Item) {
+enum class PieceKind(path: String, val itemName: String, val need: Int) {
     // AI-DESIGN: arts-grid
-    /** Connect nodes to the core. A loose end sparks and knocks a neighbour out. */
-    FILAMENTS("conductive_filaments", { Items.COPPER_BLOCK }),
+    /** Connects nodes to the core. A loose end sparks and knocks a neighbour out. */
+    LINK("conductive_filaments", "lattice_link", 4),
 
-    /** Does nothing, and nothing moves it. Braces capillaries and boxes in gel. */
-    MESH("mineral_mesh", { Items.IRON_BLOCK }),
+    /** Does nothing, and nothing moves it. Braces channels and boxes in cells. */
+    BRACE("mineral_mesh", "lattice_brace", 8),
 
-    /** Creeps into an empty spot next to it. */
-    GEL("gel_matrix", { Items.SLIME_BLOCK }),
+    /** Its gel creeps into an empty spot next to it. */
+    CELL("gel_matrix", "gel_cell", 8),
 
-    /** Burst unless mesh is next to them, and spill until somebody presses them shut. */
-    CAPILLARIES("capillaries", { Items.NETHER_WART_BLOCK }),
+    /** Bursts unless a brace is next to it, and spills until somebody presses it shut. */
+    CHANNEL("capillaries", "lattice_channel", 8),
 
-    /** Grow: with no empty spot next to them, they push a neighbour out. */
-    GRAINS("crystal_grains", { Items.AMETHYST_BLOCK });
+    /** Grows: with no empty spot next to it, it pushes a neighbour out. */
+    SEED("crystal_grains", "crystal_seed", 8);
 
     val microstructure: Identifier = Identifier.fromNamespaceAndPath(Femtocraft.ID, path)
 
-    val displayName: Component get() = Component.translatable("microstructure.femtocraft.${microstructure.path}")
+    val displayName: Component get() = Component.translatable("item.femtocraft.$itemName")
+
+    /** One unit of what fills it. */
+    val unit: Materials = Materials(mapOf(microstructure to 1))
     val about: Component get() = Component.translatable("pit.femtocraft.piece.${name.lowercase()}")
 
-    /** What it looks like in the pit. */
-    fun icon(): ItemStack = ItemStack(block())
+    /** The piece in hand, which is also what it looks like in the pit. */
+    fun stack(count: Int = 1): ItemStack = ItemStack(ArtsContent.PIECES.getValue(this).get(), count)
 
     companion object {
-        @JvmField val CODEC: Codec<PieceKind> = Codec.STRING.xmap({ n -> entries.firstOrNull { it.name.lowercase() == n } ?: FILAMENTS }, { it.name.lowercase() })
+        fun of(microstructure: Identifier?): PieceKind? = entries.firstOrNull { it.microstructure == microstructure }
+
+        @JvmField val CODEC: Codec<PieceKind> = Codec.STRING.xmap({ n -> entries.firstOrNull { it.name.lowercase() == n } ?: LINK }, { it.name.lowercase() })
     }
+}
+
+/** A node of a grid, which gives what is built what [adds] says. It wants a piece of kind [wants] next to it, and takes [nanites] (by archetype) in the run. */
+data class Node(val id: String, val wants: PieceKind, val nanites: Map<String, Int> = emptyMap()) {
+    val adds: Component get() = Component.translatable("pit.femtocraft.adds.$id")
+
+    /** What it takes, unit by unit. */
+    val units: List<Materials> = nanites.flatMap { (archetype, n) -> List(n) { Materials(nanites = mapOf(archetype to 1)) } }
 }
 
 /**
  * What can be built inside something: a square of [size] by [size] spots, the same one every time, with the core and the [nodes] to wake
- * in it from the start. A node wakes once filaments connect it to the core and the microstructure it wants is next to it. Spots are
+ * in it from the start. A node wakes once links connect it to the core and the piece it wants is next to it. Spots are
  * numbered row by row. Pure rules, so that a mainframe can play it as well.
  *
- * @param rows `C` the core, `G`, `P` and `R` nodes wanting gel, capillaries and grains, `.` an empty spot.
+ * @param rows `C` the core, `1` to `9` the nodes in order, `.` an empty spot.
  */
-class Grid(val id: Identifier, vararg rows: String) {
+class Grid(val id: Identifier, nodes: List<Node>, vararg rows: String) {
     val size: Int = rows.size
     val core: Int
-    val nodes: Map<Int, PieceKind>
+    val nodes: Map<Int, Node>
 
     init {
         require(rows.all { it.length == size }) { "$id is not square" }
         fun all(c: Char) = (0 until size * size).filter { rows[it / size][it % size] == c }
         core = all('C').single()
-        nodes = mapOf('G' to PieceKind.GEL, 'P' to PieceKind.CAPILLARIES, 'R' to PieceKind.GRAINS).flatMap { (c, kind) -> all(c).map { it to kind } }.toMap()
+        this.nodes = nodes.withIndex().associate { (i, node) -> all('1' + i).single() to node }
     }
 
     val displayName: Component get() = Component.translatable("pit.${id.namespace}.${id.path}")
@@ -76,13 +87,13 @@ class Grid(val id: Identifier, vararg rows: String) {
         (spot - 1).takeIf { spot % size > 0 }, (spot + 1).takeIf { spot % size < size - 1 },
         (spot - size).takeIf { spot >= size }, (spot + size).takeIf { it < size * size })
 
-    /** The nodes and filaments connected to the core. Pieces still being built connect nothing yet; a node that is awake passes it on. */
+    /** The nodes and links connected to the core. A node that is awake passes it on. */
     fun live(state: GridState): Set<Int> {
         val seen = linkedSetOf(core)
         val open = ArrayDeque(seen)
         while (open.isNotEmpty()) for (next in neighbours(open.removeFirst())) {
             val piece = state.pieces[next]
-            if (next !in seen && (next in nodes || piece != null && piece.isBuilt && piece.kind == PieceKind.FILAMENTS)) {
+            if (next !in seen && (next in nodes || piece?.kind == PieceKind.LINK)) {
                 seen += next
                 open += next
             }
@@ -91,35 +102,12 @@ class Grid(val id: Identifier, vararg rows: String) {
     }
 
     /** The connected nodes that also have what they want next to them. */
-    fun awake(state: GridState): Set<Int> = live(state).filter { at -> nodes[at]?.let { want -> neighbours(at).any { state.pieces[it]?.isBuiltAs(want) == true } } ?: false }.toSet()
+    fun awake(state: GridState): Set<Int> = live(state).filter { at -> nodes[at]?.let { node -> neighbours(at).any { state.pieces[it]?.kind == node.wants } } ?: false }.toSet()
 
     fun canAdd(state: GridState, spot: Int): Boolean = spot in this && !isTaken(spot) && spot !in state.pieces
 
-    /** The spots a piece passes from [from] to [to] over empty ones, both included; null if nothing leads there. */
-    fun path(state: GridState, from: Int, to: Int): List<Int>? {
-        if (from !in this || !canAdd(state, to)) return null
-        val before = HashMap<Int, Int>()
-        val open = ArrayDeque(listOf(from))
-        while (open.isNotEmpty()) {
-            val at = open.removeFirst()
-            if (at == to) return generateSequence(to) { if (it == from) null else before[it] }.toList().reversed()
-            for (next in neighbours(at)) if (next != from && next !in before && canAdd(state, next)) {
-                before[next] = at
-                open += next
-            }
-        }
-        return null
-    }
-
-    fun add(state: GridState, spot: Int, kind: PieceKind, free: Boolean = false, built: Boolean = false): GridState? =
-        if (!canAdd(state, spot)) null
-        else state.copy(pieces = state.pieces + (spot to Piece(state.next, kind, if (built) Piece.COST else 0, free)), next = state.next + 1)
-
-    fun slide(state: GridState, from: Int, to: Int): GridState? {
-        val piece = state.pieces[from]?.takeUnless { it.fused } ?: return null
-        path(state, from, to) ?: return null
-        return state.copy(pieces = state.pieces - from + (to to piece))
-    }
+    fun add(state: GridState, spot: Int, kind: PieceKind): GridState? =
+        if (!canAdd(state, spot)) null else state.copy(pieces = state.pieces + (spot to Piece(state.next, kind)), next = state.next + 1)
 
     fun remove(state: GridState, spot: Int): GridState? = if (state.pieces[spot]?.fused != false) null else state.copy(pieces = state.pieces - spot)
 
@@ -128,40 +116,49 @@ class Grid(val id: Identifier, vararg rows: String) {
     private fun isEmpty(state: GridState, spot: Int) = canAdd(state, spot)
 
     /** The neighbours that can be knocked out. */
-    private fun loose(state: GridState, spot: Int) = neighbours(spot).filter { n -> state.pieces[n]?.let { !it.fused && it.kind != PieceKind.MESH } ?: false }
+    private fun loose(state: GridState, spot: Int) = neighbours(spot).filter { n -> state.pieces[n]?.let { !it.fused && it.kind != PieceKind.BRACE } ?: false }
 
     /** Whether the piece at [spot] has a reason to go wrong where it is. */
     fun canMisbehave(state: GridState, spot: Int): Boolean {
-        val piece = state.pieces[spot]?.takeIf { it.isBuilt && !it.fused && !it.burst } ?: return false
+        val piece = state.pieces[spot]?.takeIf { !it.fused && !it.burst } ?: return false
         val around = neighbours(spot)
         return when (piece.kind) {
-            PieceKind.MESH -> false
-            PieceKind.FILAMENTS -> around.count { it == core || it in nodes || state.pieces[it]?.kind == PieceKind.FILAMENTS } < 2
-            PieceKind.GEL -> around.any { isEmpty(state, it) }
-            PieceKind.CAPILLARIES -> around.none { state.pieces[it]?.isBuiltAs(PieceKind.MESH) ?: false }
-            PieceKind.GRAINS -> around.none { isEmpty(state, it) } && loose(state, spot).isNotEmpty()
+            PieceKind.BRACE -> false
+            PieceKind.LINK -> around.count { it == core || it in nodes || state.pieces[it]?.kind == PieceKind.LINK } < 2
+            PieceKind.CELL -> around.any { isEmpty(state, it) }
+            PieceKind.CHANNEL -> around.none { state.pieces[it]?.kind == PieceKind.BRACE }
+            PieceKind.SEED -> around.none { isEmpty(state, it) } && loose(state, spot).isNotEmpty()
         }
     }
 
-    /** Starts fusing what is laid out; null unless everything is built and a node is awake. */
-    fun start(state: GridState): GridState? {
-        if (state.run != null || state.pieces.values.any { !it.isBuilt } || awake(state).isEmpty()) return null
-        return state.copy(run = Run(order(state), awake(state).size))
+    /** What filling everything in [state] still takes. */
+    fun cost(state: GridState): Materials =
+        (state.pieces.values.filter { !it.fused }.map { Materials(mapOf(it.kind.microstructure to it.kind.need)) } +
+            awake(state).filter { state.run?.done?.contains(it) != true }.map { Materials(nanites = nodes.getValue(it).nanites) }).fold(Materials.NONE, Materials::plus)
+
+    /** Starts filling and fusing what is laid out, [free] of cost in creative mode; null unless a node is awake. */
+    fun start(state: GridState, free: Boolean = false): GridState? {
+        if (state.run != null || awake(state).isEmpty()) return null
+        return state.copy(run = Run(order(state), free))
     }
 
-    /** From the core outward through what touches, then whatever touches nothing. */
-    private fun order(state: GridState): List<Pair<Int, PieceKind>> {
+    /** From the core outward through what touches, with the nodes that are awake, then whatever touches nothing. */
+    private fun order(state: GridState): List<Step> {
         val seen = linkedSetOf(core)
         val open = ArrayDeque(seen)
         while (open.isNotEmpty()) for (next in neighbours(open.removeFirst())) if ((next in state.pieces || next in nodes) && seen.add(next)) open += next
-        return (seen + state.pieces.keys.sorted()).mapNotNull { at -> state.pieces[at]?.let { at to it.kind } }
+        val awake = awake(state)
+        return (seen + state.pieces.keys.sorted()).mapNotNull { at -> if (at in awake) Step(at, null) else state.pieces[at]?.let { Step(at, it.kind) } }
     }
 
+    /** What [step] is filled with, unit by unit. */
+    private fun units(step: Step): List<Materials> = step.kind?.let { kind -> List(kind.need) { kind.unit } } ?: nodes[step.at]?.units.orEmpty()
+
     /**
-     * One beat of a run. [roll] gives a number below the one it gets; [take] brings one unit of a microstructure and says whether there was one.
+     * One beat of a run. [roll] gives a number below the one it gets; [take] brings one unit to a spot and says whether there was one.
      * What happened goes to [tell].
      */
-    fun beat(state: GridState, roll: (Int) -> Int, take: (PieceKind, Int) -> Boolean, tell: (RunEvent) -> Unit): GridState {
+    fun beat(state: GridState, roll: (Int) -> Int, take: (Materials, Int) -> Boolean, tell: (RunEvent) -> Unit): GridState {
         var run = state.run ?: return state
         var pieces = state.pieces
         fun now() = state.copy(pieces = pieces, run = run)
@@ -180,12 +177,12 @@ class Grid(val id: Identifier, vararg rows: String) {
         } else {
             val piece = pieces.getValue(trouble)
             when (piece.kind) {
-                PieceKind.GEL -> neighbours(trouble).filter { isEmpty(now(), it) }.let { to ->
+                PieceKind.CELL -> neighbours(trouble).filter { isEmpty(now(), it) }.let { to ->
                     val at = to[roll(to.size)]
                     pieces = pieces - trouble + (at to piece)
                     tell(RunEvent.Crept(trouble, at))
                 }
-                PieceKind.CAPILLARIES -> {
+                PieceKind.CHANNEL -> {
                     pieces = pieces + (trouble to piece.copy(burst = true))
                     tell(RunEvent.Burst(trouble))
                 }
@@ -199,14 +196,28 @@ class Grid(val id: Identifier, vararg rows: String) {
         }
 
         run = run.copy(beat = run.beat + 1)
-        if (run.beat % Run.SPILL == 0) pieces.filterValues { it.burst }.keys.forEach { take(PieceKind.CAPILLARIES, it) }
-        if (run.beat % Run.FUSE == 0) run.left(pieces)?.let { (at, kind) ->
-            // A gap holds it up, and what it reaches for is lost.
-            val piece = pieces[at]
-            if (take(kind, at) && piece != null && piece.isBuiltAs(kind) && !piece.burst) {
-                pieces = pieces + (at to piece.copy(fused = true))
-                tell(RunEvent.Fused(at))
-            } else tell(RunEvent.Stalled(at, kind))
+        if (run.beat % Run.SPILL == 0) pieces.filterValues { it.burst }.keys.forEach { take(PieceKind.CHANNEL.unit, it) }
+        run.left(pieces)?.let { step ->
+            val piece = pieces[step.at]
+            val units = units(step)
+            val stall = run.beat % Run.STALL == 0
+            if (step.kind != null && piece?.kind != step.kind) {
+                // A gap holds it up, and what flows into it is lost.
+                run = run.copy(filled = 0)
+                if (stall) {
+                    take(units.first(), step.at)
+                    tell(RunEvent.Stalled(step.at))
+                }
+                return@let
+            }
+            if (piece?.burst == true) return@let
+            if (run.filled < units.size && take(units[run.filled], step.at)) run = run.copy(filled = run.filled + 1)
+            else if (run.filled < units.size && stall) tell(RunEvent.Stalled(step.at))
+            if (run.filled >= units.size) {
+                if (piece != null) pieces = pieces + (step.at to piece.copy(fused = true))
+                run = run.copy(filled = 0, done = run.done + step.at)
+                tell(RunEvent.Fused(step.at))
+            }
         }
         return now()
     }
@@ -234,22 +245,41 @@ sealed interface RunEvent {
     data class Popped(val by: Int, val out: Int, val kind: PieceKind) : RunEvent
     data class Fused(val at: Int) : RunEvent
 
-    /** [kind] is missing at [at], or no more of it came. */
-    data class Stalled(val at: Int, val kind: PieceKind) : RunEvent
+    /** What belongs at [at] is missing, or no more of what fills it came. */
+    data class Stalled(val at: Int) : RunEvent
 }
 
-/** A run under way: the [plan] is what was laid out, in the order it is fused, and [awake] how many nodes were. [trouble] goes wrong in [wait] beats. */
-data class Run(val plan: List<Pair<Int, PieceKind>>, val awake: Int, val beat: Int = 0, val trouble: Int? = null, val wait: Int = PAUSE) {
-    /** The next spot to fuse, and what belongs there; null when all is done. */
-    fun left(pieces: Map<Int, Piece>): Pair<Int, PieceKind>? = plan.firstOrNull { (at, _) -> pieces[at]?.fused != true }
+/** What is filled at the spot [at]: a piece of [kind], or for null a node. */
+data class Step(val at: Int, val kind: PieceKind?) {
+    companion object {
+        @JvmField
+        val CODEC: Codec<Step> = RecordCodecBuilder.create { i ->
+            i.group(ExtraCodecs.NON_NEGATIVE_INT.fieldOf("spot").forGetter(Step::at), PieceKind.CODEC.optionalFieldOf("kind").forGetter { Optional.ofNullable(it.kind) })
+                .apply(i) { at, kind -> Step(at, kind.orElse(null)) }
+        }
+    }
+}
+
+/**
+ * A run under way: the [plan] is what was laid out, in the order it is filled, [done] what is, and [filled] how many units are in the next.
+ * [trouble] goes wrong in [wait] beats.
+ */
+data class Run(
+    val plan: List<Step>, val free: Boolean = false, val done: Set<Int> = emptySet(), val filled: Int = 0, val beat: Int = 0, val trouble: Int? = null, val wait: Int = PAUSE,
+) {
+    /** The next to fill; null when all is done. */
+    fun left(pieces: Map<Int, Piece>): Step? = plan.firstOrNull { if (it.kind == null) it.at !in done else pieces[it.at]?.fused != true }
+
+    /** How many nodes it wakes. */
+    val nodes: List<Int> get() = plan.filter { it.kind == null }.map { it.at }
 
     companion object {
         // AI-DESIGN: arts-grid
         /** Ticks in a beat, which the rest is counted in. */
         const val BEAT_TICKS = 10
 
-        /** Beats between one piece fused and the next. */
-        const val FUSE = 3
+        /** Beats between complaints while it is held up, each of which also loses a unit into a gap. */
+        const val STALL = 3
 
         /** Beats between one unit spilled from a burst and the next. */
         const val SPILL = 2
@@ -263,40 +293,26 @@ data class Run(val plan: List<Pair<Int, PieceKind>>, val awake: Int, val beat: I
         @JvmField
         val CODEC: Codec<Run> = RecordCodecBuilder.create { i ->
             i.group(
-                RecordCodecBuilder.create { p ->
-                    p.group(ExtraCodecs.NON_NEGATIVE_INT.fieldOf("spot").forGetter { it: Pair<Int, PieceKind> -> it.first }, PieceKind.CODEC.fieldOf("kind").forGetter { it.second })
-                        .apply(p) { spot, kind -> spot to kind }
-                }.listOf().fieldOf("plan").forGetter(Run::plan),
-                ExtraCodecs.NON_NEGATIVE_INT.fieldOf("awake").forGetter(Run::awake),
+                Step.CODEC.listOf().fieldOf("steps").forGetter(Run::plan),
+                Codec.BOOL.optionalFieldOf("free", false).forGetter(Run::free),
+                Codec.INT.listOf().xmap({ it.toSet() }, { it.sorted() }).optionalFieldOf("done", emptySet()).forGetter(Run::done),
+                ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("filled", 0).forGetter(Run::filled),
                 ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("beat", 0).forGetter(Run::beat),
                 ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("trouble").forGetter { Optional.ofNullable(it.trouble) },
                 ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("wait", PAUSE).forGetter(Run::wait),
-            ).apply(i) { plan, awake, beat, trouble, wait -> Run(plan, awake, beat, trouble.orElse(null), wait) }
+            ).apply(i) { plan, free, done, filled, beat, trouble, wait -> Run(plan, free, done, filled, beat, trouble.orElse(null), wait) }
         }
     }
 }
 
-/** A piece in a grid, [got] so far of the [COST] it is built from. The [id] stays with it while it moves. A [free] one (creative mode) takes nothing. */
-data class Piece(val id: Int, val kind: PieceKind, val got: Int = 0, val free: Boolean = false, val fused: Boolean = false, val burst: Boolean = false) {
-    val isBuilt: Boolean get() = got >= COST
-
-    fun isBuiltAs(kind: PieceKind): Boolean = isBuilt && this.kind == kind
-
+/** A piece in a grid. The [id] stays with it while it moves. */
+data class Piece(val id: Int, val kind: PieceKind, val fused: Boolean = false, val burst: Boolean = false) {
     companion object {
-        // AI-DESIGN: arts-grid
-        /** How much of its microstructure a piece is made of. */
-        const val COST = 2
-
-        /** Ticks between one unit for a piece and the next. */
-        const val BUILD_TICKS = 6
-
         @JvmField
         val CODEC: Codec<Piece> = RecordCodecBuilder.create { i ->
             i.group(
                 Codec.INT.fieldOf("id").forGetter(Piece::id),
                 PieceKind.CODEC.fieldOf("kind").forGetter(Piece::kind),
-                ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("got", 0).forGetter(Piece::got),
-                Codec.BOOL.optionalFieldOf("free", false).forGetter(Piece::free),
                 Codec.BOOL.optionalFieldOf("fused", false).forGetter(Piece::fused),
                 Codec.BOOL.optionalFieldOf("burst", false).forGetter(Piece::burst),
             ).apply(i, ::Piece)
@@ -329,18 +345,19 @@ object Grids {
     /** The first one: three nodes around the core. It can be laid out so that nothing goes wrong. */
     @JvmField
     val CUTTING_EDGE = Grid(Identifier.fromNamespaceAndPath(Femtocraft.ID, "cutting_edge"),
-        "..G....",
+        listOf(Node("supple", PieceKind.CELL), Node("keen", PieceKind.CHANNEL), Node("diamond", PieceKind.SEED, mapOf("Industry" to 4))),
+        "..1....",
         ".......",
         ".......",
         "...C...",
-        "......R",
-        ".P.....",
+        "......3",
+        ".2.....",
         ".......")
 
     /** One way to lay it out with no trouble at all, for tests and the showcase. */
     internal val CUTTING_EDGE_SOLVED: Map<Int, PieceKind> = mapOf(
-        PieceKind.FILAMENTS to listOf(17, 16, 9, 25, 26, 33, 31, 38, 37), PieceKind.GEL to listOf(1), PieceKind.GRAINS to listOf(27),
-        PieceKind.CAPILLARIES to listOf(35), PieceKind.MESH to listOf(0, 8, 28),
+        PieceKind.LINK to listOf(17, 16, 9, 25, 26, 33, 31, 38, 37), PieceKind.CELL to listOf(1), PieceKind.SEED to listOf(27),
+        PieceKind.CHANNEL to listOf(35), PieceKind.BRACE to listOf(0, 8, 28),
     ).flatMap { (kind, spots) -> spots.map { it to kind } }.toMap()
 
     private val all = listOf(CUTTING_EDGE).associateBy(Grid::id)

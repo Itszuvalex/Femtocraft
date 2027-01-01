@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "femtocraft:item/loose_piece"
+    "model": "femtocraft:item/lattice_link"
   }
 }
