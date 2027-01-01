@@ -43,6 +43,7 @@ import net.minecraft.world.phys.Vec3
 import net.neoforged.neoforge.client.event.InputEvent
 import net.neoforged.neoforge.client.network.ClientPacketDistributor
 import java.util.WeakHashMap
+import kotlin.math.abs
 import kotlin.math.atan2
 
 /**
@@ -58,7 +59,10 @@ object WorldPit {
     private const val FILLS = .8
 
     /** How much of a fused piece still shows. */
-    private const val FLUSH = .12
+    private const val FLUSH = .22
+
+    /** Half the height of what fills a piece, in pieces. */
+    private const val FILL_HALF = 7.0 / 16
     private const val BRIGHT = 0xF000F0
     private const val LETTER = .0135f
     private const val LINE = 10
@@ -141,6 +145,11 @@ object WorldPit {
         val way = ArrayDeque<Int>()
         var up = 0.0
         var goal = 0.0
+        var fill = 0.0
+        var full = 0.0
+
+        /** How much it still glows from locking down. */
+        var glow = 0.0
     }
 
     private class Motion {
@@ -174,14 +183,17 @@ object WorldPit {
                 moving.way += at
                 moving.spot = at
             }
-            // It sinks as it fills.
-            val filled = if (state.run?.left(state.pieces)?.at == at) state.run.filled.toDouble() / piece.kind.need else 0.0
-            moving.goal = if (piece.fused) FLUSH else 1 - (1 - FLUSH) * filled
+            // It fills where it stands, and locks down into the floor once it is full.
+            if (piece.fused && moving.goal != FLUSH) moving.glow = if (isNew) 0.0 else 1.0
+            moving.full = if (piece.fused) 1.0 else if (state.run?.left(state.pieces)?.at == at) state.run.filled.toDouble() / piece.kind.need else 0.0
+            moving.goal = if (piece.fused) FLUSH else 1.0
         }
         val gone = motion.pieces.iterator()
         for ((id, moving) in gone) {
             if (id !in present) moving.goal = 0.0
-            moving.up = approach(moving.up, moving.goal, dt / 7)
+            moving.fill = approach(moving.fill, moving.full, dt / 12)
+            if (moving.fill >= moving.full) moving.up = approach(moving.up, moving.goal, dt / 7)
+            if (moving.up <= FLUSH) moving.glow = approach(moving.glow, 0.0, dt / 25)
             var left = dt * .25
             while (left > 0 && moving.way.isNotEmpty()) {
                 val (x, z) = LatticePitBlockEntity.offset(shown, moving.way.first())
@@ -205,7 +217,7 @@ object WorldPit {
     private fun approach(from: Double, to: Double, by: Double) = if (from < to) minOf(to, from + by) else maxOf(to, from - by)
 
     class State : BlockEntityRenderState() {
-        internal class Block(val x: Double, val y: Double, val z: Double, val size: Double, val icon: ItemStackRenderState, val bright: Boolean)
+        internal class Block(val x: Double, val y: Double, val z: Double, val size: Double, val icon: ItemStackRenderState, val bright: Boolean, val tall: Double = 1.0)
         internal class Rect(val x0: Double, val z0: Double, val x1: Double, val z1: Double, val y: Double, val color: Int)
         internal class Text(val line: FormattedCharSequence, val width: Int)
 
@@ -273,8 +285,11 @@ object WorldPit {
         val run = inside?.run
         if (motion.board >= 1) {
             for (spot in 0 until grid.size * grid.size) rect(spot, step * .46, .002, GROOVE)
-            // The further from the core, the darker.
-            for ((spot, p) in pressure) if (spot !in grid.nodes) rect(spot, step * .46, .004, ARGB.srgbLerp((p.toFloat() / Grid.PRESSURE).coerceIn(0f, 1f), WEAK, LINKED))
+            // The weaker, the darker, with a wave running outward.
+            for ((spot, p) in pressure) if (spot !in grid.nodes) {
+                val wave = .8f + .2f * Mth.sin(now * .25 - 1.1 * (abs(spot % grid.size - grid.core % grid.size) + abs(spot / grid.size - grid.core / grid.size)))
+                rect(spot, step * .46, .004, ARGB.srgbLerp((p.toFloat() / Grid.PRESSURE * wave).coerceIn(0f, 1f), WEAK, LINKED))
+            }
             for (spot in grid.cracks) {
                 rect(spot, step * .4, .004, RIFT)
                 rect(spot, step * .32, .006, VOID)
@@ -304,7 +319,13 @@ object WorldPit {
         val shaking = inside?.pieces?.filter { (spot, piece) -> piece.burst || spot == run?.trouble }?.values?.map { it.id }.orEmpty().toSet()
         for ((id, piece) in motion.pieces) {
             val shake = if (id in shaking) .02 * Mth.sin(now * 2.7) else 0.0
-            block(piece.x + shake, piece.z - shake, piece.up, piece.kind.stack())
+            val bright = piece.glow > 0
+            block(piece.x + shake, piece.z - shake, piece.up, piece.kind.stack(), bright = bright)
+            if (piece.fill > 0) out.blocks += State.Block(piece.x + shake, FLOOR + size * (piece.up - .5 + FILL_HALF * (piece.fill - 1)), piece.z - shake, size,
+                icon(piece.kind.filling(), ItemDisplayContext.NONE), true, piece.fill)
+            if (bright) (step * (.5 + .25 * (1 - piece.glow))).let { half ->
+                out.rects += State.Rect(piece.x - half, piece.z - half, piece.x + half, piece.z + half, floor + .07, ARGB.color((piece.glow * 200).toInt(), LOOKED))
+            }
         }
 
         if (!near || inside == null) return
@@ -384,7 +405,7 @@ object WorldPit {
         for (block in state.blocks) {
             poseStack.pushPose()
             poseStack.translate(block.x, block.y, block.z)
-            poseStack.scale(block.size.toFloat(), block.size.toFloat(), block.size.toFloat())
+            poseStack.scale(block.size.toFloat(), (block.size * block.tall).toFloat(), block.size.toFloat())
             block.icon.submit(poseStack, collector, if (block.bright) BRIGHT else state.light, OverlayTexture.NO_OVERLAY, 0)
             poseStack.popPose()
         }

@@ -961,6 +961,8 @@ The pit (maintainer, 2027-01-01): picking a path through a tree "just doesn't fe
 - Pressure, so that there is a reason to use each piece other than matching it to a node. Patterns also have locked spots to deal with and plan around.
 - A slot in the grid in which an item has to be placed as a catalyst.
 - What one looks at is described at the spot by default; a client setting moves that to the screen or over the pit.
+- Later, in a PR of its own: a block over the middle of the pit, two or three blocks up, from which particles and beams (power, logistics) go to
+  what is being filled, with further blocks on it, for example to serve more at once. It may be a multiblock of its own, and what automates the pit.
 
 First draft built (`Grid`, `LatticePit`, AI-DESIGN `arts-grid`): one 7x7 grid, the Cutting Edge. The core gives pressure 10 and nodes wake when 5, 8 or 11
 reach them; the last also takes four Industry nanites. Branches do not share pressure. Pieces (`PieceItem`) have crafting recipes, go in from the hand and come
@@ -975,8 +977,8 @@ back out whole:
 | Crystal seed | Adds 3 to each node touching it | Without an empty spot beside it, pushes a neighbour out |
 
 Locked spots are inclusions, which only close sides, and cracks, which count as two open sides. The catalyst slot takes a flint, needs pressure 7, and nothing
-can be run before it is awake. The run fills pieces from the core outward, a unit every half second from drawers and nanite ports in reach, each sinking as it
-fills. Trouble warns for 2.5 s in which pressing it stops it. What is knocked out is an item to push back in. A gap holds the run up and goes on losing
+can be run before it is awake. The run fills pieces from the core outward, a unit every half second from drawers and nanite ports in reach. An empty
+piece is a cage with some of its material in it; the material rises in it and then it locks down into the floor. Trouble warns for 2.5 s in which pressing it stops it. What is knocked out is an item to push back in. A gap holds the run up and goes on losing
 material. Several layouts wake everything with nothing going wrong (searched with a script: 12 pieces at the least it found). The part only says what its nodes
 add; nothing has that effect yet, and FLOPS are not taken yet.
 

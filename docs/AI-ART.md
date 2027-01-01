@@ -26,7 +26,7 @@ files differ.
 | `models/block/atmospheric_arcing_horn.json` (a model, no PNG; `arcing_horn()` in `tools/gen_assets.py`) | Atmospheric Arcing Horn | Four rods leaning out from a stub, in the capacitor's and coil's textures. The maintainer dislikes the shape and the name (2026-12-31) |
 | `models/block/integration_bench*.json` (models, no PNG; `integration_bench` in `tools/gen_assets.py`) | Integration Bench | A black table over nine blocks in nanoweave and substrate textures, amethyst studs and plate |
 | `models/block/lattice_pit*.json` (models, no PNG; `lattice_pit` in `tools/gen_assets.py`) | Lattice Pit | A nanoweave rim around a low substrate floor |
-| `models/item/{lattice_link,lattice_brace,gel_cell,lattice_channel,crystal_seed}.json` (models, no PNG; `PIECES` in `tools/gen_assets.py`) | Lattice pieces | Vanilla block textures with substrate studs on the corners |
+| `models/item/{lattice_link,lattice_brace,gel_cell,lattice_channel,crystal_seed}.json` and the same with `_fill` (models, no PNG; `PIECES` in `tools/gen_assets.py`) | Lattice pieces | Vanilla block textures in a substrate cage; `_fill` is what rises inside |
 | `models/block/microstructure_drawers*.json`, `models/block/drawer_port.json`, `models/block/nanite_port.json` (models, no PNG; in `tools/gen_assets.py`) | Microstructure Drawers, Drawer Port, Nanite Port | Four dark slots in a nanoweave grid with a substrate trim; nanoweave cubes with amethyst or sea lantern plugs |
 
 ## Replacing one

@@ -184,7 +184,7 @@ object DevShowcase {
         Vec3(-1.2, 2.2, -34.6) to Vec3(-.8, 1.3, -39.5),
         Vec3(9.5, 1.7, -35.4) to Vec3(9.5, 2.84, -38.5),
         Vec3(19.3, 3.2, -35.8) to Vec3(18.93, 0.4, -37.3),
-        Vec3(16.0, 3.0, -35.4) to Vec3(18.2, 0.3, -38.0),
+        Vec3(18.1, 3.0, -36.6) to Vec3(18.5, 0.75, -40.5),
     )
 
     private fun camera(view: Int): Pair<Vec3, Vec3>? = VIEWS.getOrNull(view) ?: ARTS_VIEWS.getOrNull(view - ARTS_VIEW)
@@ -1019,12 +1019,14 @@ object DevShowcase {
             val grid = com.itszuvalex.femtocraft.arts.Grids.CUTTING_EDGE
             if (t == 10) pit()?.start(p, grid)
             if (t == 10) com.itszuvalex.femtocraft.arts.PieceKind.entries.forEachIndexed { i, kind -> p.inventory.setItem(i, kind.stack(16)) }
-            // Laid out badly on purpose: some of it has reason to go wrong.
+            // The one that runs has a brace missing, so that the gel creeps.
             val sketch = com.itszuvalex.femtocraft.arts.Grids.CUTTING_EDGE_SOLVED.entries.sortedBy { it.key }
-            if (t in 15..15 + sketch.size) sketch.getOrNull(t - 15)?.let { (spot, kind) -> if (view == ARTS_VIEW + 8 || kind != com.itszuvalex.femtocraft.arts.PieceKind.BRACE) pit()?.put(spot, kind) }
+            if (t in 15..15 + sketch.size) sketch.getOrNull(t - 15)?.let { (spot, kind) -> if (view == ARTS_VIEW + 8 || spot != 35) pit()?.put(spot, kind) }
             if (t == 10) p.inventory.setItem(5, net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.FLINT, 16))
             if (t == 50) pit()?.fill(46)
             if (view == ARTS_VIEW + 9 && t == 60) pit()?.run(true)
+            // Well under way.
+            if (view == ARTS_VIEW + 9 && t == 61) repeat(38) { pit()?.beat() }
         }
         if (view in ARTS_VIEW + 2..ARTS_VIEW + 3 && t == MENU_DELAY) table()?.let { be ->
             if (view == ARTS_VIEW + 3) {

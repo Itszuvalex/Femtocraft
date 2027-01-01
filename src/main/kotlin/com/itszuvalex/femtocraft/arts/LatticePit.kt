@@ -7,6 +7,7 @@ import com.itszuvalex.femtocraft.core.FemtoNetwork
 import com.itszuvalex.femtocraft.core.FemtoParticles
 import com.itszuvalex.femtocraft.core.FragData
 import com.itszuvalex.femtocraft.industry.FrameMachineBlockEntity
+import com.itszuvalex.femtocraft.host.NaniteArchetypes
 import com.itszuvalex.femtocraft.industry.FrameMultiblocks
 import com.itszuvalex.itszulib.api.adapters.ILevel
 import com.itszuvalex.itszulib.api.multiblock.IMultiblockState
@@ -15,6 +16,7 @@ import com.mojang.serialization.Codec
 import net.minecraft.ChatFormatting
 import net.minecraft.core.BlockPos
 import net.minecraft.core.component.DataComponentType
+import net.minecraft.core.particles.DustParticleOptions
 import net.minecraft.core.particles.ParticleTypes
 import net.minecraft.network.RegistryFriendlyByteBuf
 import net.minecraft.network.chat.Component
@@ -46,6 +48,7 @@ import net.minecraft.world.level.block.state.StateDefinition
 import net.minecraft.world.level.block.state.properties.BooleanProperty
 import net.minecraft.world.level.storage.ValueInput
 import net.minecraft.world.level.storage.ValueOutput
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.Vec3
 import net.minecraft.world.phys.shapes.CollisionContext
@@ -303,6 +306,31 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
         if (now % LOOK_TICKS == 0L && look()) markDirtyAndSync()
     }
 
+    /** Pressure escaping from links that leak, and nanites gathering around a node that takes them. */
+    override fun clientTick() {
+        if (!isHome) return
+        val level = level ?: return
+        val state = shown ?: return
+        val grid = Grids[state.grid] ?: return
+        val random = level.random
+        val step = WIDTH / grid.size
+        for ((at, _) in grid.pressure(state)) {
+            val lost = grid.leak(state, at)
+            if (lost == 0 || state.pieces[at]?.fused != false || random.nextInt(WISP_TICKS) >= lost) continue
+            val sides = grid.neighbours(at).filter { it in grid.cracks || grid.canAdd(state, it) }
+            if (sides.isEmpty()) continue
+            val from = place(grid, at)
+            val way = place(grid, sides[random.nextInt(sides.size)]).subtract(from).normalize()
+            val out = from.add(way.scale(step * .55))
+            level.addParticle(WISP, out.x, out.y + .08 + random.nextDouble() * .12, out.z, way.x * .6, .15, way.z * .6)
+        }
+        val run = state.run ?: return
+        val next = run.left(state.pieces)?.takeIf { it.kind == null } ?: return
+        val archetype = grid.nodes[next.at]?.nanites?.keys?.firstOrNull() ?: return
+        // More of them the fuller it gets.
+        if (random.nextInt(4) <= run.filled) FemtoParticles.show(level, FemtoParticles.orbiting(random, AABB.ofSize(place(grid, next.at).add(0.0, .1, 0.0), step * .6, .2, step * .6)), NaniteArchetypes.byId(archetype)?.color ?: 0xFFFFFF)
+    }
+
     private fun sound(at: Vec3, sound: SoundEvent, pitch: Float, volume: Float) {
         level?.playSound(null, at.x, at.y, at.z, sound, SoundSource.BLOCKS, volume, pitch)
     }
@@ -319,6 +347,10 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
         /** How far from its edges ports and vessels may be, in blocks. */
         const val REACH = 4
         private const val LOOK_TICKS = 20
+
+        /** What escapes from a link, on average once in this many ticks for each pressure it loses. */
+        private val WISP = DustParticleOptions(0xE8D890, .45f)
+        private const val WISP_TICKS = 16
 
         /** The middle of [spot] from the pit's lowest corner. */
         fun offset(grid: Grid, spot: Int): Pair<Double, Double> {

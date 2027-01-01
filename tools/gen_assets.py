@@ -1672,9 +1672,27 @@ def power_crystal_item():
 PIECES = {"lattice_link": "copper_block", "lattice_brace": "iron_block", "gel_cell": "slime_block", "lattice_channel": "nether_wart_block", "crystal_seed": "amethyst_block"}
 
 
-def piece_model(block):
-    studs = [([x, y, z, x + 5, y + 5, z + 5], {"*": "stud"}) for x in (0, 11) for y in (0, 11) for z in (0, 11)]
-    return block_model("piece", ("boxes", {"body": f"minecraft:block/{block}", "stud": tex("substrate")}, [([1, 1, 1, 15, 15, 15], {"*": "body"}), *studs]))
+# What shows in an empty piece of what will fill it.
+PIECE_HINTS = {
+    "lattice_link": [[0, 5, 5, 16, 11, 11], [5, 5, 0, 11, 11, 16]],
+    "lattice_brace": [[1.5, 1.5, 6.5, 14.5, 14.5, 9.5], [6.5, 1.5, 1.5, 9.5, 14.5, 14.5]],
+    "gel_cell": [[3, 2, 3, 13, 11, 13]],
+    "lattice_channel": [[2, 2, 2, 6, 14, 6], [10, 2, 10, 14, 14, 14], [2, 10, 2, 14, 14, 6], [10, 10, 2, 14, 14, 14]],
+    "crystal_seed": [[5, 2, 5, 10, 14, 10], [9, 2, 8, 13, 10, 12], [3, 2, 7, 6, 8, 12]],
+}
+
+
+def piece_model(name):
+    """An empty piece: a thin cage with some of its material inside. `<name>_fill` is what rises in it (client/WorldPit)."""
+    t, far = 1.5, 14.5
+    beams = [[x, 0, z, x + t, 16, z + t] for x in (0, far) for z in (0, far)]
+    beams += [[t, y, z, far, y + t, z + t] for y in (0, far) for z in (0, far)] + [[x, y, t, x + t, y + t, far] for y in (0, far) for x in (0, far)]
+    return block_model("piece", ("boxes", {"body": f"minecraft:block/{PIECES[name]}", "cage": tex("substrate")},
+                                 [*((b, {"*": "cage"}) for b in beams), *((b, {"*": "body"}) for b in PIECE_HINTS[name])]))
+
+
+def piece_fill_model(name):
+    return block_model("piece", ("boxes", {"body": f"minecraft:block/{PIECES[name]}"}, [([1, 1, 1, 15, 15, 15], {"*": "body"})]))
 
 
 def configurator_item():
@@ -2237,8 +2255,9 @@ def main():
     for name, (display, texture) in ITEMS.items():
         lang[f"item.{NS}.{name}"] = display
         if name in PIECES:
-            write(os.path.join(ASSETS, "items", f"{name}.json"), {"model": {"type": "minecraft:model", "model": f"{NS}:item/{name}"}})
-            write(os.path.join(ASSETS, "models", "item", f"{name}.json"), piece_model(PIECES[name]))
+            for model, made in ((name, piece_model(name)), (f"{name}_fill", piece_fill_model(name))):
+                write(os.path.join(ASSETS, "items", f"{model}.json"), {"model": {"type": "minecraft:model", "model": f"{NS}:item/{model}"}})
+                write(os.path.join(ASSETS, "models", "item", f"{model}.json"), made)
             continue
         if name == "power_crystal":
             write(os.path.join(ASSETS, "items", f"{name}.json"), power_crystal_item())

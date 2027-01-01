@@ -3,6 +3,7 @@ package com.itszuvalex.femtocraft.arts
 import com.itszuvalex.femtocraft.Femtocraft
 import com.mojang.serialization.Codec
 import com.mojang.serialization.codecs.RecordCodecBuilder
+import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
@@ -45,6 +46,9 @@ enum class PieceKind(path: String, val itemName: String, val need: Int) {
 
     /** The piece in hand, which is also what it looks like in the pit. */
     fun stack(count: Int = 1): ItemStack = ItemStack(ArtsContent.PIECES.getValue(this).get(), count)
+
+    /** What rises inside it while it is filled: the same item, looking like its material alone. */
+    fun filling(): ItemStack = stack().also { it.set(DataComponents.ITEM_MODEL, Identifier.fromNamespaceAndPath(Femtocraft.ID, "${itemName}_fill")) }
 
     companion object {
         fun of(microstructure: Identifier?): PieceKind? = entries.firstOrNull { it.microstructure == microstructure }
