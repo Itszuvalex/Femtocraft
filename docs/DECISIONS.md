@@ -1206,3 +1206,24 @@ plates stay; the plates' 45 degree sides are allowed.
 (`crystal_cluster` in `tools/gen_obj.py`, in v3's texture). Each still bobs; the big one no longer turns.
 
 Every block model and renderer was checked on 2027-01-01, and no older block breaks this any more.
+
+## D35. Light on the server, the network and the frame — DECIDED (maintainer, 2027-01-02; how is proposed)
+
+"We should also make sure all of this is TPS and network efficient. We don't want to overload clients with data on login, and we don't
+want to slow the server down." "similarly, visual effects should be FPS performant as well."
+
+`tools/bench.sh` measures it (`dev/DevBenchmark.kt`): on a dedicated server, a base of 2,300 conduits, 300 machines, 16 hives, pits and
+multiblocks with a pretend player who counts every packet; with `client`, one scene of effects after another, timed on the render
+thread. Numbers depend on the machine, so compare runs of the same one. The first round (2027-01-02, on a slow cloud machine) found:
+
+| | before | after |
+|---|---|---|
+| Tick, whole base | 5.95 ms | 3.1 to 3.4 ms |
+| 200 lit machines in sight, added to a frame | 37 ms | 3 ms |
+
+- Conduits remember the arms they last synced (`ConduitArms.Sync`) and logistics conduits their chips' connections, until either
+  changes; networks skip conduits without leaves or chips.
+- Saving a machine's progress no longer asks its neighbours to look for a comparator output (ItszuLib DECISIONS D25).
+- Renderer parts all go through one render type (`FemtoRenderers.draw`). A part whose textures hold both solid and cutout
+  pixels made the two types take turns, and every turn was a draw call: several for every machine, every frame.
+- Login sends little of ours (pits nearby are most of it). A running lattice pit is the chattiest block: it syncs its whole state every beat.

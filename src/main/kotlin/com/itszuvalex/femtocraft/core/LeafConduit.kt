@@ -57,7 +57,7 @@ abstract class LeafConduit<C : LeafConduit<C, N, L>, N : TileNetwork<C, N>, L : 
      * Leaves on attached faces, keyed by their multiblock structure (or position), so a leaf reached through several
      * faces or conduits counts once.
      */
-    fun attachedLeaves(): List<Pair<Any, L>> = leafFaces.faces().mapNotNull { face ->
+    fun attachedLeaves(): List<Pair<Any, L>> = if (leafFaces.isEmpty()) emptyList() else leafFaces.faces().mapNotNull { face ->
         val be = leafAt(face) ?: return@mapNotNull null
         val leaf = be.getModule(leafModule(), face.opposite) ?: return@mapNotNull null
         val key: Any = be.getModule(Modules.MULTIBLOCK_MEMBER, null)?.membership?.structureId ?: be.getBlockPos()

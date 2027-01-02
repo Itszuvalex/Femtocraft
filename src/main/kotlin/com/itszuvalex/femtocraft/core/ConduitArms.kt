@@ -12,7 +12,7 @@ import net.minecraft.world.phys.shapes.VoxelShape
 
 /**
  * The arms of a conduit's model: one boolean block state property per face (vanilla's `north`...`down`), true where the
- * conduit connects. The block entity owns the connections; [sync] copies them into the block state from its server
+ * conduit connects. The block entity owns the connections; [Sync] copies them into the block state from its server
  * tick (never during chunk loading), so the multipart blockstate draws the arms and the shape follows them.
  */
 object ConduitArms {
@@ -26,14 +26,24 @@ object ConduitArms {
     fun withoutArms(state: BlockState): BlockState = PROPERTIES.values.fold(state) { s, p -> s.setValue(p, false) }
 
     /**
-     * Sets [be]'s block state arms to [connected], if they differ (server side).
+     * Keeps [be]'s block state arms as its connections, from its server tick. Large bases have thousands of conduits, so
+     * it remembers what it last saw and only looks at the block state when that, or the state, is another.
      */
-    fun sync(be: BlockEntity, connected: (Direction) -> Boolean) {
-        val level = be.level ?: return
-        if (level.isClientSide) return
-        val current = be.blockState
-        val wanted = PROPERTIES.entries.fold(current) { s, (face, p) -> if (p in s.properties) s.setValue(p, connected(face)) else s }
-        if (wanted != current) level.setBlock(be.blockPos, wanted, Block.UPDATE_CLIENTS)
+    class Sync(private val be: BlockEntity) {
+        private var seen: BlockState? = null
+        private var bits = -1
+
+        /** Sets the arms to [connected]: bit `face.ordinal` for each face, as in ItszuLib's `FaceBitSet.bits`. */
+        fun sync(connected: Int) {
+            val current = be.blockState
+            if (connected == bits && current === seen) return
+            val level = be.level ?: return
+            if (level.isClientSide) return
+            val wanted = PROPERTIES.entries.fold(current) { s, (face, p) -> if (p in s.properties) s.setValue(p, connected shr face.ordinal and 1 != 0) else s }
+            if (wanted !== current) level.setBlock(be.blockPos, wanted, Block.UPDATE_CLIENTS)
+            bits = connected
+            seen = be.blockState
+        }
     }
 
     private val CORE: VoxelShape = Block.box(6.0, 6.0, 6.0, 10.0, 10.0, 10.0)

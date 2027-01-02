@@ -71,12 +71,25 @@ neoForge {
                 systemProperty 'femtocraft.showcase', project.property('showcase').toString() ?: ''
                 programArguments.addAll '--quickPlaySingleplayer', 'showcase', '--width', '1280', '--height', '720'
             }
+            // tools/bench.sh client: time the frames the mod's visual effects take (dev/DevBenchmarkClient.kt).
+            if (project.hasProperty('bench')) {
+                systemProperty 'femtocraft.bench', 'true'
+                gameDirectory = file('run/bench')
+                jvmArguments.addAll '-Xmx4G', '-XX:StartFlightRecording=filename=bench.jfr,settings=profile', '-XX:FlightRecorderOptions=stackdepth=128'
+                programArguments.addAll '--quickPlaySingleplayer', 'bench', '--width', '640', '--height', '360'
+            }
         }
 
         server {
             server()
             programArgument '--nogui'
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            // tools/bench.sh: measure what a large base costs the server and the network (dev/DevBenchmark.kt).
+            if (project.hasProperty('bench')) {
+                systemProperty 'femtocraft.bench', 'true'
+                gameDirectory = file('run/bench')
+                jvmArguments.addAll '-Xmx4G', '-XX:StartFlightRecording=filename=bench.jfr,settings=profile', '-XX:FlightRecorderOptions=stackdepth=128'
+            }
         }
 
         // This run config launches GameTestServer and runs all registered gametests, then exits.
