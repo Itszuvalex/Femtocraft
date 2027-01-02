@@ -38,7 +38,9 @@ open class FemtoEntityBlock<T : FemtoBlockEntity>(
 
     override fun <E : BlockEntity> getTicker(level: Level, state: BlockState, type: BlockEntityType<E>): BlockEntityTicker<E>? {
         if (type !== typeSupplier()) return null
-        return BlockEntityTicker { lvl, pos, st, be -> (be as IBlockEntityTickable).tick(ILevel.of(lvl), pos, st) }
+        // Wrapped once: a ticker only ever ticks in the level it was made for.
+        val wrapped = ILevel.of(level)
+        return BlockEntityTicker { _, pos, st, be -> (be as IBlockEntityTickable).tick(wrapped, pos, st) }
     }
 
     override fun useWithoutItem(state: BlockState, level: Level, pos: BlockPos, player: Player, hitResult: BlockHitResult): InteractionResult {

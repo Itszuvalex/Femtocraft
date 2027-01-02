@@ -77,7 +77,7 @@ class WiredPowerConduit(val tier: ConduitTier) :
         leaf.disconnectWiredPower(face)
     }
 
-    override fun distributionParticipants(): Sequence<DistributionParticipant> = attachedLeaves().asSequence().mapNotNull { (key, leaf) ->
+    override fun distributionParticipants(): Sequence<DistributionParticipant> = if (leafFaces.isEmpty()) emptySequence() else attachedLeaves().asSequence().mapNotNull { (key, leaf) ->
         val role = when (leaf.powerType) {
             PowerStorageNodeType.PRODUCER -> DistributionRole.PRODUCER
             PowerStorageNodeType.STORAGE -> DistributionRole.STORAGE

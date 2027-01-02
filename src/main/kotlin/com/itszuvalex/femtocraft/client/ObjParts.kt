@@ -63,4 +63,12 @@ object ObjParts {
      * The baked part, or null before models load.
      */
     fun get(name: String): BlockStateModelPart? = keys[name]?.let { Minecraft.getInstance().modelManager.getStandaloneModel(it) }
+
+    /** By model, so that those of a resource reload are looked at anew and the old ones forgotten. Render thread only. */
+    private val translucent = java.util.WeakHashMap<BlockStateModelPart, Boolean>()
+
+    /** Whether any of [part] is see-through (and not just cut out). */
+    fun isTranslucent(part: BlockStateModelPart): Boolean = translucent.getOrPut(part) {
+        (net.minecraft.core.Direction.entries + null).any { side -> part.getQuads(side).any { it.materialInfo().layer() == net.minecraft.client.renderer.chunk.ChunkSectionLayer.TRANSLUCENT } }
+    }
 }
