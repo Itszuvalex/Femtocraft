@@ -39,6 +39,7 @@ object FemtoClient {
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(WorldLattice::click)
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(WorldPit::click)
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(WorldPit::scroll)
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(AirSteps::tick)
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(Previews::submit)
         modBus.addListener { event: EntityRenderersEvent.RegisterRenderers -> event.registerEntityRenderer(NaniteContent.NANO_LASH_ENTITY.get(), ::ThrownItemRenderer) }
     }

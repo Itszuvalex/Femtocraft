@@ -98,6 +98,7 @@ object ArtsContent {
         Weaves.init()
         Lattices.init()
         MachineCores.init()
+        Swarmweave.init()
         BenchHands.init()
         PitHands.init()
         Conversions.init()

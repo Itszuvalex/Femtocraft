@@ -91,6 +91,8 @@ object ReachabilityGameTests {
         }
         producers += Producer("fusing a cutting edge", listOf(setOf(FrameMultiblocks.LATTICE_PIT.block.asItem()), setOf(net.minecraft.world.item.Items.IRON_PICKAXE)),
             setOf(ArtsContent.CUTTING_EDGE.get()))
+        for (part in com.itszuvalex.femtocraft.arts.Swarmweave.PARTS) producers += Producer("fusing ${part.item.id}", listOf(setOf(FrameMultiblocks.LATTICE_PIT.block.asItem()),
+            BuiltInRegistries.ITEM.filter { it !== part.item.get() && net.minecraft.world.item.ItemStack(it).`is`(part.takes) }.toSet(), part.grid.nodes.values.mapNotNull { it.catalystItem }.toSet()), setOf(part.item.get()))
         producers += Producer("fusing a machine core", listOf(FrameMultiblocks.LATTICE_PIT.block.asItem(), ArtsContent.CORE_HOUSING.get(), IndustryContent.BASIC_CIRCUIT.get()).map { setOf(it) },
             setOf(ArtsContent.MACHINE_CORE.get()))
         producers += Producer("filling a hive core shell", listOf(setOf(HiveContent.HIVE_CORE_SHELL.get())), setOf(HiveContent.HIVE_CORE.get()))

@@ -80,6 +80,7 @@ Four more folders of JSON files, in the format of Femtocraft's own (`data/femtoc
   `instability`, `technology`, and a `result` or a `weave` added to the input).
 
 Items in the tag `femtocraft:takes_cutting_edge` can be made into a Cutting Edge in a lattice pit; for pickaxes about as good as iron, which it is from then on.
+In the same way `femtocraft:takes_swarmweave_hood`, `_vest`, `_leggings` and `_boots` hold what can be made into a piece of the Swarmweave suit: armor about as good as iron.
 
 Blocks in the tag `femtocraft:steadies_integration` near an integration table lower its risk; near an integration bench they help to hold an open item. A mod's own weaves (what a woven
 item does) are code: `Weaves.register`.

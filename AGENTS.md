@@ -192,6 +192,9 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
 - **Machine cores** (DECISIONS D39): the best machines hold an `arts/MachineCores` core in a slot of their own and do nothing without one
   (`CrystallizerBlockEntity.CORE`); the lattice pit makes it on `Grids.MACHINE_CORE`. What a run makes is the item with its grid's id (`Grid.item`), and
   each node that woke is a `Weave` on it, read with `MachineCores.power`, `speed` and `isFertile`.
+- **Swarmweave** (DECISIONS D44): armor a pit makes of iron armor, one grid a piece (`arts/SwarmweaveGrids`, each with a solved layout for tests). `arts/Swarmweave` holds what its
+  weaves do: anything that acts takes the wearer's own Archive nanites with `Swarmweave.spend`, which leaves those of Last stand alone; what only changes attributes is an
+  `AttributeWeave`. Air steps are moved by the client (`client/AirSteps`) and paid for on the server.
 - **Frames**: the frame item places frame blocks; when the frame's inventory holds a multiblock's materials it
   builds the multiblock (`FrameMultiblocks`). Each `FrameMultiblock` registers two ItszuLib multiblock shapes (ItszuLib
   DECISIONS D11): `frame_<id>` for the frames and `<id>` for the machine, both 2-3 block boxes anchored at the lowest
@@ -372,7 +375,7 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
 
 `dev/DevGameTests.kt` registers every test on `femtocraft:test_area` (empty 9x5x9). Tests are grouped by area:
 `PowerGameTests`, `PowerCubeGameTests`, `PowerGateGameTests`, `OrbitalEqualizerGameTests`, `IndustryGameTests`, `NaniteGameTests`, `LogisticsGameTests`, `CyberGameTests`, `ArchiveGameTests`,
-`ComputationGameTests`, `AutocrafterGameTests` (autocrafter and conduit colour), `VaultGameTests`, `HiveGameTests` (hive data, discoveries, the hive stepped by hand), `HiveLinkGameTests` (machines linked to hives), `ArtsGameTests` (nanite arts, stepped by hand), `IntegrityGameTests` (ItszuLib's checks over everything registered: assets, save/load/sync, break behaviour, ticking, menus, capabilities; technologies and machine recipe tables are sound), `ReachabilityGameTests` (which items can be obtained; baseline in REVIEW O13), `InfrastructureGameTests` (frame requirement slots, chip data codecs). Add one with
+`ComputationGameTests`, `AutocrafterGameTests` (autocrafter and conduit colour), `VaultGameTests`, `HiveGameTests` (hive data, discoveries, the hive stepped by hand), `HiveLinkGameTests` (machines linked to hives), `ArtsGameTests` (nanite arts, stepped by hand), `SwarmweaveGameTests` (what the armor does when worn), `IntegrityGameTests` (ItszuLib's checks over everything registered: assets, save/load/sync, break behaviour, ticking, menus, capabilities; technologies and machine recipe tables are sound), `ReachabilityGameTests` (which items can be obtained; baseline in REVIEW O13), `InfrastructureGameTests` (frame requirement slots, chip data codecs). Add one with
 `DevGameTests.test("name", maxTicks, ::body)` from the group's `register()`; use `succeedWhen` for anything that needs
 ticks. Level-wide APIs need `helper.absolutePos(...)`. `GameTestHelper#assertValueEqual(value, expected, name)` takes
 the actual value first. `makeMockServerPlayerInLevel` gives a creative-mode player at (0, 0, 0): set the game mode

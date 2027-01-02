@@ -38,6 +38,22 @@ class GridTest {
     }
 
     @Test
+    fun Swarmweave_CanBeSolvedAndStartedCalmly() {
+        for (solved in SwarmweaveGrids.ALL) {
+            val grid = solved.grid
+            val slot = grid.nodes.entries.single { it.value.catalyst != null }.key
+            fun laid(pieces: Map<Int, PieceKind>, push: Int) = pieces.entries.fold(GridState(grid.id, catalysts = setOf(slot), push = push)) { s, (at, kind) -> grid.add(s, at, kind)!! }
+            val all = laid(solved.pieces, solved.push)
+            assertEquals(grid.nodes.keys, grid.awake(all), "${grid.id}")
+            // What any pit holds is enough for a first effect, but not for all of them in that layout.
+            val calm = laid(solved.calm, Grid.CALM)
+            assertTrue(slot in grid.awake(calm) && grid.awake(calm).size > 1, "${grid.id} calmly")
+            assertTrue(grid.awake(laid(solved.pieces, Grid.CALM)).size < grid.nodes.size, "${grid.id} takes pushing")
+            for (state in listOf(all, calm)) assertTrue(state.pieces.keys.none { grid.canMisbehave(state, it) }, "${grid.id} has nothing loose")
+        }
+    }
+
+    @Test
     fun Core_CanBeSolvedAndWakesItsFirstNodeCalmly() {
         val core = Grids.MACHINE_CORE
         fun laid(pieces: Map<Int, PieceKind>, push: Int) = pieces.entries.fold(GridState(core.id, catalysts = setOf(43), push = push)) { s, (at, kind) -> core.add(s, at, kind)!! }

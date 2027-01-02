@@ -125,6 +125,7 @@ object ArtsGameTests {
         DevGameTests.test("weave_is_added_once_and_keeps_the_item", body = ::weaves)
         DevGameTests.test("lattice_pit_builds_a_part", body = ::pitBuilds)
         DevGameTests.test("pit_makes_machine_cores", body = ::pitMakesCores)
+        DevGameTests.test("pit_makes_swarmweave", body = ::pitMakesArmor)
         DevGameTests.test("lattice_pit_by_hand", body = ::pitByHand)
         DevGameTests.test("lattice_pit_head", body = ::pitHead)
         DevGameTests.test("lattice_pit_again", body = ::pitAgain)
@@ -841,6 +842,39 @@ object ArtsGameTests {
         helper.assertValueEqual(Weaves.of(core).toSet(), setOf(id("thrifty_core"), id("quick_core"), id("fertile_core")), "with all of it")
         helper.assertFalse(pit.start(player, core), "nothing left to give it")
         helper.assertTrue(pit.start(player, ItemStack(ArtsContent.MACHINE_CORE.get())), "one that lacks something goes back in")
+        leave(helper, player)
+        helper.succeed()
+    }
+
+    /** Each piece of iron armor becomes its piece of the suit with all there is, and keeps its name; nothing is left to add to that. */
+    private fun pitMakesArmor(helper: GameTestHelper) {
+        val (player, team) = host(helper)
+        TechTree.unlock(helper.level.server, team, ARTS)
+        val pit = pit(helper)
+        val clamps = clamps(helper)
+        val suit = com.itszuvalex.femtocraft.arts.Swarmweave.PARTS
+        for ((i, part) in suit.withIndex()) {
+            val solved = com.itszuvalex.femtocraft.arts.SwarmweaveGrids.ALL[i]
+            val base = ItemStack(listOf(Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS)[i])
+            base.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Mine"))
+            helper.assertTrue(pit.start(player, base), "$base goes in")
+            helper.assertTrue(part.grid === solved.grid, "the grid of ${part.item.id}")
+            for ((spot, kind) in solved.pieces) helper.assertTrue(pit.put(spot, kind), "a piece at $spot")
+            repeat(solved.push - Grid.CALM) { pit.push(1) }
+            val slot = solved.grid.nodes.entries.single { it.value.catalyst != null }
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack(slot.value.catalystItem!!))
+            helper.assertTrue(pit.put(player, slot.key) && pit.run(true), "with its catalyst it starts")
+            var beats = 0
+            while (pit.grid() != null && beats++ < 800) {
+                clamps.forEach { it.battery.setStorage(it.battery.maxStorage()) }
+                pit.beat { 0 }
+            }
+            helper.assertTrue(pit.grid() == null, "${part.item.id} is done")
+            val made = items(helper).single { it.`is`(part.item.get()) }
+            helper.assertValueEqual(Weaves.of(made).toSet(), solved.grid.nodes.values.mapNotNull { it.weave }.toSet(), "what $made can do")
+            helper.assertValueEqual(made.hoverName.string, "Mine", "its name")
+            helper.assertFalse(pit.start(player, made), "nothing left to give it")
+        }
         leave(helper, player)
         helper.succeed()
     }

@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "femtocraft:swarmweave"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "femtocraft:swarmweave"
+      }
+    ]
+  }
+}

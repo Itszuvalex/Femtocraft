@@ -356,6 +356,11 @@ object DevBenchmark {
             val all = List(7) { System.nanoTime().let { t -> run(); (System.nanoTime() - t) / 1e6 } }.sorted()
             log("spike %-60s %8.2f ms (worst %.2f)", what, all[3], all.last())
         }
+        // A whole suit with all it can do (D44), on one player for 1000 ticks.
+        val bare = com.itszuvalex.femtocraft.arts.Swarmweave.PARTS.associate { it.type.slot to player.getItemBySlot(it.type.slot) }
+        for (part in com.itszuvalex.femtocraft.arts.Swarmweave.PARTS) player.setItemSlot(part.type.slot, part.grid.nodes.values.mapNotNull { it.weave }.fold(ItemStack(part.item.get()), com.itszuvalex.femtocraft.arts.Weaves::added))
+        time("a swarmweave suit, 1000 ticks") { repeat(1000) { com.itszuvalex.femtocraft.arts.Weaves.tick(player) } }
+        bare.forEach(player::setItemSlot)
         for ((name, i, block) in listOf(Triple("power conduit", 1, PowerContent.POWER_CONDUIT.get()), Triple("logistics conduit", 2, LogisticsContent.CONDUIT.get()))) {
             val middle = plot(i).offset(20, 0, 20)
             check(level.getBlockState(middle).`is`(block)) { "no $name at $middle" }

@@ -22,6 +22,12 @@ files differ.
 | `item/codex.png` | Archive Codex | Flat dark blue square with a cyan border |
 | `item/crafting_template.png` | Crafting Template | Flat dark blue square with a green border |
 | `item/machine_core.png` | Machine Core | Glyph: the housing with a lit lattice in it |
+| `entity/equipment/humanoid/swarmweave.png` | Swarmweave Hood, Vest and Boots, worn | Dark plates with cyan lines between them |
+| `entity/equipment/humanoid_leggings/swarmweave.png` | Swarmweave Leggings, worn | The same |
+| `item/swarmweave_hood.png` | Swarmweave Hood | Glyph: a dark helmet with a cyan ridge |
+| `item/swarmweave_vest.png` | Swarmweave Vest | Glyph: a dark chestplate with cyan ribs |
+| `item/swarmweave_leggings.png` | Swarmweave Leggings | Glyph: dark leggings with cyan seams |
+| `item/swarmweave_boots.png` | Swarmweave Boots | Glyph: dark boots with cyan seams |
 | `item/hive_core_heart.png` | Hive Core (the gem, tinted by its kind) | Glyph: a grey gem |
 | `item/hive_core_shell.png` | Hive Core Shell, Hive Core | Glyph: a metal ring around a hollow |
 | `item/itemwrench.png` | Wrench | A grey border, nothing else |
