@@ -4,7 +4,6 @@ import com.itszuvalex.femtocraft.arts.ArtsContent
 import com.itszuvalex.femtocraft.arts.CartridgeBlockEntity
 import com.itszuvalex.femtocraft.arts.CatalystStandBlockEntity
 import com.itszuvalex.femtocraft.arts.DrawersBlockEntity
-import com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity
 import com.itszuvalex.femtocraft.arts.IntegrationTableBlockEntity
 import com.itszuvalex.femtocraft.arts.Microstructures
 import com.itszuvalex.femtocraft.arts.DismantlingPlateBlockEntity
@@ -38,7 +37,6 @@ import net.minecraft.world.item.ItemDisplayContext
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.entity.BlockEntity
-import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import net.neoforged.neoforge.client.event.EntityRenderersEvent
 
@@ -52,7 +50,6 @@ object ArtsRenderers {
         event.registerBlockEntityRenderer(ArtsContent.DRAWERS_BE.get()) { DrawersRenderer(it) }
         event.registerBlockEntityRenderer(ArtsContent.STAND_BE.get()) { FloatingItemRenderer(it, .95f, CatalystStandBlockEntity::stack) }
         event.registerBlockEntityRenderer(ArtsContent.TABLE_BE.get()) { FloatingItemRenderer(it, 1.2f, IntegrationTableBlockEntity::shown) }
-        event.registerBlockEntityRenderer(ArtsContent.BENCH_BE.get()) { BenchRenderer(it) }
         event.registerBlockEntityRenderer(ArtsContent.PIT_BE.get()) { WorldPit.Renderer(it) }
     }
 
@@ -310,31 +307,5 @@ object ArtsRenderers {
             state.item.submit(poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0)
             poseStack.popPose()
         }
-    }
-
-    class BenchRenderState : ItemState() {
-        val lattice = WorldLattice.State()
-    }
-
-    /** The item over the middle of a bench, large, and its inside for those who see it; drawn by the home block, at the bench's corner. */
-    class BenchRenderer(context: BlockEntityRendererProvider.Context) :
-        FloatingItemRenderer<IntegrationBenchBlockEntity>(context, 1.35f, IntegrationBenchBlockEntity::shown, middle = 1.5f, scale = 2f) {
-        private val resolver: ItemModelResolver = context.itemModelResolver()
-
-        override fun createRenderState() = BenchRenderState()
-
-        override fun extractRenderState(be: IntegrationBenchBlockEntity, state: ItemState, partialTicks: Float, cameraPosition: Vec3, breakProgress: ModelFeatureRenderer.CrumblingOverlay?) {
-            super.extractRenderState(be, state, partialTicks, cameraPosition, breakProgress)
-            if (state is BenchRenderState) WorldLattice.extract(be, state.lattice, partialTicks, cameraPosition, resolver)
-        }
-
-        override fun submit(state: ItemState, poseStack: PoseStack, collector: SubmitNodeCollector, camera: CameraRenderState) {
-            super.submit(state, poseStack, collector, camera)
-            if (state is BenchRenderState) WorldLattice.submit(state.lattice, poseStack, collector)
-        }
-
-        override fun shouldRenderOffScreen(): Boolean = true
-
-        override fun getRenderBoundingBox(be: IntegrationBenchBlockEntity): AABB = AABB(be.blockPos).expandTowards(2.0, 3.0, 2.0).inflate(1.0, 0.0, 1.0)
     }
 }

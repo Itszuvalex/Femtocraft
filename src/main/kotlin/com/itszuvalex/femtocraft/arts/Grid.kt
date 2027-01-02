@@ -711,9 +711,8 @@ object Grids {
     /** What a cutting edge can be made of in a pit, and a cutting edge that may lack something still. */
     @JvmField val TAKES_CUTTING_EDGE: TagKey<Item> = TagKey.create(Registries.ITEM, id("takes_cutting_edge"))
 
-    /** What can be built into [stack]: always the same for the same item, and nothing while it is open on a bench. */
+    /** What can be built into [stack]: always the same for the same item. */
     fun of(stack: ItemStack): Grid? = when {
-        Lattices.state(stack).open -> null
         stack.`is`(TAKES_CUTTING_EDGE) -> CUTTING_EDGE
         stack.`is`(MachineCores.TAKES_MACHINE_CORE) -> MACHINE_CORE
         else -> null

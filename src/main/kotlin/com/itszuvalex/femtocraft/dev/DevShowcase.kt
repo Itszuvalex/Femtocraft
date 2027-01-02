@@ -47,7 +47,6 @@ object DevShowcase {
     private var BASE = BlockPos(0, 120, 0)
     private const val BUILD_AT = 40
     private const val VIEW_TICKS = 400
-    private const val INFUSE_AT = 100
 
     /**
      * Camera position and the point it looks at, relative to [BASE].
@@ -172,17 +171,16 @@ object DevShowcase {
     private val ARTS_VIEWS = listOf(
         // 80: nanite arts (D30): an integration under way; 81: the plate close up, with something it dissolves and
         // something the team does not know; 82: the table's screen during the run; 83: with the next one ready, showing its risk;
-        // 84: an integration bench with an open pickaxe; 85: its screen; 86: a wall of drawers with its port;
-        // 87: the open pickaxe's inside floating over the bench, one node looked at; 88: a lattice pit being laid out;
+        // 84 to 86: a wall of drawers with its port; 87 and 88: a lattice pit being laid out (84, 85 and 87 were the retired bench's: free);
         // 89 and 90 (from further away, with its heads): its run, with things going wrong
         Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
         Vec3(1.2, 2.2, -30.6) to Vec3(.5, 0.6, -32.5),
         Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
         Vec3(5.0, 3.4, -28.5) to Vec3(4.5, 0.6, -33.5),
-        Vec3(11.8, 3.0, -34.2) to Vec3(9.5, 0.9, -38.5),
-        Vec3(11.8, 3.0, -34.2) to Vec3(9.5, 0.9, -38.5),
         Vec3(-1.2, 2.2, -34.6) to Vec3(-.8, 1.3, -39.5),
-        Vec3(9.5, 1.7, -35.4) to Vec3(9.5, 2.84, -38.5),
+        Vec3(-1.2, 2.2, -34.6) to Vec3(-.8, 1.3, -39.5),
+        Vec3(-1.2, 2.2, -34.6) to Vec3(-.8, 1.3, -39.5),
+        Vec3(18.5, 3.1, -35.9) to Vec3(18.5, 0.45, -38.5),
         Vec3(18.5, 3.1, -35.9) to Vec3(18.5, 0.45, -38.5),
         Vec3(18.1, 3.0, -36.6) to Vec3(18.5, 0.75, -40.5),
         Vec3(23.4, 5.4, -30.2) to Vec3(18.7, 2.9, -38.5),
@@ -1102,47 +1100,10 @@ object DevShowcase {
             drop(net.minecraft.world.item.Items.OAK_LOG, 16)
             drop(net.minecraft.world.item.Items.COBBLESTONE, 3)
         }
-        val bench = at(8, 0, -40)
-        if ((view in ARTS_VIEW + 4..ARTS_VIEW + 5 || view == ARTS_VIEW + 7) && t == 1) {
-            p.closeContainer()
-            FrameMultiblocks.INTEGRATION_BENCH.formAt(level, bench)
-            val west = com.itszuvalex.itszulib.core.HorizontalFacing.FACING to net.minecraft.core.Direction.WEST
-            level.setBlockAndUpdate(at(12, 0, -40), arts.DRAWERS.get().defaultBlockState().setValue(west.first, west.second))
-            level.setBlockAndUpdate(at(12, 0, -39), arts.DRAWER_PORT.get().defaultBlockState())
-            (level.getBlockEntity(at(12, 0, -40)) as? com.itszuvalex.femtocraft.arts.DrawersBlockEntity)?.tanks?.zip(listOf("mineral_mesh", "crystal_grains", "conductive_filaments", "capillaries"))
-                ?.forEach { (tank, kind) -> tank.fill(id(kind), 48) }
-            level.setBlockAndUpdate(at(12, 0, -37), arts.NANITE_PORT.get().defaultBlockState())
-            level.setBlockAndUpdate(at(12, 1, -37), LogisticsContent.NANITE_REPOSITORY.get().defaultBlockState().setValue(west.first, west.second))
-            (level.getBlockEntity(at(12, 1, -37)) as? com.itszuvalex.femtocraft.logistics.NaniteRepositoryBlockEntity)?.naniteTank?.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Industry", 60), true)
-            (level.getBlockEntity(bench) as? com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity)?.let { be ->
-                be.set(stack(net.minecraft.world.item.Items.IRON_PICKAXE))
-                com.itszuvalex.femtocraft.archive.NaniteHost.give(p, 10)
-                be.open(p)
-            }
-        }
-        if ((view == ARTS_VIEW + 5 || view == ARTS_VIEW + 7) && t == MENU_DELAY - 20) (level.getBlockEntity(bench) as? com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity)?.let { be ->
-            for (node in listOf("copper_veins", "aligned_grain")) {
-                be.add(p, id(node))
-                while (be.infuse()) Unit
-            }
-        }
-        // Still being drawn in when it is looked at.
-        if ((view == ARTS_VIEW + 5 || view == ARTS_VIEW + 7) && t == INFUSE_AT) (level.getBlockEntity(bench) as? com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity)?.let { be ->
-            be.add(p, id("braced_lattice"))
-            // As in survival: 85 with nanites to hold it, 87 without.
-            val open = be.stack().copy()
-            val inside = com.itszuvalex.femtocraft.arts.Lattices.state(open)
-            open.set(com.itszuvalex.femtocraft.arts.LatticeState.COMPONENT.get(), inside.copy(holding = com.itszuvalex.femtocraft.arts.Holding()))
-            if (view == ARTS_VIEW + 7) be.supply().let { it.hold(level, it.available.nanites.values.sum(), be.center()) }
-            be.set(open)
-        }
-        if (view == ARTS_VIEW + 5 && t == MENU_DELAY) (level.getBlockEntity(bench) as? com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity)?.let { be ->
-            be.getModule(com.itszuvalex.itszulib.api.Modules.MENU, null)?.let { p.openMenu(it, it.menuPos()) }
-        }
         val pit = at(16, 0, -41)
         fun pit() = level.getBlockEntity(pit) as? com.itszuvalex.femtocraft.arts.LatticePitBlockEntity
         val isCore = view == CORE_VIEW
-        if (view in ARTS_VIEW + 8..CORE_VIEW) {
+        if (view in ARTS_VIEW + 7..CORE_VIEW) {
             val grids = com.itszuvalex.femtocraft.arts.Grids
             if (t == 1 && pit() == null) {
                 // An earlier run in this world left its own, one block lower.

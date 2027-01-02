@@ -436,13 +436,6 @@ BLOCKS = {
     "germination_chamber": ("Germination Chamber", ("chamber_obj", "germination_chamber"), "none", "pickaxe", False),
     "crystal_focusing_chamber": ("Crystal Focusing Chamber", ("cube_all", "crystal_focusing_chamber"), "none", "pickaxe", False),
     "archive": ("Archive", ("cube_all", "archive"), "none", "pickaxe", False),
-    # A top over nine blocks: a corner, an edge and the middle, turned by where they stand (FrameMultiblock.COLUMN).
-    "integration_bench": ("Integration Bench", ("bench", {"side": tex("blocknanoweave"), "base": tex("substrate"), "top": tex("refinedsubstrate"), "gem": "minecraft:block/amethyst_block"}, {
-        "corner": [([2, 0, 2, 7, 10, 7], {"*": "side"}), ([0, 10, 0, 16, 13, 16], {"*": "base", "up": "top"}), ([0, 13, 0, 16, 14, 2], {"*": "side"}),
-                   ([0, 13, 2, 2, 14, 16], {"*": "side"}), ([3, 13, 3, 6, 16, 6], {"*": "gem"})],
-        "edge": [([0, 10, 0, 16, 13, 16], {"*": "base", "up": "top"}), ([0, 13, 0, 16, 14, 2], {"*": "side"}), ([0, 7, 3, 16, 10, 5], {"*": "side"})],
-        "middle": [([4, 0, 4, 12, 10, 12], {"*": "side"}), ([0, 10, 0, 16, 13, 16], {"*": "base", "up": "top"}), ([3, 13, 3, 13, 14, 13], {"*": "gem"})],
-    }), "none", "pickaxe", False),
     # A rim around a floor three blocks wide (arts/LatticePit.kt).
     "lattice_pit": ("Lattice Pit", ("pit", {"side": tex("blocknanoweave"), "base": tex("substrate"), "top": tex("refinedsubstrate")}, {
         "floor": [([0, 0, 0, 16, 3, 16], {"*": "base", "up": "top"})],
@@ -715,55 +708,11 @@ LANG = {
     "message.femtocraft.nanite_port.alone": "No nanite tank or hive touches this port",
     "message.femtocraft.nanite_port.empty": "Nanite tanks connected: %s, all empty",
     "message.femtocraft.vessel.empty": "Empty. A plate nearby fills it; use something dissolvable on it to say with what",
-    # AI-DESIGN: arts-lattice
-    "gui.femtocraft.lattice.title": "Open lattice",
-    "gui.femtocraft.lattice.room": "Room %s/%s",
-    "gui.femtocraft.lattice.add": "Add",
-    "gui.femtocraft.lattice.add.tip": "Takes one of your Archive nanites, then draws what it is made of bit by bit from vessels, drawer ports and nanite ports within 4 blocks. What goes in stays in. From the first one on, nanites from a port hold the item open",
-    "gui.femtocraft.lattice.close": "Close item",
-    "gui.femtocraft.lattice.close.tip": "Finishes the item as it is and hands it to you. Strain that nothing holds becomes a flaw, and what is still being drawn in is lost and leaves heat",
-    "gui.femtocraft.lattice.take": "Take",
-    "gui.femtocraft.lattice.take.tip": "Hands you the item without closing it. It does nothing until it is closed on a bench, and letting go of one you have worked on leaves heat",
-    "gui.femtocraft.lattice.calm": "Calm",
-    "gui.femtocraft.lattice.infusing": "Drawing in. Another adds heat",
-    "gui.femtocraft.lattice.drawing": "Drawing in, %s%%",
-    "gui.femtocraft.lattice.stuck": "Waiting for materials, %s%%",
-    "gui.femtocraft.lattice.breaking": "Another now shatters it!",
-    "gui.femtocraft.lattice.pick": "Pick something to add. Abilities strain the item, supports hold strain. From then on nanites hold it open",
-    "gui.femtocraft.lattice.strain": "+%s %s",
-    "gui.femtocraft.lattice.holds": "Holds %s %s",
-    "gui.femtocraft.lattice.needs": "Needs %s",
-    "gui.femtocraft.lattice.gauge": "%s %s, held %s",
-    "gui.femtocraft.lattice.looking": "Just looking: costs nothing",
-    "gui.femtocraft.lattice.held": "Held open, at no cost",
-    "gui.femtocraft.lattice.holding": "Held open: %s nanites every %s s",
-    "gui.femtocraft.lattice.holding.one": "Held open: a nanite every %s s",
-    "gui.femtocraft.lattice.starving": "No nanites to hold it! Closes in %s s",
-    "gui.femtocraft.lattice.in": "In the item",
-    "lattice.femtocraft.hint": "Your nanites can open this on an integration bench",
-    "lattice.femtocraft.open": "Open: useless until it is closed on an integration bench",
-    "lattice.femtocraft.strain.heat": "Heat",
-    "lattice.femtocraft.strain.tension": "Tension",
-    "lattice.femtocraft.flaw.heat": "Runs hot: burns you now and then",
-    "lattice.femtocraft.flaw.tension": "Brittle: wears faster",
-    "lattice.femtocraft.copper_veins": "Copper Veins",
-    "lattice.femtocraft.aligned_grain": "Aligned Grain",
-    "lattice.femtocraft.swift_edge": "Swift Edge",
-    "lattice.femtocraft.cooling_fins": "Cooling Fins",
-    "lattice.femtocraft.braced_lattice": "Braced Lattice",
-    "lattice.femtocraft.self_mending": "Self-mending",
-    "lattice.femtocraft.keen_edge": "Keen Edge",
-    "lattice.femtocraft.phase_core": "Phase Core",
-    "message.femtocraft.lattice.not_host": "It takes a nanite host to open this: touch a crystal cluster first",
-    "message.femtocraft.bench.open": "Use to open it",
-    "message.femtocraft.bench.take": "Sneak and use to take it",
-    "message.femtocraft.bench.close": "Sneak and use to close and take it",
-    "message.femtocraft.bench.add": "Use to add it",
+    "message.femtocraft.pit.not_host": "It takes a nanite host to work on this: touch a crystal cluster first",
+    "message.femtocraft.pit.unknown": "The nanites do not know how to use this: research Nanite Arts",
     "femtocraft.configuration.title": "Femtocraft",
     "femtocraft.configuration.section.femtocraft.client.toml": "Display",
     "femtocraft.configuration.section.femtocraft.client.toml.title": "Display",
-    "femtocraft.configuration.in_world_indicators": "In-world indicators",
-    "femtocraft.configuration.in_world_indicators.tooltip": "Show what a nanite host sees floating in the world, such as the inside of an item on an integration bench. If off, screens show it instead.",
     "femtocraft.configuration.pit_texts": "Lattice pit texts",
     "femtocraft.configuration.pit_texts.tooltip": "Where to show what you look at in a lattice pit.",
     "femtocraft.configuration.pit_texts.screen": "On the screen",
@@ -844,9 +793,6 @@ LANG = {
     "pit.femtocraft.say.running": "Fusing: %s / %s",
     "pit.femtocraft.say.clear": "Sneak and use to give it up: fused pieces are lost",
     "tooltip.femtocraft.lattice_piece": "Empty: a lattice pit fills it with %s %s",
-    "message.femtocraft.bench.empty": "Lay a pickaxe on it to work on what is inside",
-    "message.femtocraft.lattice.unknown": "The nanites cannot find a way in: research Nanite Arts",
-    "message.femtocraft.lattice.shattered": "Too much at once: your %s shattered",
     "message.femtocraft.conversion.unknown": "The nanites do not know what to make of this: research Nanite Arts",
     "message.femtocraft.conversion.nanites": "This takes %s Archive nanites, and you carry %s",
     "message.femtocraft.table.not_yours": "This table belongs to another team",
@@ -928,7 +874,6 @@ LANG = {
     "femtocraft.subtitle.riftloop": "Rift hums",
     "fluid.femtocraft.gritty_slurry": "Gritty Slurry",
     "multiblock.femtocraft.germination_chamber": "Germination Chamber",
-    "multiblock.femtocraft.integration_bench": "Integration Bench",
     "multiblock.femtocraft.lattice_pit": "Lattice Pit",
     "multiblock.femtocraft.crystal_focusing_chamber": "Crystal Focusing Chamber",
     "multiblock.femtocraft.item_vault": "Item Vault",
@@ -1565,8 +1510,6 @@ def extra_models(name, kind):
                 for d in CONDUIT_ARMS}
     if k == "drawers":
         return {f"{name}_{part}": block_model(name, ("boxes", kind[1], boxes)) for part, boxes in kind[2].items()}
-    if k == "bench":
-        return {f"{name}_{part}": block_model(name, ("boxes", kind[1], boxes)) for part, boxes in kind[2].items() if part != "middle"}
     if k == "gantry":
         return {f"{name}_{i}": block_model(name, ("boxes", kind[1], gantry_part(*at))) for i, at in enumerate(GANTRY)}
     if k == "pit":
@@ -1746,8 +1689,6 @@ def block_model(name, kind):
     if k == "drawers":
         # The item: alone, so with every trim.
         return block_model(name, ("boxes", kind[1], [box for part, boxes in kind[2].items() if "_joined" not in part for box in boxes]))
-    if k == "bench":
-        return block_model(name, ("boxes", kind[1], kind[2]["middle"]))
     if k == "gantry":
         # All of it small: what its item shows.
         small = lambda at, box: [round(4 + (at[i % 3] * 16 + box[i]) * .1 - (1.6 if i % 3 == 1 else 0), 3) for i in range(6)]
@@ -1781,9 +1722,6 @@ def blockstate(name, kind):
     if kind[0] == "chamber_obj":
         return {"variants": {"home=false": {"model": f"{m}_part"}, "home=true,facing=north": {"model": m},
                              **{f"home=true,facing={f}": {"model": f"{m}_{f}"} for f in CHAMBER_TURNS}}}
-    if kind[0] == "bench":
-        turns = {0: ("corner", 0), 1: ("edge", 0), 2: ("corner", 90), 3: ("edge", 270), 4: ("middle", 0), 5: ("edge", 90), 6: ("corner", 270), 7: ("edge", 180), 8: ("corner", 180)}
-        return {"variants": {f"column={c}": {"model": m if part == "middle" else f"{m}_{part}", **({"y": y} if y else {})} for c, (part, y) in turns.items()}}
     if kind[0] == "gantry":
         return {"variants": {f"part={i}": {"model": f"{m}_{i}"} for i in range(len(GANTRY))}}
     if kind[0] == "pit":
@@ -2301,7 +2239,6 @@ WEAVES = {
     "supple_edge": ("Supple edge", "Lasts twice as long"),
     "crystalline_edge": ("Crystalline edge", "Mines what diamond does"),
     "swift_edge": ("Swift edge", "Digs half as fast again"),
-    "keen_edge": ("Keen edge", "Digs faster still, by its old speed again"),
 }
 
 
