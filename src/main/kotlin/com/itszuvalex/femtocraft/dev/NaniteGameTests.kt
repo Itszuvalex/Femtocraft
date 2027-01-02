@@ -142,7 +142,8 @@ object NaniteGameTests {
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL)
         val team = com.itszuvalex.itszulib.ItszuLib.TEAMS.state.teamOf(player.uuid)!!.id
         helper.setBlock(CENTER.below(), net.minecraft.world.level.block.Blocks.STONE)
-        for ((block, technology) in listOf(NaniteContent.NANITE_INFUSER.get() to NaniteContent.INFUSER_TECHNOLOGY, IndustryContent.CRYSTALLIZER.get() to CrystallizerBlockEntity.TECHNOLOGY)) {
+        for ((block, technology) in listOf(NaniteContent.NANITE_INFUSER.get() to NaniteContent.INFUSER_TECHNOLOGY, IndustryContent.CRYSTALLIZER.get() to CrystallizerBlockEntity.TECHNOLOGY,
+            com.itszuvalex.femtocraft.power.PowerContent.INDUCTION_GENERATOR.get() to com.itszuvalex.femtocraft.power.InductionGeneratorBlockEntity.TECHNOLOGY)) {
             val stack = ItemStack(block)
             val at = helper.absolutePos(CENTER)
             fun place() = (stack.item as net.minecraft.world.item.BlockItem).place(net.minecraft.world.item.context.BlockPlaceContext(helper.level, player, InteractionHand.MAIN_HAND, stack,

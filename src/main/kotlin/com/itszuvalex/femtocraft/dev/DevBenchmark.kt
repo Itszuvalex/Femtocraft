@@ -108,6 +108,7 @@ object DevBenchmark {
         Section("progression: 50 crystallizers, 50 infusers, 25 vessels", ::progression),
         Section("100 dismantling plates at work") { level, at -> plates(level, at, true) },
         Section("microstructure logistics: 40 chips at the port of 200 full drawers", ::microstructures),
+        Section("generators: 154 steam, 9 magnetohydrodynamic, 50 induction", ::generators),
     )
 
     /** What was sent, by what it was. */
@@ -189,10 +190,14 @@ object DevBenchmark {
     }
 
     private fun plan(server: MinecraftServer, level: ServerLevel) {
+        // Each section's own, so that the rest stay at work until they are cleared too.
+        val kept = ArrayList<List<() -> Unit>>()
         steps += 100 to {
             sections.forEachIndexed { i, section ->
                 val start = System.nanoTime()
+                val before = upkeep.size
                 section.build(level, plot(i))
+                kept += upkeep.drop(before)
                 log("build %-60s %8.1f ms", section.name, (System.nanoTime() - start) / 1e6)
             }
         }
@@ -229,7 +234,7 @@ object DevBenchmark {
         }
         sections.forEachIndexed { i, section ->
             steps += 1 to {
-                upkeep.clear()
+                upkeep.removeAll(kept[i].toSet())
                 val start = System.nanoTime()
                 clear(level, plot(i))
                 log("clear %-60s %8.1f ms", section.name, (System.nanoTime() - start) / 1e6)
@@ -266,6 +271,7 @@ object DevBenchmark {
         Section("100 crystal clusters, 4 poles", ::decoration),
         Section("9 storage multiblocks, 9 chambers", ::multiblocks),
         Section("25 empty frames") { level, at -> for (i in 0 until 25) FrameMultiblocks.ITEM_VAULT.let { com.itszuvalex.femtocraft.industry.FrameItem.place(level, at.offset(i % 5 * 5, 0, i / 5 * 5), it) } },
+        Section("154 steam, 9 large, 50 induction generators", ::generators),
         Section("2 lattice pits", ::pits),
         Section("100 dismantling plates at work") { level, at -> plates(level, at, true) },
         Section("200 vessels, half full") { level, at -> plates(level, at, false) },
@@ -471,6 +477,39 @@ object DevBenchmark {
             val pos = at.offset((i % 10) * 4, 1, (i / 10) * 4 + 2)
             if (i % 4 == 0) level.place<CrystalMachineBlockEntity>(pos, PowerContent.CRYSTAL_CHARGING_ARRAY.get()).storage.setSlot(0, IItemStack.of(crystal()))
             else work(level.place(pos, IndustryContent.DEMOLISHER.get()))
+        }
+    }
+
+    /** Steam generators at work and full, magnetohydrodynamic ones with six more on their heat, and magnets that stand still. */
+    private fun generators(level: ServerLevel, at: BlockPos) {
+        val working = mutableListOf<com.itszuvalex.femtocraft.power.SteamGeneratorBlockEntity>()
+        val large = mutableListOf<com.itszuvalex.femtocraft.power.MhdGeneratorBlockEntity>()
+        // Something uses the power, or they would soon all be full and wait; and brings water, fuel and dust.
+        upkeep += {
+            for (it in working) {
+                if (it.battery.storage() > 10_000) it.battery.setStorage(0.0)
+                if (it.water < 1_000) it.tank.fill(com.itszuvalex.itszulib.api.adapters.IFluidStack.of(net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 3_000)), true)
+            }
+            for (it in large) {
+                if (it.battery.storage() > 100_000) it.battery.setStorage(0.0)
+                if (it.storage.get(0).stackSize() < 2) it.storage.insert(0, IItemStack.of(ItemStack(IndustryContent.COAL_DUST.get(), 62)))
+            }
+        }
+        fun steam(pos: BlockPos, full: Boolean = false) = level.place<com.itszuvalex.femtocraft.power.SteamGeneratorBlockEntity>(pos, PowerContent.STEAM_GENERATOR.get()).let {
+            it.tank.fill(com.itszuvalex.itszulib.api.adapters.IFluidStack.of(net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 4_000)), true)
+            it.inventory.insert(0, IItemStack.of(ItemStack(Items.COAL, 64)))
+            if (full) it.battery.setStorage(com.itszuvalex.femtocraft.power.SteamGeneratorBlockEntity.CAPACITY) else working += it
+        }
+        for (i in 0 until 100) steam(at.offset(i % 20 * 2, 0, i / 20 * 2), i % 2 == 0)
+        for (i in 0 until 9) {
+            val corner = at.offset(1 + i % 3 * 6, 1, 14 + i / 3 * 6)
+            FrameMultiblocks.MHD_GENERATOR.formAt(level, corner)
+            for (side in net.minecraft.core.Direction.entries) steam(corner.offset(1, 1, 1).relative(side, 2))
+            large += (level.getBlockEntity(corner) as com.itszuvalex.femtocraft.power.MhdGeneratorBlockEntity).also { it.storage.insert(0, IItemStack.of(ItemStack(IndustryContent.COAL_DUST.get(), 64))) }
+        }
+        for (i in 0 until 50) {
+            level.put(at.offset(22 + i % 10 * 2, 0, 14 + i / 10 * 2), PowerContent.INDUCTION_GENERATOR.get())
+            level.put(at.offset(23 + i % 10 * 2, 0, 14 + i / 10 * 2), net.minecraft.world.level.block.Blocks.IRON_BLOCK)
         }
     }
 

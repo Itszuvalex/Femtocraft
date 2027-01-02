@@ -34,6 +34,7 @@ object IndustryContent {
     @JvmField val IRON_DUST = material("iron_dust")
     @JvmField val GOLD_DUST = material("gold_dust")
     @JvmField val DIAMOND_DUST = material("diamond_dust")
+    @JvmField val COAL_DUST = material("coal_dust")
     @JvmField val REDSTONEREPLACEMENT_DUST = material("redstonereplacement_dust")
     @JvmField val LAPISREPLACEMENT_DUST = material("lapisreplacement_dust")
     @JvmField val DIAMONDREPLACEMENT_DUST = material("diamondreplacement_dust")

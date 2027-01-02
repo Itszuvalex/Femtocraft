@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:coal",
+    "minecraft:coal_block",
+    "#c:dusts/coal"
+  ]
+}

@@ -56,6 +56,7 @@ object FemtoRenderers {
         com.itszuvalex.femtocraft.nanite.NaniteContent.NANITE_EXTRACTOR_BE.get(), com.itszuvalex.femtocraft.nanite.NaniteContent.NANITE_INFUSER_BE.get(),
         com.itszuvalex.femtocraft.computation.ComputationContent.MAINFRAME_BE.get(),
         PowerContent.MICRO_CUBE_BE.get(), PowerContent.NANO_CUBE_BE.get(),
+        PowerContent.STEAM_GENERATOR_BE.get(), PowerContent.MHD_GENERATOR_BE.get(), PowerContent.INDUCTION_GENERATOR_BE.get(),
     )
 
     /** The part that is [state]'s colour layer (null: this block of it has none). */
@@ -63,6 +64,10 @@ object FemtoRenderers {
         state.`is`(PowerContent.MICRO_CUBE.get()) -> ObjParts.MICRO_CUBE_LIGHTS
         state.`is`(PowerContent.ORBITAL_EQUALIZER.get()) -> ObjParts.ORBITAL_EQUALIZER_LIGHTS
         state.`is`(PowerContent.NANO_CUBE.get()) -> state.getValue(FrameMultiblock.CELL).takeIf { it != ObjParts.NANO_CUBE_MIDDLE }?.let(ObjParts::nanoCubeLights)
+        state.`is`(PowerContent.MHD_GENERATOR.get()) -> state.getValue(FrameMultiblock.CELL).takeIf { it != ObjParts.NANO_CUBE_MIDDLE }?.let(ObjParts::mhdLights)
+        state.`is`(PowerContent.INDUCTION_GENERATOR.get()) -> ObjParts.INDUCTION_GENERATOR_LIGHTS
+        state.`is`(PowerContent.STEAM_GENERATOR.get()) ->
+            ObjParts.steamLights(com.itszuvalex.itszulib.core.HorizontalFacing.front(state), state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT))
         else -> ObjParts.machineLights(com.itszuvalex.itszulib.core.HorizontalFacing.front(state))
     }
 
@@ -920,6 +925,8 @@ object FemtoRenderers {
         state.`is`(PowerContent.MICRO_CUBE.get()) -> com.itszuvalex.femtocraft.power.MicroCubeBlockEntity.COLOR
         state.`is`(PowerContent.ORBITAL_EQUALIZER.get()) -> com.itszuvalex.femtocraft.power.OrbitalEqualizerBlockEntity.COLOR
         state.`is`(PowerContent.NANO_CUBE.get()) -> com.itszuvalex.femtocraft.power.NanoCubeBlockEntity.COLOR
+        state.`is`(PowerContent.STEAM_GENERATOR.get()) || state.`is`(PowerContent.MHD_GENERATOR.get()) -> com.itszuvalex.femtocraft.power.SteamGeneratorBlockEntity.COLOR
+        state.`is`(PowerContent.INDUCTION_GENERATOR.get()) -> com.itszuvalex.femtocraft.power.InductionGeneratorBlockEntity.COLOR
         else -> FemtoTints.MACHINE_DEFAULT
     }
 

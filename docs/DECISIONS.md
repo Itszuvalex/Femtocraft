@@ -334,7 +334,7 @@ alpha's values and textures (`power/Cryo.kt`):
   their average output.
 - `CryogenRegistry` keeps the alpha's handler lists, so other blocks can be made cryogens (passive or active).
 - Recipes are placeholders. The alpha's other generators (steam, magnetohydrodynamic, magnetic induction, atmospheric
-  charging) were not ported at first; the atmospheric charger was the one meant (D22).
+  charging) were not ported at first; the atmospheric charger was the one meant (D22), and the other three came later (D43).
 
 ## D22. The alpha's atmospheric charging pole, with lightning — DECIDED (maintainer, 2026-10-03)
 
@@ -1332,3 +1332,28 @@ elsewhere. Two ways now, by hand first and by pipe after, as the plan has it for
   none had: 20 chips trying to fill a full wall of 200 drawers cost 6 ms a tick before, 0.16 ms now (`tools/bench.sh`). Chips notice within two seconds
   that a full wall has room again.
 - To see it: `-Pshowcase=115` (a vessel into drawers and a cartridge), 116 (a chip's screen with its filter).
+
+## D43. Three more generators, and a use for coal — PROPOSED (maintainer, 2027-01-02: "More power generation", "find a use for coal too, like power gen"; details proposed)
+
+Three of the alpha's generators that D21 left behind, in the alpha's textures, all giving power to both wires and crystal mounts:
+
+| Generator | Runs on | Makes |
+|---|---|---|
+| Steam Generator, one block | any furnace fuel, and water (1 mB for 20 DE) | 20 a tick; 12,000 from a coal, 8,000 from charcoal |
+| Magnetohydrodynamic Generator, 3x3x3 from frames | coal dust (a demolisher makes one of a coal) | 120 a tick, 12,000 from a dust |
+| Steam Generator against the middle of one of its sides | its waste heat, and water | 40 a tick, burning nothing |
+| Magnetic Induction Generator, one block | magnets that come or go beside it | 22.5 each time an iron block comes or goes |
+
+- **Coal** is worth half again as much as any other fuel, charcoal included, so that it is what one mines for power. With all six steam generators around it, the
+  large generator makes 360 a tick, three times what a steam generator alone makes of the same coal. That is the step up: a block to start with, then a plant that
+  needs dust, water on six sides and room.
+- The alpha ran the large one on molten salt from its fission reactor, and each steam generator against it added a third of its output. Coal dust takes the
+  salt's place until there is fission; the third is kept.
+- Fire waits while the battery is full or the water is out, so nothing burns for nothing.
+- **Magnets**: pistons sliding iron blocks past it, as in the alpha. It needs the alpha's technology for it, Potentiality Generation, to be put down. The large
+  generator is built from four of them, which needs no research. How strong a magnet a block is, is a data map (COMPAT).
+- **Cost to the game** (D35): the induction generator looks only when a neighbour changes; the large one looks for steam generators once a second; a steam
+  generator's block changes only when it starts or has stopped for two seconds. 154 steam, 9 large and 50 induction generators at work cost 0.13 ms a tick
+  together and send nothing (`tools/bench.sh`).
+- The alpha's fission reactor is not here. It would be the next step up.
+- To see them: `-Pshowcase=130`, their screens 131 to 133, the items 134.

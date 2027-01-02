@@ -135,6 +135,26 @@ def chip_nodes():
 ORE_CRYSTALS = {"iron": ((222, 170, 140), False), "gold": ((255, 222, 60), False), "riftiron": ((178, 122, 100), True), "phasemetal": ((232, 170, 30), True)}
 
 
+# Registry data maps (registry namespace and path, map): values.
+DATA_MAPS = {
+    # A coal's worth of furnace time, as the coal it was.
+    ("neoforge", "item/furnace_fuels"): {f"{NS}:coal_dust": {"burn_time": 1600}},
+    # How strong a magnet a block is, for the magnetic induction generator. Iron ore and lodestone ore are the alpha's 5 and 50, an ingot 5.
+    # AI-DESIGN: induction-power
+    (NS, "block/magnet"): {"minecraft:iron_ore": 5, "minecraft:deepslate_iron_ore": 5, "minecraft:iron_block": 45, "minecraft:raw_iron_block": 45, "minecraft:lodestone": 50},
+}
+
+
+def coal_dust_texture():
+    """v3's iron dust in the greys of coal."""
+    src = read_png(os.path.join(ASSETS, "textures", "item", "dust_iron.png"))
+
+    def pixel(p):
+        v = max(p[:3]) * 2 // 5
+        return (v, v, v + 4, 255) if p[3] else (0, 0, 0, 0)
+    write_png(os.path.join(ASSETS, "textures", "item", "dust_coal.png"), [[pixel(p) for p in row] for row in src], derived=True)
+
+
 def ore_crystal_textures():
     src = read_png(os.path.join(ROOT, "..", "..", "..", "art", "ItemCrystallite.png"))
     for name, (color, speckled) in ORE_CRYSTALS.items():
@@ -178,18 +198,35 @@ POWER_CUBES = {"micro_cube": "MicroCube_output", "orbital_equalizer": "BlockOrbi
                   for p in ("top_left", "top", "top_right", "left", "right", "bot_left", "bot", "bot_right")}}
 POWER_CUBE_BRIGHTEST = {"micro_cube": 0xCD, "orbital_equalizer": 0xCD, "nano_cube": 0xC3}
 
+# The alpha's generators (DECISIONS D43, art/generators), split the same way. The steam generator's front is the alpha's Micro
+# Furnace's, of which only the blue is light: its fire keeps its own colours. The magnetohydrodynamic generator's files are numbered from the bottom left.
+GENERATORS = {"steam_generator": "BlockSteamGenerator", "steam_generator_front": "MicroFurnace_front_unlit", "steam_generator_front_lit": "MicroFurnace_front_lit",
+              "magnetic_induction_generator": "BlockMagneticInductionGenerator",
+              **{f"mhd_generator_{p}": f"BlockMagnetohydrodynamicGenerator_{row}_{column}" for row, parts in enumerate(
+                  [("bot_left", "bot", "bot_right"), ("left", "port", "right"), ("top_left", "top", "top_right")]) for column, p in enumerate(parts)}}
+GENERATOR_BRIGHTEST = {"steam_generator_front": 0xCD, "steam_generator": 0xA4, "magnetic_induction_generator": 0xCD, "mhd_generator": 0xA9}
+
 
 def power_cube_textures():
-    for name, source in POWER_CUBES.items():
-        path = os.path.join(ROOT, "..", "..", "..", "art", "power_cubes", f"{source}.png")
+    split_lights(POWER_CUBES, "power_cubes", POWER_CUBE_BRIGHTEST)
+    split_lights(GENERATORS, "generators", GENERATOR_BRIGHTEST, lambda name, p: p[2] == max(p[:3]) if "front" in name else True)
+    # While the steam generator stands still, so do its lights: its first picture, dimmed.
+    out = os.path.join(ASSETS, "textures", "block")
+    still = read_png(os.path.join(out, "steam_generator_lights.png"))[:16]
+    write_png(os.path.join(out, "steam_generator_idle_lights.png"), [[(v[0] // 2,) * 3 + (v[3],) for v in row] for row in still], derived=True)
+
+
+def split_lights(textures, folder, brightness, is_light=lambda name, p: True):
+    for name, source in textures.items():
+        path = os.path.join(ROOT, "..", "..", "..", "art", folder, f"{source}.png")
         src = read_png(path)
         w = len(src[0])
         frames = [src[y:y + w] for y in range(0, len(src), w)]
-        brightest = next(v for k, v in POWER_CUBE_BRIGHTEST.items() if name.startswith(k))
+        brightest = next(v for k, v in brightness.items() if name.startswith(k))
         cells = [(x, y) for y in range(w) for x in range(w)]
 
         def lit(p):
-            return max(p[:3]) - min(p[:3]) > 60
+            return max(p[:3]) - min(p[:3]) > 60 and is_light(name, p)
         # Coloured in any frame; the frames differ nowhere else.
         colored = {(x, y) for f in frames for x, y in cells if lit(f[y][x])}
         assert all(f[y][x] == frames[0][y][x] for f in frames for x, y in cells if (x, y) not in colored), source
@@ -226,14 +263,18 @@ CUBE_FACES = {
 CUBE_PARTS = [["top_left", "top", "top_right"], ["left", "port", "right"], ["bot_left", "bot", "bot_right"]]
 
 
-def nano_cube_cell(cell):
-    """The outer faces of block [cell] (FrameMultiblock.CELL: x + 3y + 9z) and the texture of each."""
+# The 3x3x3 multiblocks whose sides are one picture each.
+PICTURE_CUBES = ["nano_cube", "mhd_generator"]
+
+
+def nano_cube_cell(cell, name="nano_cube"):
+    """The outer faces of block [cell] (FrameMultiblock.CELL: x + 3y + 9z) of a PICTURE_CUBES one and the texture of each."""
     at = (cell % 3, cell // 3 % 3, cell // 9)
     faces = {}
     for d, place in CUBE_FACES.items():
         where = place(*at)
         if where:
-            faces[d] = f"nano_cube_{CUBE_PARTS[where[1]][where[0]]}"
+            faces[d] = f"{name}_{CUBE_PARTS[where[1]][where[0]]}"
     return faces
 
 
@@ -261,7 +302,13 @@ def cube_model(elements, particle):
 
 
 # Single blocks made like the cubes: one texture on every side, its colour drawn by the block's renderer.
-LIT_CUBES = ["micro_cube", "orbital_equalizer"]
+LIT_CUBES = ["micro_cube", "orbital_equalizer", "magnetic_induction_generator"]
+
+
+def steam_generator_faces(facing="north", lit=False, lights=False):
+    """The steam generator's sides, its firebox towards [facing]; its lights only move while it is [lit]."""
+    side = "steam_generator" if lit or not lights else "steam_generator_idle"
+    return {d: ("steam_generator_front_lit" if lit else "steam_generator_front") if d == facing else side for d in CUBE_FACES}
 
 
 def lit_cube_faces(name):
@@ -339,6 +386,10 @@ BLOCKS = {
     # Wired power storage (DECISIONS D33), the 1.7.10 alpha's; the Nano Cube is placed by frames or its packed item.
     "micro_cube": ("Micro Cube", ("lit_cube",), "self", "pickaxe"),
     "nano_cube": ("Nano Cube", ("nano_cube",), "none", "pickaxe", False),
+    # The alpha's generators (DECISIONS D43); the magnetohydrodynamic one is built like the Nano Cube.
+    "steam_generator": ("Steam Generator", ("steam_generator",), "self", "pickaxe"),
+    "mhd_generator": ("Magnetohydrodynamic Generator", ("nano_cube",), "none", "pickaxe", False),
+    "magnetic_induction_generator": ("Magnetic Induction Generator", ("lit_cube",), "self", "pickaxe"),
     # The one-way gates between wired and wireless power (DECISIONS D33), on models v3 made for blocks it never finished.
     "power_pedestal": ("Power Pedestal", ("gate_obj", ["Box001"]), "self", "pickaxe"),
     "power_sink": ("Power Sink", ("gate_obj", ["Frame"]), "self", "pickaxe"),
@@ -478,6 +529,7 @@ ITEMS = {
     "iron_dust": ("Iron Dust", "dust_iron"),
     "gold_dust": ("Gold Dust", "dust_gold"),
     "diamond_dust": ("Diamond Dust", "dust_diamond"),
+    "coal_dust": ("Coal Dust", "dust_coal"),
     **{f"{x}_ore_crystal": (f"{x.capitalize()} Ore Crystal", f"{x}_ore_crystal") for x in ("iron", "gold", "riftiron", "phasemetal")},
     "redstonereplacement_dust": ("Redstone Replacement Dust", "dust_redstonereplacement"),
     "lapisreplacement_dust": ("Lapis Replacement Dust", "dust_lapisreplacement"),
@@ -500,6 +552,7 @@ ITEMS = {
     "fluid_reservoir": ("Fluid Reservoir", "packed:fluid_reservoir"),
     "nanite_vault": ("Nanite Vault", "packed:nanite_vault"),
     "nano_cube": ("Nano Cube", "packed:nano_cube"),
+    "mhd_generator": ("Magnetohydrodynamic Generator", "packed:mhd_generator"),
     "shift_test": ("Shift Device", "itemshifttest"),
     "nano_lash": ("Nano Lash", "itemnanolash"),
     "logistics_item_chip_basic": ("Basic Item Logistics Chip", "itemlogisticsitemchipbasic"),
@@ -935,6 +988,17 @@ LANG = {
     "multiblock.femtocraft.fluid_reservoir": "Fluid Reservoir",
     "multiblock.femtocraft.nanite_vault": "Nanite Vault",
     "multiblock.femtocraft.nano_cube": "Nano Cube",
+    "multiblock.femtocraft.mhd_generator": "Magnetohydrodynamic Generator",
+    # AI-DESIGN: flavour-text
+    "gui.femtocraft.steam_generator.no_water": "It boils 1 mB for each 20 DE: pipe water in, or use a bucket on it",
+    "gui.femtocraft.steam_generator.no_fuel": "No fuel",
+    "gui.femtocraft.steam_generator.no_fuel.tip": "Coal gives half again as much as other fuels. Against the middle of a running Magnetohydrodynamic Generator's side, it needs none",
+    "gui.femtocraft.steam_generator.exhaust": "Running on waste heat",
+    "gui.femtocraft.mhd_generator.steam": "Steam Generators: %s / 6",
+    "gui.femtocraft.mhd_generator.steam.tip": "Put them against the middle of its sides, with water: they run on its waste heat and burn no fuel",
+    "gui.femtocraft.induction_generator.magnets": "Magnets beside it: %s",
+    "gui.femtocraft.induction_generator.tip": "It makes power whenever a magnet beside it comes or goes, such as an iron block on a piston",
+    "tooltip.femtocraft.contents.coal_dust": "Coal Dust: %s",
     "gui.femtocraft.power_cube.stored": "%s / %s DE",
     "gui.femtocraft.power_cube.rate": "Up to %s DE/t",
     "gui.femtocraft.power_gate.to_wireless": "Wired to wireless",
@@ -1256,10 +1320,14 @@ TAGS = {
     ("item", "c", "dusts/iron"): [f"{NS}:iron_dust"],
     ("item", "c", "dusts/gold"): [f"{NS}:gold_dust"],
     ("item", "c", "dusts/diamond"): [f"{NS}:diamond_dust"],
+    ("item", "c", "dusts/coal"): [f"{NS}:coal_dust"],
+    # What burns hotter in a steam generator, and what a magnetohydrodynamic generator burns (power/Generators.kt).
+    ("item", NS, "hot_fuels"): ["minecraft:coal", "minecraft:coal_block", "#c:dusts/coal"],
+    ("item", NS, "plasma_fuels"): ["#c:dusts/coal"],
     ("item", "c", "dusts/redstonereplacement"): [f"{NS}:redstonereplacement_dust"],
     ("item", "c", "dusts/lapisreplacement"): [f"{NS}:lapisreplacement_dust"],
     ("item", "c", "dusts/diamondreplacement"): [f"{NS}:diamondreplacement_dust"],
-    ("item", "c", "dusts"): [f"#c:dusts/{x}" for x in ["riftiron", "phasemetal", "redstonereplacement", "lapisreplacement", "diamondreplacement"]],
+    ("item", "c", "dusts"): [f"#c:dusts/{x}" for x in ["riftiron", "phasemetal", "coal", "redstonereplacement", "lapisreplacement", "diamondreplacement"]],
     # What the crystallizer grows from c:ores/<x>, three of them, and the demolisher grinds into a dust each.
     **{("item", NS, f"ore_crystals/{x}"): [f"{NS}:{x}_ore_crystal"] for x in ("iron", "gold", "riftiron", "phasemetal")},
     ("item", "c", "ingots/riftiron_devoid"): [f"{NS}:riftiron_ingot_devoid"],
@@ -1363,6 +1431,9 @@ RECIPES = {
     "crafting_template": shaped([" P ", "PCP", " P "], {"P": "minecraft:paper", "C": f"{NS}:basic_circuit"}, f"{NS}:crafting_template", 4),
     "archive_interface": shaped(["SDS", "CFC", "SCS"], {"S": f"{NS}:nanoweave_sheet", "D": f"{NS}:crackling_dust", "C": f"{NS}:basic_circuit", "F": f"{NS}:frame"}, f"{NS}:archive_interface"),
     "power_conduit_crystal": shaped(["SSS", "DRD", "SSS"], {"S": f"{NS}:nanoweave_sheet", "D": f"{NS}:crackling_dust", "R": f"{NS}:energy_regulator"}, f"{NS}:power_conduit_crystal", 6),
+    "steam_generator": shaped(["SWS", "CFC", "SRS"], {"S": f"{NS}:nanoweave_sheet", "W": "minecraft:cauldron", "C": f"{NS}:basic_circuit", "R": f"{NS}:energy_regulator", "F": "minecraft:furnace"}, f"{NS}:steam_generator"),
+    # The alpha's pattern (plating, heating elements, coils and a chunk of lodestone).
+    "magnetic_induction_generator": shaped(["SRS", "CLC", "SRS"], {"S": f"{NS}:nanoweave_sheet", "R": f"{NS}:energy_regulator", "C": "minecraft:copper_ingot", "L": "minecraft:lodestone"}, f"{NS}:magnetic_induction_generator"),
     # The alpha's pattern (batteries and tempered titanium).
     "power_pedestal": shaped(["SRS", " M ", "SCS"], {"S": f"{NS}:riftiron_ingot_devoid", "R": f"{NS}:energy_regulator", "M": f"{NS}:crystal_mount", "C": f"{NS}:power_conduit_crystal"}, f"{NS}:power_pedestal"),
     "power_sink": shaped(["SMS", "R R", "SCS"], {"S": f"{NS}:riftiron_ingot_devoid", "R": f"{NS}:energy_regulator", "M": f"{NS}:crystal_mount", "C": f"{NS}:power_conduit_crystal"}, f"{NS}:power_sink"),
@@ -1474,9 +1545,13 @@ def part_models():
         models[f"machine_lights_{facing}"] = machine_lights_model(facing)
     for name in LIT_CUBES:
         models[f"{name}_lights"] = cube_model(cube_lights(lit_cube_faces(name), 0.01), name)
-    for cell in range(27):
-        if nano_cube_cell(cell):
-            models[f"nano_cube_lights_{cell}"] = cube_model(cube_lights(nano_cube_cell(cell), 0.01), "nano_cube_port")
+    for name in PICTURE_CUBES:
+        for cell in range(27):
+            if nano_cube_cell(cell, name):
+                models[f"{name}_lights_{cell}"] = cube_model(cube_lights(nano_cube_cell(cell, name), 0.01), f"{name}_port")
+    for facing in ("north", "east", "south", "west"):
+        for lit in (False, True):
+            models[f"steam_generator_{'lit_' if lit else ''}lights_{facing}"] = cube_model(cube_lights(steam_generator_faces(facing, lit, True), 0.01), "steam_generator")
     return models
 
 
@@ -1490,7 +1565,7 @@ ITEM_MODELS = {"crystal_cluster": "crystal_cluster_full", "frame": "frame_full",
 LIT_MACHINES = ["nano_furnace", "demolisher", "crystallizer", "autocrafter",
                 "crystal_charging_array", "crystal_storage_array", "crystal_heat_exchanger", "nanite_extractor",
                 "nanite_infuser", "mainframe"]
-ITEM_MODELS.update({name: f"{name}_item" for name in LIT_MACHINES})
+ITEM_MODELS.update({name: f"{name}_item" for name in LIT_MACHINES + ["steam_generator"]})
 
 CONDUIT_ARMS = ["north", "south", "east", "west", "up", "down"]
 WIRE_GROUPS = ["Core_Cube"] + [f"{d.capitalize()}_Cube" for d in CONDUIT_ARMS]
@@ -1548,8 +1623,11 @@ def extra_models(name, kind):
     if k == "lit_cube":
         return {ITEM_MODELS[name]: cube_model(cube_base(lit_cube_faces(name)) + cube_lights(lit_cube_faces(name), 0.05), name)}
     if k == "nano_cube":
-        return {f"{name}_{cell}": cube_model(cube_base(nano_cube_cell(cell)), "nano_cube_port") if nano_cube_cell(cell)
-                else {"textures": {"particle": tex("nano_cube_port")}} for cell in range(27)}
+        return {f"{name}_{cell}": cube_model(cube_base(nano_cube_cell(cell, name)), f"{name}_port") if nano_cube_cell(cell, name)
+                else {"textures": {"particle": tex(f"{name}_port")}} for cell in range(27)}
+    if k == "steam_generator":
+        item = cube_base(steam_generator_faces()) + cube_lights(steam_generator_faces(lights=True), 0.05)
+        return {f"{name}_lit": cube_model(cube_base(steam_generator_faces(lit=True)), name), ITEM_MODELS[name]: cube_model(item, name)}
     if k == "mount_obj":
         # The item: the bottom plate with its grip and the crystal's shape, as a lone mount looks in the world (where the
         # renderer turns the grip and draws the crystal).
@@ -1682,10 +1760,12 @@ def block_model(name, kind):
         elements = []
         for cell in range(27):
             origin = [v * 16 / 3 for v in (cell % 3, cell // 3 % 3, cell // 9)]
-            faces = nano_cube_cell(cell)
+            faces = nano_cube_cell(cell, name)
             if faces:
                 elements += cube_base(faces, origin, 16 / 3, cull=False) + cube_lights(faces, 0.05, origin, 16 / 3)
-        return cube_model(elements, "nano_cube_port")
+        return cube_model(elements, f"{name}_port")
+    if k == "steam_generator":
+        return cube_model(cube_base(steam_generator_faces()), name)
     if k == "charging_base":
         return charging_base()
     if k == "charging_coil":
@@ -1774,6 +1854,9 @@ def blockstate(name, kind):
         return {"multipart": [
             {"when": {"OR": [{"bottom": "true"}, {"top": "false"}]}, "apply": {"model": m}},
             {"when": {"top": "true"}, "apply": {"model": f"{m}_top"}}]}
+    if kind[0] == "steam_generator":
+        return {"variants": {f"facing={f},lit={lit}": {"model": f"{m}_lit" if lit == "true" else m, **({"y": y} if y else {})}
+                             for f, y in [("north", 0), ("east", 90), ("south", 180), ("west", 270)] for lit in ("false", "true")}}
     if kind[0] == "nano_cube":
         return {"variants": {f"cell={cell}": {"model": f"{m}_{cell}"} for cell in range(27)}}
     if kind[0] == "conduit_obj":
@@ -1818,6 +1901,9 @@ def loot(name, drops):
 ITEM_TINTS = {
     "micro_cube": 0xFF0A00CD,
     "nano_cube": 0xFF22C326,
+    "steam_generator": 0xFF22C326,
+    "mhd_generator": 0xFF22C326,
+    "magnetic_induction_generator": 0xFF0A00CD,
     "power_pedestal": 0xFF33CCFF,
     "power_sink": 0xFF33CCFF,
     "orbital_equalizer": 0xFF33CCFF,
@@ -1883,7 +1969,7 @@ def configurator_item():
 # Femtocraft's tech tree, `femtocraft:archive`. Placeholder content: the 1.7.10 alpha's technologies
 # (tools/technologies.json: names, short descriptions, levels, prerequisites), costed and drawn by level. The
 # hive technologies (<archetype>_hives) let Archive cores found that archetype (host/NaniteArchetypes.kt),
-# guided_swarms and climbing_arcs (power/Arcing.kt) gate what they name, molecular_manipulation the Nanite Infuser and
+# guided_swarms, climbing_arcs (power/Arcing.kt) and potentiality_generation (the Magnetic Induction Generator) gate what they name, molecular_manipulation the Nanite Infuser and
 # advanced_chemistry the Crystallizer (core/ResearchBlockItem.kt); the rest gate nothing yet, and their unlocks are to be re-pointed at v3 machines.
 TECH_TREE = f"{NS}:archive"
 # AI-DESIGN: technology-costs
@@ -2403,6 +2489,7 @@ def main():
     packed_cubes()
     item_glyphs()
     ore_crystal_textures()
+    coal_dust_texture()
     machine_lights_textures()
     power_cube_textures()
     front_glyphs()
@@ -2470,7 +2557,7 @@ def main():
             continue
         if texture.startswith("packed:"):
             block = texture[7:]
-            if block == "nano_cube":
+            if block in PICTURE_CUBES:
                 write(os.path.join(ASSETS, "items", f"{name}.json"), {"model": {
                     "type": "minecraft:model", "model": f"{NS}:block/{block}",
                     "tints": [{"type": "minecraft:constant", "value": signed(ITEM_TINTS[name])}]}})
@@ -2488,6 +2575,8 @@ def main():
         png(os.path.join(ASSETS, "textures", f"{path}.png"), colors[0], border=colors[1])
     for (reg, ns, path), values in TAGS.items():
         write(os.path.join(ROOT, "data", ns, "tags", reg, f"{path}.json"), {"replace": False, "values": values})
+    for (ns, path), values in DATA_MAPS.items():
+        write(os.path.join(ROOT, "data", ns, "data_maps", f"{path}.json"), {"values": values})
     for name, recipe in RECIPES.items():
         write(os.path.join(DATA, "recipe", f"{name}.json"), recipe)
     for path, obj in WORLDGEN.items():

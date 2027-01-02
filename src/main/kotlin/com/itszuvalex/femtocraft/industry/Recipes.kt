@@ -50,6 +50,7 @@ object DustRecipes {
         add(Items.STONE) { ItemStack(Items.GRAVEL) }
         add(Items.COBBLESTONE) { ItemStack(Items.GRAVEL) }
         add(Items.GRAVEL) { ItemStack(Items.SAND) }
+        add(Items.COAL) { ItemStack(IndustryContent.COAL_DUST.get()) }
         add(Items.DIAMOND) { ItemStack(IndustryContent.DIAMOND_DUST.get()) }
         add({ IndustryContent.PHASEMETAL_INGOT_ACTIVATED.get() }) { ItemStack(IndustryContent.PHASEMETAL_DUST.get()) }
         add({ IndustryContent.PHASEMETAL_INGOT_DEVOID.get() }) { ItemStack(IndustryContent.PHASEMETAL_DUST.get()) }

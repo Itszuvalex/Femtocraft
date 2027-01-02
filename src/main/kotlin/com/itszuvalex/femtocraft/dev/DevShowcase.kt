@@ -207,7 +207,11 @@ object DevShowcase {
         Vec3(23.0, 2.3, -60.0) to Vec3(23.0, 0.4, -63.0),
     )
 
-    private fun camera(view: Int): Pair<Vec3, Vec3>? = VIEWS.getOrNull(view) ?: ARTS_VIEWS.getOrNull(view - ARTS_VIEW) ?: PROGRESSION_VIEWS.getOrNull(view - PROGRESSION_VIEW)
+    /** The alpha's generators (D43). 130: the large one between two steam generators on its heat, one on coal, and one of magnets beside a piston; 131 to 133: their screens; 134: the items. */
+    const val GENERATORS_VIEW = 130
+    private val GENERATORS_VIEWS = List(4) { Vec3(64.5, 3.2, -33.5) to Vec3(64.5, 1.1, -41.0) } + (Vec3(39.5, 1.6, -19.6) to Vec3(39.5, 1.4, -15.0))
+
+    private fun camera(view: Int): Pair<Vec3, Vec3>? = VIEWS.getOrNull(view) ?: ARTS_VIEWS.getOrNull(view - ARTS_VIEW) ?: PROGRESSION_VIEWS.getOrNull(view - PROGRESSION_VIEW) ?: GENERATORS_VIEWS.getOrNull(view - GENERATORS_VIEW)
 
     private const val ITEMS_VIEW = 22
     private const val HAND_VIEW = 23
@@ -311,7 +315,8 @@ object DevShowcase {
         if (ticks < BUILD_AT) return
         building()?.progress = 0
         val view = firstView + (ticks - BUILD_AT) / VIEW_TICKS
-        if (view >= PROGRESSION_VIEW) progressionViews(p, level, view, (ticks - BUILD_AT) % VIEW_TICKS)
+        if (view >= GENERATORS_VIEW) generatorViews(p, level, view, (ticks - BUILD_AT) % VIEW_TICKS)
+        else if (view >= PROGRESSION_VIEW) progressionViews(p, level, view, (ticks - BUILD_AT) % VIEW_TICKS)
         else if (view >= ARTS_VIEW) artsViews(p, level, view, (ticks - BUILD_AT) % VIEW_TICKS)
         // The side configuration view opens the demolisher's screen, with its 3D side configuration panel, a
         // little after the view starts (once the client has the block entity).
@@ -842,9 +847,52 @@ object DevShowcase {
         }
     }
 
-    /** Two items in frames on a wall. */
+    private fun generatorViews(p: ServerPlayer, level: ServerLevel, view: Int, t: Int) {
+        val mhd = BASE.offset(61, 0, -42)
+        val steam = BASE.offset(67, 0, -40)
+        val induction = BASE.offset(70, 0, -40)
+        val item = com.itszuvalex.itszulib.api.adapters.IItemStack
+        fun put(at: BlockPos, block: net.minecraft.world.level.block.Block) = level.setBlockAndUpdate(at, block.defaultBlockState())
+        fun steamAt(at: BlockPos, coal: Int) {
+            level.setBlockAndUpdate(at, PowerContent.STEAM_GENERATOR.get().defaultBlockState().setValue(com.itszuvalex.itszulib.core.HorizontalFacing.FACING, net.minecraft.core.Direction.SOUTH))
+            (level.getBlockEntity(at) as com.itszuvalex.femtocraft.power.SteamGeneratorBlockEntity).let {
+                it.tank.fill(com.itszuvalex.itszulib.api.adapters.IFluidStack.of(net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 3_000)), true)
+                if (coal > 0) it.inventory.insert(0, item.of(net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COAL, coal)))
+            }
+        }
+        if (view == firstView.coerceAtLeast(GENERATORS_VIEW) && t == 1) {
+            p.closeContainer()
+            p.setGameMode(GameType.SPECTATOR)
+            for (x in 54..75) for (z in -46..-30) for (y in -1..5) put(BASE.offset(x, y, z), if (y < 0) Blocks.SMOOTH_STONE else Blocks.AIR)
+            FrameMultiblocks.MHD_GENERATOR.formAt(level, mhd)
+            (level.getBlockEntity(mhd) as com.itszuvalex.femtocraft.power.MhdGeneratorBlockEntity).storage.insert(0, item.of(net.minecraft.world.item.ItemStack(com.itszuvalex.femtocraft.industry.IndustryContent.COAL_DUST.get(), 40)))
+            for (x in listOf(-1, 3)) {
+                put(mhd.offset(x, 0, 1), Blocks.SMOOTH_STONE)
+                steamAt(mhd.offset(x, 1, 1), 0)
+            }
+            steamAt(steam, 17)
+            put(steam.above(), PowerContent.POWER_CONDUIT.get())
+            put(induction, PowerContent.INDUCTION_GENERATOR.get())
+            level.setBlockAndUpdate(induction.offset(2, 1, 0), Blocks.STICKY_PISTON.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING, net.minecraft.core.Direction.WEST))
+            put(induction.offset(2, 0, 0), Blocks.SMOOTH_STONE)
+            put(induction.offset(1, 1, 0), Blocks.IRON_BLOCK)
+        }
+        // A piston on a clock slides the iron block over it and back.
+        if (t % 20 == 10) put(induction.offset(2, 2, 0), if (t % 40 == 10) Blocks.REDSTONE_BLOCK else Blocks.AIR)
+        if (view in GENERATORS_VIEW + 1..GENERATORS_VIEW + 3) {
+            if (t == 1) p.closeContainer()
+            if (t == 100) (level.getBlockEntity(listOf(steam, mhd, induction)[view - GENERATORS_VIEW - 1]) as? com.itszuvalex.itszulib.api.adapters.IBlockEntity)
+                ?.getModule(com.itszuvalex.itszulib.api.Modules.MENU, null)?.let { p.openMenu(it, it.menuPos()) }
+        }
+        if (view == GENERATORS_VIEW + 4 && t == 1) {
+            p.closeContainer()
+            framed(level, listOf(PowerContent.STEAM_GENERATOR.get().asItem(), PowerContent.MHD_GENERATOR_ITEM.get(), PowerContent.INDUCTION_GENERATOR.get().asItem(), com.itszuvalex.femtocraft.industry.IndustryContent.COAL_DUST.get()))
+        }
+    }
+
+    /** Items in frames on a wall. */
     private fun framed(level: ServerLevel, items: List<net.minecraft.world.item.Item>) {
-        for (x in 35..40) for (y in 0..2) level.setBlockAndUpdate(BASE.offset(x, y, -15), Blocks.SMOOTH_STONE.defaultBlockState())
+        for (x in 35..maxOf(40, 35 + items.size * 2)) for (y in 0..2) level.setBlockAndUpdate(BASE.offset(x, y, -15), Blocks.SMOOTH_STONE.defaultBlockState())
         for ((i, item) in items.withIndex()) {
             val frame = net.minecraft.world.entity.decoration.ItemFrame(level, BASE.offset(36 + i * 2, 1, -16), net.minecraft.core.Direction.NORTH)
             frame.setItem(net.minecraft.world.item.ItemStack(item), false)

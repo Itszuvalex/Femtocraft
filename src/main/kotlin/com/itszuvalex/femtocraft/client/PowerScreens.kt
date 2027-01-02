@@ -77,6 +77,57 @@ class OrbitalEqualizerScreen(menu: com.itszuvalex.femtocraft.power.OrbitalEquali
     }
 }
 
+private const val FIRE = 0xFFFF8833.toInt()
+
+/** The steam generator: what burns and how far, its water, and what it makes or lacks. */
+class SteamGeneratorScreen(menu: com.itszuvalex.femtocraft.power.SteamGeneratorMenu, inventory: Inventory, title: Component) :
+    FemtoScreen<com.itszuvalex.femtocraft.power.SteamGeneratorMenu>(menu, inventory, title) {
+    override fun addComponents() {
+        addPowerGauge(8, 18) { menu.battery }
+    }
+
+    override fun extractContents(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
+        progress(graphics, 50, 24, 68, 4, menu.fire, FIRE)
+        waterTank(graphics, menu.water, com.itszuvalex.femtocraft.power.SteamGeneratorBlockEntity.TANK_SIZE, mouseX, mouseY)
+        text(graphics, Component.translatable("gui.femtocraft.cryo.generation", fmt1(menu.generation)), 22, 42)
+        if (menu.waiting.isNotEmpty()) waiting(graphics, menu.waiting, 22, 56, mouseX, mouseY)
+        else if (menu.heated) text(graphics, Component.translatable("gui.femtocraft.steam_generator.exhaust"), 22, 56)
+    }
+}
+
+/** The magnetohydrodynamic generator: its dust and fire, what it makes, and the steam generators on its heat. */
+class MhdGeneratorScreen(menu: com.itszuvalex.femtocraft.power.MhdGeneratorMenu, inventory: Inventory, title: Component) :
+    FemtoScreen<com.itszuvalex.femtocraft.power.MhdGeneratorMenu>(menu, inventory, title) {
+    override fun addComponents() {
+        addPowerGauge(8, 18) { menu.battery }
+    }
+
+    override fun extractContents(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
+        progress(graphics, 50, 24, 110, 4, menu.fire, FIRE)
+        text(graphics, Component.translatable("gui.femtocraft.cryo.generation", fmt1(menu.generation)), 22, 42)
+        val steam = Component.translatable("gui.femtocraft.mhd_generator.steam", menu.steamGenerators)
+        text(graphics, steam, 22, 56)
+        com.itszuvalex.itszulib.client.ScreenHelpers.tooltipIfHovered(graphics, mouseX, mouseY, leftPos + 22, topPos + 56, font.width(steam), 9,
+            listOf(Component.translatable("gui.femtocraft.mhd_generator.steam.tip")))
+    }
+}
+
+/** The magnetic induction generator: the magnets beside it, and what they have made lately. */
+class InductionGeneratorScreen(menu: com.itszuvalex.femtocraft.power.InductionGeneratorMenu, inventory: Inventory, title: Component) :
+    FemtoScreen<com.itszuvalex.femtocraft.power.InductionGeneratorMenu>(menu, inventory, title) {
+    override fun addComponents() {
+        addPowerGauge(8, 18) { menu.battery }
+    }
+
+    override fun extractContents(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
+        text(graphics, Component.translatable("gui.femtocraft.cryo.generation", fmt1(menu.generation)), 22, 22)
+        val magnets = Component.translatable("gui.femtocraft.induction_generator.magnets", menu.magnets)
+        text(graphics, magnets, 22, 36)
+        com.itszuvalex.itszulib.client.ScreenHelpers.tooltipIfHovered(graphics, mouseX, mouseY, leftPos + 22, topPos + 36, font.width(magnets), 9,
+            listOf(Component.translatable("gui.femtocraft.induction_generator.tip")))
+    }
+}
+
 private fun fmt0(power: Double) = "%,d".format(java.util.Locale.ROOT, Math.round(power))
 
 /**
