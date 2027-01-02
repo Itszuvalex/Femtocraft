@@ -243,4 +243,19 @@ class GridTest {
         val (state, _) = run(grid.start(laid(Grids.CUTTING_EDGE_SOLVED))!!, 30, take = { _, _ -> false })
         assertTrue(state.pieces.values.none { it.fused })
     }
+
+    @Test
+    fun Shown_SaysTheSameAsTheSaveInAFractionOfTheSize() {
+        val laid = laid(Grids.CUTTING_EDGE_SOLVED).let { s ->
+            s.copy(pieces = s.pieces.mapValues { (at, p) -> if (at % 3 == 0) p.copy(fused = true) else if (at % 5 == 0) p.copy(burst = true) else p })
+        }
+        val running = laid.copy(run = Run(laid.pieces.map { (at, p) -> Step(at, p.kind) } + grid.nodes.keys.map { Step(it, null) }, true, setOf(3, 9), mapOf(4 to 2, 7 to 1), 40, 5, 3, listOf(4, Run.IDLE, 7), 1))
+        fun size(codec: com.mojang.serialization.Codec<GridState>, state: GridState) = net.minecraft.nbt.CompoundTag().apply { put("g", codec.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, state).getOrThrow()) }.sizeOnWire()
+        for (state in listOf(GridState(grid.id), laid, running, running.copy(run = running.run!!.copy(trouble = null, free = false)))) {
+            assertEquals(state, GridState.SHOWN.parse(net.minecraft.nbt.NbtOps.INSTANCE, GridState.SHOWN.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, state).getOrThrow()).getOrThrow())
+        }
+        assertTrue(size(GridState.SHOWN, running) * 4 < size(GridState.CODEC, running))
+    }
+
+    private fun net.minecraft.nbt.CompoundTag.sizeOnWire() = java.io.ByteArrayOutputStream().also { net.minecraft.nbt.NbtIo.write(this, java.io.DataOutputStream(it)) }.size()
 }

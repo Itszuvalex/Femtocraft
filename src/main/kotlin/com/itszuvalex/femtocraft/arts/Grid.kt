@@ -13,6 +13,7 @@ import net.minecraft.util.ExtraCodecs
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import java.util.Optional
+import java.util.stream.IntStream
 
 /**
  * A piece of a grid: crafted empty, put in by hand, and filled with [need] units of its [microstructure] in the run. It always does the same, in every grid (DECISIONS D30): each goes wrong its own way while the
@@ -505,7 +506,65 @@ data class GridState(val grid: Identifier, val pieces: Map<Int, Piece> = emptyMa
                 ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("push", Grid.CALM).forGetter(GridState::push),
             ).apply(i) { grid, pieces, next, run, catalysts, push -> GridState(grid, pieces, next, run.orElse(null), catalysts, push) }
         }
+
+        /** The same as numbers, a fraction of the size of [CODEC]: for telling clients, as a run changes twice a second. Not for saving, as it goes by the order of [PieceKind]. */
+        @JvmField
+        val SHOWN: Codec<GridState> = RecordCodecBuilder.create { i ->
+            i.group(Identifier.CODEC.fieldOf("grid").forGetter(GridState::grid), Codec.INT_STREAM.fieldOf("n").forGetter { IntStream.of(*it.packed()) })
+                .apply(i) { grid, numbers -> unpacked(grid, numbers.toArray()) }
+        }
+
+        private const val FUSED = 1 shl 16
+        private const val BURST = 1 shl 17
+
+        /** Reads what [packed] wrote, in the same order. */
+        private fun unpacked(grid: Identifier, numbers: IntArray): GridState {
+            val from = numbers.iterator()
+            fun <T> list(read: () -> T): List<T> = List(from.nextInt()) { read() }
+            val next = from.nextInt()
+            val push = from.nextInt()
+            val catalysts = list(from::nextInt).toSet()
+            val pieces = list {
+                val n = from.nextInt()
+                (n and 0xFF) to Piece(from.nextInt(), PieceKind.entries[n shr 8 and 0xFF], n and FUSED != 0, n and BURST != 0)
+            }.toMap()
+            if (!from.hasNext()) return GridState(grid, pieces, next, null, catalysts, push)
+            val plan = list { from.nextInt().let { n -> Step(n and 0xFF, PieceKind.entries.getOrNull((n shr 8) - 1)) } }
+            val run = Run(
+                plan, from.nextInt() != 0, list(from::nextInt).toSet(), list { from.nextInt() to from.nextInt() }.toMap(),
+                from.nextInt(), from.nextInt().takeIf { it >= 0 }, from.nextInt(), list(from::nextInt), from.nextInt(),
+            )
+            return GridState(grid, pieces, next, run, catalysts, push)
+        }
     }
+
+    private fun packed(): IntArray = buildList {
+        fun <T> list(all: Collection<T>, write: (T) -> Unit) {
+            add(all.size)
+            all.forEach(write)
+        }
+        add(next)
+        add(push)
+        list(catalysts) { add(it) }
+        list(pieces.entries) { (at, piece) ->
+            add(at or (piece.kind.ordinal shl 8) or (if (piece.fused) FUSED else 0) or (if (piece.burst) BURST else 0))
+            add(piece.id)
+        }
+        run?.let { run ->
+            list(run.plan) { add(it.at or ((it.kind?.ordinal ?: -1) + 1 shl 8)) }
+            add(if (run.free) 1 else 0)
+            list(run.done) { add(it) }
+            list(run.filled.entries) { (at, n) ->
+                add(at)
+                add(n)
+            }
+            add(run.beat)
+            add(run.trouble ?: -1)
+            add(run.wait)
+            list(run.heads) { add(it) }
+            add(run.lost)
+        }
+    }.toIntArray()
 }
 
 /** The grids there are. */

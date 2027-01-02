@@ -139,7 +139,7 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
             { _, o ->
                 if (isHome) {
                     state()?.let { s ->
-                        s.grid?.let { o.store("Grid", GridState.CODEC, it) }
+                        s.grid?.let { o.store("Grid", GridState.SHOWN, it) }
                         if (s.grid != null && !s.base.isEmpty) o.store("Base", ItemStack.CODEC, s.base)
                     }
                     if (available != Materials.NONE) o.store("Available", Materials.CODEC, available)
@@ -147,7 +147,7 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
                 }
             },
             { _, i ->
-                shown = i.read("Grid", GridState.CODEC).orElse(null)
+                shown = i.read("Grid", GridState.SHOWN).orElse(null)
                 val grid = shown?.let { Grids[it.grid] }
                 shownPressure = grid?.pressure(shown!!).orEmpty()
                 shownAwake = grid?.awake(shown!!).orEmpty()
