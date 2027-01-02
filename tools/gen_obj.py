@@ -153,11 +153,33 @@ def crystal_mount():
     return {"Crystal": crystal, "BottomGripBase": grip(False), "TopGripBase": grip(True)}
 
 
+def square_rings(rings, texel):
+    """Square rings of light: a group of boxes per (half the width, thickness, bottom) in [rings], each a pixel tall, all in one [texel]."""
+    out = []
+    for half, thick, y in rings:
+        a, b = 8 - half, 8 + half
+        bars = ((a, a, b, a + thick), (a, b - thick, b, b), (a, a + thick, a + thick, b - thick), (b - thick, a + thick, b, b - thick))
+        out.append([q for x0, z0, x1, z1 in bars for side in SIDES
+                    for q in quads((x0, y, z0), (x1, y + 1, z1), side, (*texel, .2, .2), "color", .01)])
+    return out
+
+
+def power_sink():
+    """The sink's sphere and rings as square rings that shrink on the way down: the renderer draws the top one over and over, sinking."""
+    return dict(zip(("OuterTorus", "InnerTorus", "Sphere"), square_rings(((6, 1.5, 12), (4.5, 1.1, 8), (3, .75, 4)), (3.4, 3.4))))
+
+
+def power_pedestal():
+    """The pedestal's rods as square rings around its waist, which the renderer draws climbing it."""
+    return {**dict(zip(("Box002", "Box003", "Box004"), square_rings(((3, 1, 5), (3, 1, 7.5), (3, 1, 10)), (12.4, 61.4)))), "Box005": []}
+
+
 # model -> group -> the quads that replace it (see [quads]); units a side of the model's texture.
 BOXES = {"nanite_hive": {"Sphere001": hive_core()}, "swarm_cluster": {"Sphere001": hive_core()}, "germination_chamber": chamber(),
-         "crystal_mount": crystal_mount()}
-CENTRE = {"nanite_hive": (.5, 0, .5), "swarm_cluster": (.5, 0, .5), "germination_chamber": (1, 0, 1), "crystal_mount": (.5, 0, .5)}
-UNITS = {"nanite_hive": 64, "swarm_cluster": 64, "germination_chamber": 128, "crystal_mount": 64}
+         "crystal_mount": crystal_mount(), "power_sink": power_sink(), "power_pedestal": power_pedestal()}
+CENTRE = {"nanite_hive": (.5, 0, .5), "swarm_cluster": (.5, 0, .5), "germination_chamber": (1, 0, 1), "crystal_mount": (.5, 0, .5),
+          "power_sink": (.5, 0, .5), "power_pedestal": (.5, 0, .5)}
+UNITS = {"nanite_hive": 64, "swarm_cluster": 64, "germination_chamber": 128, "crystal_mount": 64, "power_sink": 64, "power_pedestal": 64}
 
 # Base textures whose holes and unused texels are filled: texture name -> the model whose UVs say what is used.
 FILLED = {"nanite_hive": "nanite_hive", "germination_chamber": "germination_chamber",
@@ -380,6 +402,8 @@ def convert(name, src, offset, scale, material, color_groups):
         return f"{vi + 1}/{t}/{n}" if n else f"{vi + 1}/{t}"
 
     for gname, faces in groups:
+        if replaced.get(gname) == []:
+            continue
         body.append(f"g {gname.replace(' ', '_')}")
         if gname in replaced:
             for kind in ("glass", "color"):
