@@ -14,7 +14,6 @@ import net.minecraft.world.item.crafting.SingleRecipeInput
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.material.Fluid
 import net.minecraft.world.level.material.Fluids
-import net.neoforged.neoforge.fluids.FluidStack
 import kotlin.random.Random
 
 /**
@@ -105,23 +104,6 @@ object DustRecipes {
         .toList()
 
     private const val ORES = "ores/"
-}
-
-/**
- * Crystal liquifier recipes. Port of v3's `LiquifierRecipeRegistry` (cobblestone -> 500 mB gritty slurry).
- */
-object LiquifierRecipes {
-    data class Recipe(val input: Item, val output: () -> FluidStack)
-
-    private val recipes = ArrayList<Recipe>()
-
-    init {
-        recipes += Recipe(Items.COBBLESTONE) { FluidStack(IndustryContent.GRITTY_SLURRY.get(), 500) }
-    }
-
-    fun find(stack: ItemStack): Recipe? = if (stack.isEmpty) null else recipes.firstOrNull { stack.`is`(it.input) }
-
-    fun all(): List<Recipe> = recipes
 }
 
 /**

@@ -257,7 +257,7 @@ object DevShowcase {
     private val FURNACE = BlockPos(9, 2, -7)
     private const val MENU_DELAY = 40
     private var hivesBuilt = false
-    private val LIQUIFIER = BlockPos(16, 0, 6)
+    private val SIDE_CONFIG = BlockPos(16, 0, 6)
 
     private var player: ServerPlayer? = null
     private var ticks = 0
@@ -293,7 +293,7 @@ object DevShowcase {
         building()?.progress = 0
         val view = firstView + (ticks - BUILD_AT) / VIEW_TICKS
         if (view >= ARTS_VIEW) artsViews(p, level, view, (ticks - BUILD_AT) % VIEW_TICKS)
-        // The side configuration view opens the crystal liquifier's screen, with its 3D side configuration panel, a
+        // The side configuration view opens the demolisher's screen, with its 3D side configuration panel, a
         // little after the view starts (once the client has the block entity).
         // Frames for a multiblock that needs nothing but its frames, whose needs list is empty. They start building a tick
         // after they are placed, so they are held back for two seconds: long enough for the client to draw them.
@@ -307,7 +307,7 @@ object DevShowcase {
         }
         if (view == SIDE_CONFIG_VIEW && (ticks - BUILD_AT) % VIEW_TICKS == MENU_DELAY) {
             p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY)
-            (level.getBlockEntity(BASE.offset(LIQUIFIER)) as? com.itszuvalex.itszulib.api.adapters.IBlockEntity)?.getModule(com.itszuvalex.itszulib.api.Modules.MENU, null)
+            (level.getBlockEntity(BASE.offset(SIDE_CONFIG)) as? com.itszuvalex.itszulib.api.adapters.IBlockEntity)?.getModule(com.itszuvalex.itszulib.api.Modules.MENU, null)
                 ?.let { p.openMenu(it, it.menuPos()) }
         }
         // The Codex view queues research for the player's team, records two Archives and opens the Codex.
@@ -1096,20 +1096,20 @@ object DevShowcase {
         FrameItem.place(level, BASE.offset(10, 0, 5), FrameMultiblocks.GERMINATION_CHAMBER)
         building()?.building = true
         (level.getBlockEntity(BASE.offset(10, 0, 5)) as? com.itszuvalex.femtocraft.industry.FrameBlockEntity)?.markDirtyAndSync()
-        // A crystal liquifier between a logistics conduit and a chest, under a block, with its top set to pull items
-        // in and its east face to push fluid out.
-        level.setBlockAndUpdate(BASE.offset(LIQUIFIER), com.itszuvalex.femtocraft.industry.IndustryContent.CRYSTAL_LIQUIFIER.get().defaultBlockState()
+        // A demolisher between a logistics conduit and a chest, under a block, with its top set to pull items
+        // in and its east face to push results out.
+        level.setBlockAndUpdate(BASE.offset(SIDE_CONFIG), com.itszuvalex.femtocraft.industry.IndustryContent.DEMOLISHER.get().defaultBlockState()
             .setValue(com.itszuvalex.itszulib.core.HorizontalFacing.FACING, net.minecraft.core.Direction.NORTH))
-        set(LIQUIFIER.x - 1, 0, LIQUIFIER.z, LogisticsContent.CONDUIT.get())
-        set(LIQUIFIER.x + 1, 0, LIQUIFIER.z, Blocks.CHEST)
-        set(LIQUIFIER.x, 1, LIQUIFIER.z, Blocks.SMOOTH_STONE)
-        val liquifier = level.getBlockEntity(BASE.offset(LIQUIFIER)) as? com.itszuvalex.itszulib.api.adapters.IBlockEntity
-        liquifier?.getModule(com.itszuvalex.itszulib.api.Modules.ITEM_STORAGE_CONFIGURABLE, null)?.let {
+        set(SIDE_CONFIG.x - 1, 0, SIDE_CONFIG.z, LogisticsContent.CONDUIT.get())
+        set(SIDE_CONFIG.x + 1, 0, SIDE_CONFIG.z, Blocks.CHEST)
+        set(SIDE_CONFIG.x, 1, SIDE_CONFIG.z, Blocks.SMOOTH_STONE)
+        val machine = level.getBlockEntity(BASE.offset(SIDE_CONFIG)) as? com.itszuvalex.itszulib.api.adapters.IBlockEntity
+        machine?.getModule(com.itszuvalex.itszulib.api.Modules.ITEM_STORAGE_CONFIGURABLE, null)?.let {
             com.itszuvalex.femtocraft.industry.ConfiguratorItem.cycle(it, net.minecraft.core.Direction.UP, false)
             com.itszuvalex.femtocraft.industry.ConfiguratorItem.cycle(it, net.minecraft.core.Direction.WEST, false)
             com.itszuvalex.femtocraft.industry.ConfiguratorItem.cycle(it, net.minecraft.core.Direction.WEST, false)
         }
-        (liquifier as? com.itszuvalex.itszulib.core.BlockEntityCore)?.markDirtyAndSync()
+        (machine as? com.itszuvalex.itszulib.core.BlockEntityCore)?.markDirtyAndSync()
         // Computation: a mainframe with two Micro Logic Cores and ice beside it, a computation conduit to an Archive
         // Interface and a logistics conduit.
         val computation = com.itszuvalex.femtocraft.computation.ComputationContent

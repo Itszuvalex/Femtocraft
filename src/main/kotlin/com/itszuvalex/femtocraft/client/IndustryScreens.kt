@@ -2,7 +2,6 @@ package com.itszuvalex.femtocraft.client
 
 import com.itszuvalex.femtocraft.industry.Autocrafter
 import com.itszuvalex.femtocraft.industry.AutocrafterMenu
-import com.itszuvalex.femtocraft.industry.CrystalLiquifierBlockEntity
 import com.itszuvalex.itszulib.client.screen.ButtonAccents
 import com.itszuvalex.itszulib.menu.MenuActionPayload
 import net.neoforged.neoforge.client.network.ClientPacketDistributor
@@ -31,11 +30,6 @@ class MachineScreen(menu: MachineMenu, inventory: Inventory, title: Component) :
 
     override fun extractContents(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
         progress(graphics, 79, 40, 24, 6, menu.progress)
-        if (menu.blockEntity is CrystalLiquifierBlockEntity) {
-            inset(graphics, 151, 17, 18, 54)
-            ScreenHelpers.fluidTank(graphics, leftPos + 152, topPos + 18, 16, 52, menu.tank.toMinecraft(), CrystalLiquifierBlockEntity.TANK_SIZE)
-            ScreenHelpers.tooltipIfHovered(graphics, mouseX, mouseY, leftPos + 152, topPos + 18, 16, 52, ScreenHelpers.fluidTooltip(menu.tank.toMinecraft(), CrystalLiquifierBlockEntity.TANK_SIZE))
-        }
     }
 }
 

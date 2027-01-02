@@ -41,13 +41,11 @@ object ReachabilityGameTests {
      * Femtocraft items nothing makes yet, as of the first run of this test. Remove an item when it gains a source (the
      * test insists); do not add one without deciding it is meant to be unobtainable.
      *
-     * - No crafting recipe, so only breaking a placed one gives it: the crystal crusher, furnace and liquifier, the
-     *   fluid, item and nanite repositories, the nanite extractor and infuser, refined
+     * - No crafting recipe, so only breaking a placed one gives it: the fluid, item and nanite repositories, the nanite extractor and infuser, refined
      *   substrate and the glow stick.
      * - Nothing at all: dumb dust, the configurator, nano lash, nano pack, solar panel, and `shift_test`.
      */
     private val KNOWN_UNOBTAINABLE: Set<String> = setOf(
-        "femtocraft:crystal_crusher", "femtocraft:crystal_furnace", "femtocraft:crystal_liquifier",
         "femtocraft:fluid_repository", "femtocraft:item_repository", "femtocraft:nanite_repository",
         "femtocraft:nanite_extractor", "femtocraft:nanite_infuser",
         "femtocraft:refined_substrate", "femtocraft:glow_stick",

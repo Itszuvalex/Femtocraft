@@ -39,7 +39,7 @@ Scala. Commits are listed under [Progress](#progress).
 | Area | 26.1 shape | Status |
 |---|---|---|
 | Power | `power/`: wireless network (`WirelessPowerNetwork`, `WirelessPowerManager`), wired network (`WiredPowerNetwork` on ItszuLib's `FragNetworkedWire`), node/leaf/storage fragments, power crystal item (data component), crystal mount, charging/storage arrays, heat exchanger, crystal conduit, glow stick | Done (`dev/PowerGameTests`) |
-| Industry | `industry/`: materials, the five single-block machines on ItszuLib sided storage and auto IO, gritty slurry, frames and frame multiblocks (germination chamber, crystal focusing chamber), recipes, configurator, shift device | Done (`dev/IndustryGameTests`) |
+| Industry | `industry/`: materials, the single-block machines on ItszuLib sided storage and auto IO (v3's three crystal-slot ones were ported, then retired: DECISIONS D36), gritty slurry, frames and frame multiblocks (germination chamber, crystal focusing chamber), recipes, configurator, shift device | Done (`dev/IndustryGameTests`) |
 | Nanite | `nanite/`: one nanite API (stack, tank, registry, sided configuration and auto IO), nanite extractor and infuser on it (the repository lands with logistics), player nanite tank as a synced data attachment with fill/drain menu actions, nano lash, configurator nanite mode | Done (`dev/NaniteGameTests`) |
 | Logistics | `logistics/`: item/fluid repositories, logistics conduit with item, fluid and nanite chips (`Chips.kt`; v3 only implemented item chips), nano pack; the distributed task/worker manager (`logistics/distributed/`), job interfaces, provider tracker and item logistics network interface (`Jobs.kt`), indexed item storages (`logistics/storage/`) | Done (`dev/LogisticsGameTests`, `DistributedManagerTest`) |
 | Cyber and worldgen | `cyber/`: cybermaterial blocks and their drops (loot tables), the replacement table (`Cybermaterials`, tags instead of the ore dictionary), dumb dust, nanite values; `worldgen/`: crystal cluster, rift feature (configured/placed feature + biome modifier); v3's crafting and ore smelting recipes | Done (`dev/CyberGameTests`) |
@@ -190,7 +190,7 @@ screen with a sided configuration gets an "IO" tab beside it that opens the pane
 pulled out around it, faces shaded by automatic IO (blue pulls in, orange pushes out), drag to rotate, hover for a
 face's direction, IO and storage, click a face or its neighbour to cycle it (shift cycles backwards), and a button to
 switch mode. Power meters are ItszuLib `EnergyGauge`s (`FemtoScreen.addPowerGauge`) over `MenuCore.syncEnergy`.
-`-Pshowcase=10` opens a crystal liquifier's screen, with its panel, between a conduit, a chest and blocks (checked
+`-Pshowcase=10` opens a demolisher's screen, with its panel, between a conduit, a chest and blocks (checked
 headless; hovering, dragging and clicking were not, since the headless client has no mouse input). `-Pshowcase=13` opens the germination
 chamber's screen with the panel showing the whole structure, two members' faces configured (checked headless).
 `-Pshowcase=61` shows an arc climbing between two horned charging poles (62 their screen, 63 by day). `-Pshowcase=16` strikes an atmospheric charging pole with lightning every half second. `-Pshowcase=15` shows the cryo-endothermal charging base on two coils beside them. `-Pshowcase=14` builds a mainframe (two Micro Logic Cores, packed ice beside it) on computation conduits to an
