@@ -84,9 +84,9 @@ class PitState(private val onChanged: Runnable) : IMultiblockState {
         contents().forEach { Block.popResource(level.toMinecraft(), anchor.offset(2, 1, 2), it) }
     }
 
-    /** What is got back without finishing: the base, the catalysts not used yet, and every piece that is not fused. */
+    /** What is got back without finishing: the base, the catalysts not used yet, and every piece that is not fused, also those out of their place. */
     fun contents(): List<ItemStack> = grid?.let { g ->
-        listOf(base.copy()) + catalysts(g) + g.pieces.values.filter { !it.fused }.groupingBy { it.kind }.eachCount().map { (kind, n) -> kind.stack(n) }
+        listOf(base.copy()) + catalysts(g) + (g.pieces.values.filter { !it.fused }.map { it.kind } + g.out()).groupingBy { it }.eachCount().map { (kind, n) -> kind.stack(n) }
     }.orEmpty()
 
     private fun catalysts(g: GridState): List<ItemStack> =
@@ -398,9 +398,7 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
             is RunEvent.Popped -> {
                 val at = place(grid, event.out)
                 sound(at, if (event.by == event.out || grid.neighbours(event.by).isEmpty()) SoundEvents.ITEM_BREAK.value() else SoundEvents.FIREWORK_ROCKET_BLAST, 1.3f, .7f)
-                // Over the rim, away from the middle.
-                val away = at.subtract(center()).let { if (it.horizontalDistanceSqr() < .01) Vec3(0.0, 0.0, 1.0) else it.normalize() }
-                drop(level, at.add(0.0, .5, 0.0), event.kind.stack(), away.scale(.16).add(0.0, .3, 0.0))
+                level.sendParticles(ParticleTypes.CRIT, at.x, at.y + .2, at.z, 12, .1, .1, .1, .2)
             }
             is RunEvent.Fused -> sound(place(grid, event.at), SoundEvents.PISTON_CONTRACT, 1.1f, .35f)
             is RunEvent.Loosened -> {

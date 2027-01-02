@@ -824,11 +824,13 @@ object ArtsGameTests {
         while (pit.grid()!!.run!!.trouble == null && beats++ < 50) pit.beat { 0 }
         helper.assertTrue(act(PitAction.PRESS, 48) && pit.grid()!!.run!!.trouble == null, "pressed in time")
         beats = 0
-        while (items(helper).isEmpty() && beats++ < 50) pit.beat { 0 }
-        val out = items(helper).single()
-        helper.assertTrue(out.`is`(PieceKind.LINK.stack().item), "a link flew out")
-        hold(out.copy())
-        helper.assertTrue(act(PitAction.PUT, 48) && player.mainHandItem.isEmpty, "pushed back in, out of the hand")
+        fun missing() = pit.grid()!!.run!!.missing(pit.grid()!!.pieces)
+        while (missing().isEmpty() && beats++ < 50) pit.beat { 0 }
+        helper.assertValueEqual(missing(), mapOf(48 to PieceKind.LINK), "a link came out")
+        hold(PieceKind.LINK.stack())
+        helper.assertFalse(act(PitAction.PUT, 48) || pit.grid()!!.pieces.keys.any { act(PitAction.TAKE, it) }, "nothing goes in or out by hand")
+        player.inventory.clearContent()
+        helper.assertTrue(act(PitAction.PRESS, 48) && missing().isEmpty() && items(helper).isEmpty(), "pressed back in")
         val loose = pit.grid()!!.pieces.values.count { !it.fused }
         helper.assertTrue(loose < pit.grid()!!.pieces.size, "some is fused")
         helper.assertTrue(act(PitAction.CLEAR) && pit.grid() == null, "given up")

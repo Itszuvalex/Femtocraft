@@ -239,7 +239,7 @@ class GridTest {
         assertTrue(stalled.pieces.values.none { it.fused })
         assertTrue(taken >= 5 && events.filterIsInstance<RunEvent.Stalled>().size >= 5)
         // What is pushed back in counts at once, whatever its number.
-        val (mended, _) = run(grid.add(stalled, first, kind!!)!!, kind.need)
+        val (mended, _) = run(grid.press(stalled, first)!!, kind!!.need)
         assertTrue(mended.pieces.getValue(first).fused)
         assertNotNull(mended.run!!.left(mended.pieces))
     }
@@ -294,6 +294,38 @@ class GridTest {
         assertEquals(mapOf(at to piece.kind), run.missing(moved))
         assertTrue(run.isStray(moved, spare))
         assertFalse(run.isStray(state.pieces, at))
+    }
+
+    @Test
+    fun Run_LocksTheLayoutAndPressingPutsBackWhatCameOut() {
+        val state = grid.start(laid(Grids.CUTTING_EDGE_SOLVED))!!
+        val (at, piece) = state.pieces.entries.first()
+        val spare = (0 until grid.size * grid.size).first { grid.canAdd(state, it) }
+        assertNull(grid.remove(state, at), "in its place")
+        assertNull(grid.add(state, spare, PieceKind.LINK), "not in the plan")
+        assertNull(grid.press(state, at), "nothing wrong with it")
+        assertNull(grid.press(state, spare))
+        val popped = state.copy(pieces = state.pieces - at)
+        assertEquals(listOf(piece.kind), popped.out())
+        assertNull(grid.add(popped, at, piece.kind), "not by hand")
+        assertEquals(piece.kind, grid.press(popped, at)!!.pieces.getValue(at).kind)
+        // One that crept off goes home, wherever it is pressed.
+        val crept = state.copy(pieces = state.pieces - at + (spare to piece))
+        assertTrue(crept.out().isEmpty())
+        for (pressed in listOf(at, spare)) assertEquals(state.pieces, grid.press(crept, pressed)!!.pieces)
+    }
+
+    @Test
+    fun Press_SendsWhatCreptIntoAGapHomeFirst() {
+        val state = grid.start(laid(Grids.CUTTING_EDGE_SOLVED))!!
+        val (gel, cell) = state.pieces.entries.first { it.value.kind == PieceKind.CELL }
+        val (gap, other) = state.pieces.entries.first { it.value.kind != PieceKind.CELL }
+        val mess = state.copy(pieces = state.pieces - gel + (gap to cell))
+        assertEquals(listOf(other.kind), mess.out())
+        val tidy = grid.press(mess, gap)!!
+        assertEquals(cell, tidy.pieces[gel])
+        assertEquals(other.kind, tidy.pieces.getValue(gap).kind)
+        assertTrue(tidy.run!!.missing(tidy.pieces).isEmpty())
     }
 
     @Test

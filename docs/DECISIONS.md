@@ -977,7 +977,7 @@ back out whole:
 
 Locked spots are inclusions, which only close sides, and cracks, which count as two open sides. The catalyst slot takes a flint, and nothing
 can be run before it is awake. The run fills pieces from the core outward, a unit every half second from drawers and nanite ports in reach. An empty
-piece is a cage with some of its material in it; the material rises in it and then it locks down into the floor. Trouble warns for 2.5 s in which pressing it stops it. What is knocked out is an item to push back in. A gap holds the run up and goes on losing
+piece is a cage with some of its material in it; the material rises in it and then it locks down into the floor. Trouble warns for 2.5 s in which pressing it stops it. What is knocked out hovers over its spot until it is pressed back in. A gap holds the run up and goes on losing
 material. FLOPS are not taken yet.
 
 The pit starts from an iron pickaxe "or something similar" (Chris, 2027-01-01), not from iron: whatever is in the tag `femtocraft:takes_cutting_edge`. A
@@ -1002,6 +1002,8 @@ investments". So, built as a first version (numbers and details proposed, AI-DES
   completes, "to activate more nodes"; the whole board flashes for both. Proposed: two seconds, for the item half a second less each time down to one; up to three parts rise; all of them
   down brings a lost node back, locked in. At the end, nodes within 2 pressure of waking rise with what leads to them, and take the nanites they always do. With nothing to wake the board
   only pulses for a second. Nothing else can be done meanwhile, also not taking the item out.
+- A run locks the layout (maintainer): nothing is placed or removed while it runs. What came out or crept off goes back with one press, for nothing. The pressure can still be set.
+- Text during a run is only what to press down, what is waited for, and at the core how to end it (maintainer).
 - During a run, what came out shows as a small piece floating over a red spot, what waits to be filled stands empty in its place, and an orange edge means there is nothing to fill it with. Flashing is for trouble.
 - Nodes lock in after 8 seconds of enough pressure. Using the core ends a run early and keeps what is locked in, which is the other half of the gamble.
 - Too much pressure is a problem too (decided), depending on the node: the first wakes at 5 to 6 and the slot at 4 to 7, so a design for the strong nodes (10 and 12)

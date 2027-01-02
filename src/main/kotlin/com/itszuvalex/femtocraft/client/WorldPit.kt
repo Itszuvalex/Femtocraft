@@ -90,7 +90,7 @@ object WorldPit {
 
     /** A piece that came out is shown small, hovering this far over its spot, in pieces: unlike one that is in place, which stands on the floor. */
     private const val GHOST_OVER = .75
-    private const val GHOST_SIZE = .55
+    private const val GHOST_SIZE = .7
 
     /** What is worked on hovers over the core: its middle over the floor, and its size. */
     private const val BASE_OVER = .62
@@ -151,10 +151,10 @@ object WorldPit {
         val far = if (hit == null || hit.type == HitResult.Type.MISS) BenchHands.REACH else minOf(BenchHands.REACH, hit.location.subtract(corner(pit)).distanceTo(eye) + .15)
         val step = LatticePitBlockEntity.WIDTH / grid.size
         val end = eye.add(look.scale(far))
-        val blocks = (state.pieces.filterValues { !it.fused }.keys + state.run?.chance?.risen.orEmpty() + grid.core + grid.nodes.keys + grid.inclusions).mapNotNull { at ->
+        val blocks = (state.pieces.filterValues { !it.fused }.keys + state.run?.let { it.chance?.risen ?: it.missing(state.pieces).keys }.orEmpty() + grid.core + grid.nodes.keys + grid.inclusions).mapNotNull { at ->
             val (x, z) = LatticePitBlockEntity.offset(grid, at)
             val half = step * FILLS / 2
-            val high = if (state.run?.chance?.risen?.contains(at) == true) 2 * half * RISEN else if (at in state.pieces || at == grid.core) 2 * half else half
+            val high = if (state.run?.chance?.risen?.contains(at) == true) 2 * half * RISEN else if (at in state.pieces || at == grid.core || at !in grid.nodes && at !in grid.inclusions) 2 * half else half
             AABB(x - half, FLOOR, z - half, x + half, FLOOR + high, z + half).clip(eye, end).map { at to it.distanceToSqr(eye) }.orElse(null)
         }
         blocks.minByOrNull { it.second }?.let { return it.first }
@@ -378,8 +378,10 @@ object WorldPit {
         if (run != null && run.chance == null) for (next in run.next(inside.pieces).values) if (next.at !in missing && lacks(grid, inside, next.at, pit.available) != null) rect(next.at, step * .5, .004, STARVED)
 
         val at = target
-        if (at != null) rect(at, step * .5, .008, LOOKED)
-        if (at != null && at !in (inside?.pieces?.filterValues { !it.fused }?.keys.orEmpty())) rect(at, step * .42, .010, GROOVE)
+        // While it runs, only what there is something to do with.
+        val marked = at?.takeIf { run == null || it == grid.core || grid.press(inside, it) != null }
+        if (marked != null) rect(marked, step * .5, .008, LOOKED)
+        if (marked != null && marked !in (inside?.pieces?.filterValues { !it.fused }?.keys.orEmpty())) rect(marked, step * .42, .010, if (marked in missing) GAP else GROOVE)
 
         LatticePitBlockEntity.offset(grid, grid.core).let { (x, z) -> block(x, z, motion.board, ItemStack(Items.LODESTONE), .9) }
         if (inside != null) LatticePitBlockEntity.offset(grid, grid.core).let { (x, z) ->
@@ -423,7 +425,7 @@ object WorldPit {
         }
         // Texts are in front of everything, so none for a pit behind something.
         if (target == null && !isInSight(pit, player, camera)) return
-        val board = board(camera.subtract(corner(pit)), target?.takeIf { where == PitTexts.SPOT }?.let { LatticePitBlockEntity.offset(grid, it) },
+        val board = board(camera.subtract(corner(pit)), target?.takeIf { where == PitTexts.SPOT && run?.chance == null }?.let { LatticePitBlockEntity.offset(grid, it) },
             // Clear of what hovers over the core.
             if (target == grid.core) BASE_OVER + BASE_SIZE * .7 else TEXT_OVER)
         out.board = board.at
@@ -454,32 +456,41 @@ object WorldPit {
         fun hint(key: String, vararg args: Any) = say(key, *args).withStyle(ChatFormatting.AQUA)
         fun bad(key: String, vararg args: Any) = say(key, *args).withStyle(ChatFormatting.RED)
         fun less(key: String, vararg args: Any) = say(key, *args).withStyle(ChatFormatting.GRAY)
-        val run = state.run
-        val filling = run?.next(state.pieces)?.values.orEmpty().map { it.at }
-        val progress = run?.let { say("running", it.done.size, it.plan.size) }
+        val strain = grid.strain(state, safe)
+        val pushed = say("push", state.push, safe).withStyle(if (strain > 0) ChatFormatting.RED else ChatFormatting.GREEN)
+        // While it runs there is nothing to lay out: only what to press down, what it waits for, and how to end it.
+        state.run?.let { run ->
+            val chance = run.chance
+            val locked = grid.locked(state).count { LatticePitBlockEntity.isNew(grid.nodes.getValue(it), base) }
+            return when {
+                chance != null -> listOf(if (chance.node != null) bad("chance.item") else say("chance.end").withStyle(ChatFormatting.GREEN)) + (if (chance.risen.isEmpty()) emptyList() else listOf(hint("chance.press", chance.risen.size)))
+                at == null -> listOf(say("running", run.done.size, run.plan.size))
+                at == grid.core -> buildList {
+                    add(say("running", run.done.size, run.plan.size))
+                    add(pushed)
+                    if (strain > 0 && locked == 0 && run.lost > 0) add(bad("last", base.hoverName))
+                    add(if (locked > 0) hint("stop", locked) else less("clear"))
+                }
+                grid.press(state, at) != null -> listOf(bad("press"))
+                run.next(state.pieces).values.any { it.at == at } -> listOfNotNull(lacks(grid, state, at, available)?.let { bad("starved", name(it)) })
+                else -> emptyList()
+            }
+        }
         val piece = state.pieces[at]
-        val missing = run?.missing(state.pieces)?.get(at)
-        val starved = if (at != null && at in filling) lacks(grid, state, at, available)?.let { bad("starved", name(it)) } else null
-        val chance = run?.chance
         return when {
-            chance != null -> listOf(say(if (chance.node != null) "chance.item" else "chance.end").withStyle(if (chance.node != null) ChatFormatting.RED else ChatFormatting.GREEN)) + (if (chance.risen.isEmpty()) emptyList() else listOf(hint("chance.press", chance.risen.size)))
-            at == null -> listOf(progress ?: grid.displayName)
+            at == null -> listOf(grid.displayName)
             at == grid.core -> buildList {
                 add(grid.displayName)
                 add(say("into", base.hoverName).withStyle(ChatFormatting.GRAY))
-                val strain = grid.strain(state, safe)
-                add(say("push", state.push, safe).withStyle(if (strain > 0) ChatFormatting.RED else ChatFormatting.GREEN))
+                add(pushed)
                 if (strain > 0) add(bad("strain"))
-                val locked = grid.locked(state).filter { LatticePitBlockEntity.isNew(grid.nodes.getValue(it), base) }.size
-                if (strain > 0 && locked == 0 && (run?.lost ?: 0) > 0) add(bad("last", base.hoverName))
                 add(hint("scroll"))
                 val adding = grid.nodes.filterValues { LatticePitBlockEntity.isNew(it, base) }.keys
                 if (!hasHead) add(bad("no_head"))
-                add(progress ?: if (awake.none { it in adding }) bad("nothing_awake") else if (grid.waiting(state).isNotEmpty()) bad("slot_waits") else hint("run", awake.count { it in adding }, adding.size))
+                add(if (awake.none { it in adding }) bad("nothing_awake") else if (grid.waiting(state).isNotEmpty()) bad("slot_waits") else hint("run", awake.count { it in adding }, adding.size))
                 // What the pit cannot reach enough of.
-                val lacking = if (run?.free ?: player.abilities.instabuild) emptyList() else grid.cost(state).let { cost -> cost.units().filter { available.of(it) < cost.of(it) }.map { it to cost.of(it) } }
+                val lacking = if (player.abilities.instabuild) emptyList() else grid.cost(state).let { cost -> cost.units().filter { available.of(it) < cost.of(it) }.map { it to cost.of(it) } }
                 for ((unit, n) in lacking) add(bad("lacking", name(unit), available.of(unit), n))
-                if (locked > 0) add(hint("stop", locked))
                 add(less("clear"))
             }
             at in grid.nodes -> buildList {
@@ -492,31 +503,18 @@ object WorldPit {
                 add((if (node.most == Int.MAX_VALUE) say("pressure", here, node.pressure) else say("pressure.range", here, node.pressure, node.most))
                     .withStyle(if (here > node.most) ChatFormatting.RED else if (here >= node.pressure) ChatFormatting.GREEN else ChatFormatting.GOLD))
                 for ((archetype, n) in node.nanites) add(say("takes", n, name(Materials(nanites = mapOf(archetype to 1)))).withStyle(ChatFormatting.GOLD))
-                add(if (run != null && at in run.done) say("done").withStyle(ChatFormatting.GREEN)
-                    else if (run != null && at in filling) (run.filled[at] ?: 0).let { n -> if (n < node.units.size) say("filling", n, node.units.size) else say("setting", n - node.units.size, grid.setting(at)) }.withStyle(ChatFormatting.AQUA)
-                    else if (item != null && !isIn) if (player.mainHandItem.`is`(item.item)) hint("put", item.hoverName) else bad("slot_empty")
+                add(if (item != null && !isIn) if (player.mainHandItem.`is`(item.item)) hint("put", item.hoverName) else bad("slot_empty")
                     else if (at in awake) say("awake").withStyle(ChatFormatting.GREEN) else if (here > node.most) bad("too_much") else if (at in pressure) hint("too_little") else hint("unlinked"))
-                starved?.let(::add)
-                if (isIn && run == null) add(hint("take"))
+                if (isIn) add(hint("take"))
             }
             at in grid.inclusions -> listOf(say("inclusion"), less("inclusion.about"))
             at in grid.cracks -> listOf(say("crack"), less("crack.about"))
-            missing != null -> buildList {
-                add(bad("missing", missing.displayName))
-                if (piece != null) add(hint("take_first", piece.kind.displayName))
-                else if (PieceItem.kind(player.mainHandItem) == missing) add(hint("put", missing.displayName))
-                else add(less("put_back"))
-            }
             piece == null -> listOf(PieceItem.kind(player.mainHandItem)?.let { hint("put", it.displayName) } ?: less("empty"))
-            piece.burst || run?.trouble == at -> listOf(piece.kind.displayName, bad("press"))
-            piece.fused -> listOf(piece.kind.displayName, say("fused").withStyle(ChatFormatting.GREEN))
             else -> buildList {
                 add(piece.kind.displayName)
                 pressure[at]?.let { add(grid.leak(state, at).let { lost -> if (lost > 0) say("leaks", it, lost) else say("holds", it) }) }
                 if (grid.canMisbehave(state, at)) add(say("risk.${piece.kind.name.lowercase()}").withStyle(ChatFormatting.GOLD))
-                add(if (run == null) say("needs", piece.kind.need, name(piece.kind.unit)) else if (run.isStray(state.pieces, at)) bad("stray")
-                    else if (at in filling) say("filling", run.filled[at] ?: 0, piece.kind.need).withStyle(ChatFormatting.AQUA) else say("in_place", piece.kind.need, name(piece.kind.unit)))
-                starved?.let(::add)
+                add(say("needs", piece.kind.need, name(piece.kind.unit)))
                 add(hint("take"))
             }
         }
@@ -603,19 +601,16 @@ object WorldPit {
         event.setSwingHand(false)
         val at = looked.spot
         val piece = state.pieces[at]
-        val chance = state.run?.chance
         val action = when {
-            chance != null -> if (at in chance.risen) PitAction.PRESS else return
+            state.run != null && at != grid.core -> if (grid.press(state, at) != null) PitAction.PRESS else return
+            state.run?.chance != null -> return
             at == grid.core -> if (player.isShiftKeyDown) PitAction.CLEAR else if (state.run == null) PitAction.RUN else PitAction.STOP
             at in grid.nodes -> {
-                val item = grid.nodes.getValue(at).catalystItem
-                if (item == null || state.run != null) return
+                val item = grid.nodes.getValue(at).catalystItem ?: return
                 if (at in state.catalysts) PitAction.TAKE else if (player.mainHandItem.`is`(item)) PitAction.PUT else return
             }
-            state.run?.trouble == at -> PitAction.PRESS
-            grid.isTaken(at) || piece?.fused == true -> return
+            grid.isTaken(at) -> return
             piece == null -> if (PieceItem.kind(player.mainHandItem) != null) PitAction.PUT else return
-            piece.burst -> PitAction.PRESS
             else -> PitAction.TAKE
         }
         ClientPacketDistributor.sendToServer(PitPayload(looked.pit.blockPos, action, at))

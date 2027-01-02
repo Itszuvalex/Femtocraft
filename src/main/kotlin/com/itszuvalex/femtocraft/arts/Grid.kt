@@ -174,10 +174,12 @@ class Grid(val id: Identifier, nodes: List<Node>, vararg rows: String) {
 
     fun canAdd(state: GridState, spot: Int): Boolean = spot in this && !isTaken(spot) && spot !in state.pieces
 
-    fun add(state: GridState, spot: Int, kind: PieceKind): GridState? =
-        if (!canAdd(state, spot) || state.run?.chance != null) null else state.copy(pieces = state.pieces + (spot to Piece(state.next, kind)), next = state.next + 1)
+    // Once a run has started the layout is locked: what came out is pressed back in.
 
-    fun remove(state: GridState, spot: Int): GridState? = if (state.pieces[spot]?.fused != false || state.run?.chance != null) null else state.copy(pieces = state.pieces - spot)
+    fun add(state: GridState, spot: Int, kind: PieceKind): GridState? =
+        if (!canAdd(state, spot) || state.run != null) null else state.copy(pieces = state.pieces + (spot to Piece(state.next, kind)), next = state.next + 1)
+
+    fun remove(state: GridState, spot: Int): GridState? = if (state.pieces[spot]?.fused != false || state.run != null) null else state.copy(pieces = state.pieces - spot)
 
     // The run: pieces fuse one by one, outward from the core, and until they are, they may misbehave.
 
@@ -331,6 +333,7 @@ class Grid(val id: Identifier, nodes: List<Node>, vararg rows: String) {
                     val out = loose(now(), trouble).let { if (it.isEmpty()) trouble else it[roll(it.size)] }
                     tell(RunEvent.Popped(trouble, out, pieces.getValue(out).kind))
                     pieces = pieces - out
+                    run = run.copy(filled = run.filled - out)
                 }
             }
             run = run.copy(trouble = null, wait = pause + roll(pause))
@@ -387,16 +390,28 @@ class Grid(val id: Identifier, nodes: List<Node>, vararg rows: String) {
         return now()
     }
 
-    /** Calms the piece at [spot], shuts it if it has burst, or takes a [Chance] on it. */
+    /** Calms the piece at [spot], shuts it if it has burst, puts one back that came out of there or crept there, or takes a [Chance] on it. */
     fun press(state: GridState, spot: Int, holds: Int = MOST): GridState? {
         val run = state.run ?: return null
         run.chance?.let { return if (spot in it.risen) state.copy(run = run.copy(chance = it.copy(risen = it.risen - spot))) else null }
+        val missing = run.missing(state.pieces)
+        missing[spot]?.let { return state.copy(pieces = back(run, state.pieces, spot, it, state.next), next = state.next + 1) }
         val piece = state.pieces[spot] ?: return null
+        if (run.isStray(state.pieces, spot)) return missing.entries.firstOrNull { it.value == piece.kind && it.key !in state.pieces }?.let { press(state, it.key, holds) }
         return when {
             piece.burst -> state.copy(pieces = state.pieces + (spot to piece.copy(burst = false)))
             run.trouble == spot -> state.copy(run = run.copy(trouble = null, wait = maxOf(1, Run.PAUSE - strain(state, holds))))
             else -> null
         }
+    }
+
+    /** [pieces] with one of [kind] back at [spot]: the one that crept off, if there is one, or else a new one with the [id]. What crept into its place goes home first. */
+    private fun back(run: Run, pieces: Map<Int, Piece>, spot: Int, kind: PieceKind, id: Int): Map<Int, Piece> {
+        val there = pieces[spot]
+        val home = there?.let { run.missing(pieces).entries.firstOrNull { (at, k) -> k == it.kind && at !in pieces }?.key }
+        val rest = (pieces - spot).let { if (there != null && home != null) it + (home to there) else it }
+        val crept = rest.entries.firstOrNull { (at, piece) -> piece.kind == kind && run.isStray(rest, at) }
+        return if (crept != null) rest - crept.key + (spot to crept.value) else rest + (spot to Piece(id, kind))
     }
 
     companion object {
@@ -593,6 +608,12 @@ data class Piece(val id: Int, val kind: PieceKind, val fused: Boolean = false, v
 
 /** What is being built in the [grid], by spot, with the slots that have their [catalysts], the core set to the pressure [push], and the [run] once it is being fused. */
 data class GridState(val grid: Identifier, val pieces: Map<Int, Piece> = emptyMap(), val next: Int = 0, val run: Run? = null, val catalysts: Set<Int> = emptySet(), val push: Int = Grid.CALM) {
+    /** The pieces that came out in the run and did not creep elsewhere. */
+    fun out(): List<PieceKind> = run?.let { run ->
+        val strays = pieces.filterKeys { run.isStray(pieces, it) }.values.mapTo(ArrayList()) { it.kind }
+        run.missing(pieces).values.filterNot(strays::remove)
+    }.orEmpty()
+
     companion object {
         private val PLACED: Codec<Pair<Int, Piece>> = RecordCodecBuilder.create { i ->
             i.group(ExtraCodecs.NON_NEGATIVE_INT.fieldOf("spot").forGetter { it.first }, Piece.CODEC.fieldOf("piece").forGetter { it.second }).apply(i) { spot, piece -> spot to piece }
