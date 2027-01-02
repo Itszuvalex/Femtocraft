@@ -250,8 +250,8 @@ abstract class ItemProcessingMachineBlockEntity(type: BlockEntityType<*>, pos: B
  * Machines with their own battery, charged from a wireless parent or a wired conduit (nano furnace, demolisher). Industry
  * nanites make them faster ([NaniteBoost]), and the hive they are linked to more so.
  */
-abstract class PoweredItemMachineBlockEntity(type: BlockEntityType<*>, pos: BlockPos, state: BlockState) :
-    ItemProcessingMachineBlockEntity(type, pos, state, 2), HiveMachine {
+abstract class PoweredItemMachineBlockEntity(type: BlockEntityType<*>, pos: BlockPos, state: BlockState, slots: Int = 2) :
+    ItemProcessingMachineBlockEntity(type, pos, state, slots), HiveMachine {
     override val battery: IBattery = PowerBattery(BATTERY_SIZE.toDouble()) { markDirty() }
 
     @JvmField

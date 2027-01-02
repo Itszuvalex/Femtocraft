@@ -58,6 +58,11 @@ object ArtsContent {
     /** What a lattice pit makes of an iron pickaxe: as good as that, and better by each node that was awake ([Grids.CUTTING_EDGE]). */
     @JvmField val CUTTING_EDGE = R.ITEMS.registerItem("cutting_edge", ::Item, UnaryOperator { it.pickaxe(ToolMaterial.IRON, 1f, -2.8f) })
 
+    // AI-DESIGN: machine-cores
+    /** What a pit makes a [MACHINE_CORE] of ([MachineCores]). */
+    @JvmField val CORE_HOUSING = R.ITEMS.registerSimpleItem("core_housing")
+    @JvmField val MACHINE_CORE = R.ITEMS.registerItem("machine_core", ::Item, UnaryOperator { it.stacksTo(1) })
+
     /** The pieces a lattice pit is filled with. */
     @JvmField val PIECES = PieceKind.entries.associateWith { kind -> R.ITEMS.registerItem(kind.itemName) { PieceItem(kind, it) } }
 
@@ -89,6 +94,7 @@ object ArtsContent {
         CapillaryBucketItem.FLUID
         Weaves.init()
         Lattices.init()
+        MachineCores.init()
         BenchHands.init()
         PitHands.init()
         Conversions.init()

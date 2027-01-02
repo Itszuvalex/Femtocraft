@@ -189,6 +189,9 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   Crystallizer (`industry/Crystallizer.kt`, `OreCrystals`) turns an ore into three crystals with water and Industry nanites, which the demolisher
   grinds. Machines reach vessels and drawers through `arts/NearbyStores` (at the start or end of a job, never every tick) and name what they
   lack in `waitingFor()`. Lock a block behind a technology with `core/ResearchBlockItem`.
+- **Machine cores** (DECISIONS D39): the best machines hold an `arts/MachineCores` core in a slot of their own and do nothing without one
+  (`CrystallizerBlockEntity.CORE`); the lattice pit makes it on `Grids.MACHINE_CORE`. What a run makes is the item with its grid's id (`Grid.item`), and
+  each node that woke is a `Weave` on it, read with `MachineCores.power`, `speed` and `isFertile`.
 - **Frames**: the frame item places frame blocks; when the frame's inventory holds a multiblock's materials it
   builds the multiblock (`FrameMultiblocks`). Each `FrameMultiblock` registers two ItszuLib multiblock shapes (ItszuLib
   DECISIONS D11): `frame_<id>` for the frames and `<id>` for the machine, both 2-3 block boxes anchored at the lowest

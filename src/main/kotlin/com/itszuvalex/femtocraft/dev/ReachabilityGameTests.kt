@@ -83,7 +83,7 @@ object ReachabilityGameTests {
     private fun producers(helper: GameTestHelper): List<Producer<Item>> {
         val producers = ArrayList<Producer<Item>>(Reachability.recipeProducers(helper.level))
         for ((input, output) in DustRecipes.all()) producers += Producer("dust of ${input.item}", listOf(setOf(input.item), setOf(IndustryContent.DEMOLISHER.get().asItem())), setOf(output.item))
-        for ((input, output) in OreCrystals.all()) producers += Producer("crystals of ${input.item}", listOf(setOf(input.item), setOf(IndustryContent.CRYSTALLIZER.get().asItem())), setOf(output.item))
+        for ((input, output) in OreCrystals.all()) producers += Producer("crystals of ${input.item}", listOf(setOf(input.item), setOf(IndustryContent.CRYSTALLIZER.get().asItem()), setOf(ArtsContent.MACHINE_CORE.get())), setOf(output.item))
         for (r in GerminationRecipes.all()) producers += Producer("germinating ${r.input}", listOf(setOf(r.input)), r.results.map { it.first }.toSet())
         for (r in NaniteInfusionRecipes.all()) producers += Producer("infusing ${r.input()}", listOf(setOf(r.input()), setOf(NaniteContent.NANITE_INFUSER.get().asItem())) + (if (r.microstructures.isEmpty()) emptyList() else listOf(setOf(ArtsContent.PLATE.get().asItem()), setOf(HiveContent.HIVE.get().asItem()))), setOf(r.output()))
         for (mb in FrameMultiblocks.all()) {
@@ -91,6 +91,8 @@ object ReachabilityGameTests {
         }
         producers += Producer("fusing a cutting edge", listOf(setOf(FrameMultiblocks.LATTICE_PIT.block.asItem()), setOf(net.minecraft.world.item.Items.IRON_PICKAXE)),
             setOf(ArtsContent.CUTTING_EDGE.get()))
+        producers += Producer("fusing a machine core", listOf(FrameMultiblocks.LATTICE_PIT.block.asItem(), ArtsContent.CORE_HOUSING.get(), IndustryContent.BASIC_CIRCUIT.get()).map { setOf(it) },
+            setOf(ArtsContent.MACHINE_CORE.get()))
         producers += Producer("filling a hive core shell", listOf(setOf(HiveContent.HIVE_CORE_SHELL.get())), setOf(HiveContent.HIVE_CORE.get()))
         val access = helper.level.registryAccess()
         fun found(blocks: List<Identifier>) = blocks.mapNotNull { BuiltInRegistries.BLOCK.getOptional(it).orElse(null)?.asItem() }

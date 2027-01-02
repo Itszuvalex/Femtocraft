@@ -489,6 +489,7 @@ object DevBenchmark {
                     be.boost.tank.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Industry", 50), true)
                     be.inventory.setSlot(0, IItemStack.of(ItemStack(Items.IRON_ORE, 64)))
                     be.inventory.setSlot(1, IItemStack.Empty)
+                    if (be.core.isEmpty) be.inventory.setSlot(2, IItemStack.of(ItemStack(ArtsContent.MACHINE_CORE.get())))
                 }
                 infusers.forEachIndexed { n, be ->
                     val ingot = if (n == 0) IndustryContent.RIFTIRON_INGOT_DEVOID else IndustryContent.PHASEMETAL_INGOT_DEVOID

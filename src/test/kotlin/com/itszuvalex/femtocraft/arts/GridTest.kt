@@ -38,6 +38,20 @@ class GridTest {
     }
 
     @Test
+    fun Core_CanBeSolvedAndWakesItsFirstNodeCalmly() {
+        val core = Grids.MACHINE_CORE
+        fun laid(pieces: Map<Int, PieceKind>, push: Int) = pieces.entries.fold(GridState(core.id, catalysts = setOf(43), push = push)) { s, (at, kind) -> core.add(s, at, kind)!! }
+        val all = laid(Grids.MACHINE_CORE_SOLVED, Grids.CORE_PUSH)
+        assertEquals(core.nodes.keys, core.awake(all))
+        assertTrue(all.pieces.keys.none { core.canMisbehave(all, it) })
+        // What any pit holds is enough for a plain core.
+        val links = listOf(2, 9, 16, 22, 23, 28, 35, 42).associateWith { PieceKind.LINK } + mapOf(15 to PieceKind.CELL, 8 to PieceKind.SEED, 10 to PieceKind.SEED)
+        val calm = laid(links, Grid.CALM)
+        assertEquals(setOf(3, 43), core.awake(calm))
+        assertTrue(calm.pieces.keys.none { core.canMisbehave(calm, it) })
+    }
+
+    @Test
     fun Node_WakesBetweenItsPressures() {
         val links = mapOf(17 to PieceKind.LINK, 16 to PieceKind.LINK, 9 to PieceKind.LINK)
         fun at(push: Int) = grid.awake(laid(links, push))

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SRS",
+    "RAR",
+    "SRS"
+  ],
+  "key": {
+    "S": "femtocraft:nanoweave_sheet",
+    "R": "femtocraft:riftiron_ingot_activated",
+    "A": "minecraft:amethyst_block"
+  },
+  "result": {
+    "id": "femtocraft:core_housing",
+    "count": 1
+  }
+}

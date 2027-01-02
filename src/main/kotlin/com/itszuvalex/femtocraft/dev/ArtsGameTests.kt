@@ -123,6 +123,7 @@ object ArtsGameTests {
         DevGameTests.test("integration_goes_on_after_a_reload", body = ::reloads)
         DevGameTests.test("weave_is_added_once_and_keeps_the_item", body = ::weaves)
         DevGameTests.test("lattice_pit_builds_a_part", body = ::pitBuilds)
+        DevGameTests.test("pit_makes_machine_cores", body = ::pitMakesCores)
         DevGameTests.test("lattice_pit_by_hand", body = ::pitByHand)
         DevGameTests.test("lattice_pit_head", body = ::pitHead)
         DevGameTests.test("lattice_pit_again", body = ::pitAgain)
@@ -777,6 +778,28 @@ object ArtsGameTests {
 
     private fun items(helper: GameTestHelper) =
         helper.level.getEntitiesOfClass(ItemEntity::class.java, net.minecraft.world.phys.AABB(helper.absolutePos(PIT)).inflate(7.0)).map { it.item }
+
+    /** From a housing to a machine core with all there is, and nothing left to add to that. */
+    private fun pitMakesCores(helper: GameTestHelper) {
+        val (player, team) = host(helper)
+        TechTree.unlock(helper.level.server, team, ARTS)
+        val pit = pit(helper)
+        clamps(helper)
+        helper.assertTrue(pit.start(player, ItemStack(ArtsContent.CORE_HOUSING.get())), "a housing goes in")
+        for ((spot, kind) in Grids.MACHINE_CORE_SOLVED) helper.assertTrue(pit.put(spot, kind), "a piece at $spot")
+        repeat(Grids.CORE_PUSH - Grid.CALM) { pit.push(1) }
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack(com.itszuvalex.femtocraft.industry.IndustryContent.BASIC_CIRCUIT.get()))
+        helper.assertTrue(pit.put(player, Grids.MACHINE_CORE.nodes.entries.single { it.value.catalyst != null }.key) && pit.run(true), "with its circuit it starts")
+        var beats = 0
+        while (pit.grid() != null && beats++ < 500) pit.beat { 0 }
+        val core = items(helper).single()
+        helper.assertTrue(com.itszuvalex.femtocraft.arts.MachineCores.isCore(core), "a core, not $core")
+        helper.assertValueEqual(Weaves.of(core).toSet(), setOf(id("thrifty_core"), id("quick_core"), id("fertile_core")), "with all of it")
+        helper.assertFalse(pit.start(player, core), "nothing left to give it")
+        helper.assertTrue(pit.start(player, ItemStack(ArtsContent.MACHINE_CORE.get())), "one that lacks something goes back in")
+        leave(helper, player)
+        helper.succeed()
+    }
 
     /** From an iron pickaxe to a cutting edge, laid out without a flaw, paid for from the drawers. */
     private fun pitBuilds(helper: GameTestHelper) {

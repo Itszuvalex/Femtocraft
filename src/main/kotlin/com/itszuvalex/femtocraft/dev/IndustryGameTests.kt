@@ -70,6 +70,7 @@ object IndustryGameTests {
         DevGameTests.test("machine_lights_follow_the_crystal_and_the_color_tab", body = ::machineLights)
         DevGameTests.test("demolisher_grinds_cobblestone", 400, ::demolisherGrinds)
         DevGameTests.test("crystallizer_grows_three_crystals_from_an_ore", 400, ::crystallizer)
+        DevGameTests.test("crystallizer_runs_as_well_as_its_core", body = ::crystallizerCore)
         DevGameTests.test("crystallizer_takes_water_from_a_bucket", body = ::crystallizerBucket)
         DevGameTests.test("ores_of_both_sides_make_three_ingots", body = ::tripleOre)
         DevGameTests.test("raw_ore_makes_two_thirds_of_an_ore", body = ::rawOre)
@@ -115,6 +116,10 @@ object IndustryGameTests {
         be.battery.setStorage(5000.0)
         be.inventory.setSlot(0, IItemStack.of(ItemStack(Items.IRON_ORE, 2)))
         be.serverTick()
+        helper.assertValueEqual(be.waitingFor().first().string, "No Machine Core", "waits for a core")
+        helper.assertFalse(be.inventory.canInsert(2, IItemStack.of(ItemStack(com.itszuvalex.femtocraft.arts.ArtsContent.CORE_HOUSING.get()))), "a housing is none yet")
+        be.inventory.insert(2, IItemStack.of(ItemStack(com.itszuvalex.femtocraft.arts.ArtsContent.MACHINE_CORE.get())))
+        be.serverTick()
         helper.assertValueEqual(be.waitingFor().first().string, "No Water", "waits for water")
         be.tank.fill(com.itszuvalex.itszulib.api.adapters.IFluidStack.of(net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 300)), true)
         be.serverTick()
@@ -129,6 +134,30 @@ object IndustryGameTests {
             helper.assertValueEqual(be.boost.tank.amount, 0, "nanites left")
             helper.assertValueEqual(vessel.tank[CrystallizerBlockEntity.TAILINGS], 1, "mineral mesh left over")
         }
+    }
+
+    /** With all there is in its core: half the power, two thirds of the time, and a nanite for every two ores; what is in hand is not seen by pipes. */
+    private fun crystallizerCore(helper: GameTestHelper) {
+        val be = helper.place<CrystallizerBlockEntity>(CENTER, IndustryContent.CRYSTALLIZER.get())
+        val core = com.itszuvalex.femtocraft.arts.Grids.MACHINE_CORE.nodes.values.mapNotNull { it.weave }.fold(ItemStack(com.itszuvalex.femtocraft.arts.ArtsContent.MACHINE_CORE.get()), com.itszuvalex.femtocraft.arts.Weaves::added)
+        be.inventory.setSlot(2, IItemStack.of(core))
+        for (side in Direction.entries) helper.level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, be.blockPos, side)?.let { pipe ->
+            helper.assertTrue((0 until pipe.size()).none { pipe.getResource(it).`is`(core.item) }, "pipes from $side do not see the core")
+        }
+        be.battery.setStorage(5000.0)
+        be.inventory.setSlot(0, IItemStack.of(ItemStack(Items.IRON_ORE, 3)))
+        be.tank.fill(com.itszuvalex.itszulib.api.adapters.IFluidStack.of(net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 1000)), true)
+        be.boost.tank.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Industry", 1), true)
+        var ticks = 0
+        while (be.inventory.get(0).stackSize() > 1 || !be.processing.isEmpty) {
+            be.serverTick()
+            helper.assertTrue(ticks++ < 500, "two ores in ${2 * CrystallizerBlockEntity.TICKS * 2 / 3} ticks")
+        }
+        helper.assertValueEqual(be.inventory.get(1).stackSize(), 6, "crystals of two ores")
+        helper.assertValueEqual(Math.round(5000 - be.battery.storage()).toInt(), CrystallizerBlockEntity.TICKS * 10, "half the power")
+        be.serverTick()
+        helper.assertValueEqual(be.waitingFor().first().string, "No Industry nanites", "the third needs another nanite")
+        helper.succeed()
     }
 
     private fun crystallizerBucket(helper: GameTestHelper) {
