@@ -77,11 +77,12 @@ object NaniteCubes {
                 .setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(pose, face.stepX.toFloat(), face.stepY.toFloat(), face.stepZ.toFloat())
         }
         // All in cubes, from the left, the bottom and the front.
-        fun front(width: Float, from: Float, to: Float) {
-            corner(0f, from, 0f, 0f, from, Direction.SOUTH)
-            corner(width, from, 0f, width, from, Direction.SOUTH)
-            corner(width, to, 0f, width, to, Direction.SOUTH)
-            corner(0f, to, 0f, 0f, to, Direction.SOUTH)
+        fun front(left: Float, right: Float, row: Float, from: Float, to: Float) {
+            if (left >= right) return
+            corner(left, from, row, left, from, Direction.SOUTH)
+            corner(right, from, row, right, from, Direction.SOUTH)
+            corner(right, to, row, right, to, Direction.SOUTH)
+            corner(left, to, row, left, to, Direction.SOUTH)
         }
         fun top(from: Float, to: Float, row: Float, height: Float) {
             if (from >= to) return
@@ -100,25 +101,27 @@ object NaniteCubes {
         }
         val wide = ROW.toFloat()
         if (Direction.SOUTH !in sides) return
-        if (amount <= 0) return front(wide, 0f, .2f)
+        if (amount <= 0) return front(0f, wide, 0f, 0f, .2f)
         val layers = (amount / LAYER).toFloat()
-        // How many of the unfinished layer are in the front row, which fills first, and how many behind it.
-        val first = (amount % LAYER).coerceAtMost(ROW).toFloat()
-        val second = (amount % LAYER - ROW).coerceAtLeast(0).toFloat()
-        if (layers > 0) front(wide, 0f, layers)
-        if (first > 0) front(first, layers, layers + 1)
-        if (Direction.UP in sides) for ((row, n) in listOf(0f to first, 1f to second)) {
+        // How many of the unfinished layer are in the back row, which fills first since the front one hides it, and how many before it.
+        val behind = (amount % LAYER).coerceAtMost(ROW).toFloat()
+        val before = (amount % LAYER - ROW).coerceAtLeast(0).toFloat()
+        if (layers > 0) front(0f, wide, 0f, 0f, layers)
+        front(0f, before, 0f, layers, layers + 1)
+        front(before, behind, 1f, layers, layers + 1)
+        if (Direction.UP in sides) for ((row, n) in listOf(0f to before, 1f to behind)) {
             top(0f, n, row, layers + 1)
             if (layers > 0) top(n, wide, row, layers)
         }
         if (Direction.WEST in sides) {
             side(Direction.WEST, 0f, 0f, 2f, 0f, layers)
-            if (first > 0) side(Direction.WEST, 0f, 0f, if (second > 0) 2f else 1f, layers, layers + 1)
+            if (before > 0) side(Direction.WEST, 0f, 0f, 1f, layers, layers + 1)
+            if (behind > 0) side(Direction.WEST, 0f, 1f, 1f, layers, layers + 1)
         }
         if (Direction.EAST in sides) {
             side(Direction.EAST, wide, 0f, 2f, 0f, layers)
-            if (first > 0) side(Direction.EAST, first, 0f, 1f, layers, layers + 1)
-            if (second > 0) side(Direction.EAST, second, 1f, 1f, layers, layers + 1)
+            if (before > 0) side(Direction.EAST, before, 0f, 1f, layers, layers + 1)
+            if (behind > 0) side(Direction.EAST, behind, 1f, 1f, layers, layers + 1)
         }
     }
 }
