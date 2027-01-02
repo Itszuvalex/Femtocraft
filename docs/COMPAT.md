@@ -84,6 +84,11 @@ Items in the tag `femtocraft:takes_cutting_edge` can be made into a Cutting Edge
 Blocks in the tag `femtocraft:steadies_integration` near an integration table lower its risk; near an integration bench they help to hold an open item. A mod's own weaves (what a woven
 item does) are code: `Weaves.register`.
 
+## Ores and the mining rig
+
+The Mining Rig takes blocks in `c:ores`. It leaves the rock that `c:ores_in_ground/deepslate` or `c:ores_in_ground/netherrack` name, otherwise stone. Put an ore in the
+block tag `femtocraft:mining_rig_spares` to keep it from rigs.
+
 ## Not open yet
 
 The list of archetypes is fixed in code (`NaniteArchetypes`), nothing founds Utility or Military hives yet, and other mods'

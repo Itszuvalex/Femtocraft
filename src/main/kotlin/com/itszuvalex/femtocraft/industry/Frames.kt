@@ -81,6 +81,8 @@ class FrameMultiblock(
     private val stateFactory: (Runnable) -> IMultiblockState,
     /** The item that is this machine when it is broken or wrenched, if it keeps its contents ([PackedState]). */
     val packedItem: (() -> Item)? = null,
+    /** What a player's team needs to have researched before they can put it up, if anything. */
+    val technology: Identifier? = null,
 ) {
     /** A fresh shared state, e.g. to read what a packed item holds. */
     fun newState(onChanged: Runnable = Runnable {}): IMultiblockState = stateFactory(onChanged)
@@ -217,6 +219,12 @@ object FrameMultiblocks {
     val LATTICE_PIT = register(FrameMultiblock("lattice_pit", setOf(BASIC), Triple(5, 1, 5),
         { listOf(ItemStack(net.minecraft.world.item.Items.PISTON, 9), ItemStack(net.minecraft.world.item.Items.AMETHYST_SHARD, 8)) },
         { com.itszuvalex.femtocraft.arts.ArtsContent.PIT.get() }, ::PitState))
+
+    // AI-DESIGN: mining-rig
+    @JvmField
+    val MINING_RIG = register(FrameMultiblock("mining_rig", setOf(BASIC), Triple(3, 3, 3),
+        { listOf(ItemStack(IndustryContent.RIFTIRON_INGOT_ACTIVATED.get(), 16), ItemStack(IndustryContent.BASIC_CIRCUIT.get(), 4), ItemStack(IndustryContent.ENERGY_REGULATOR.get(), 2)) },
+        { IndustryContent.MINING_RIG.get() }, ::MiningRigState, { IndustryContent.MINING_RIG_ITEM.get() }, MiningRigState.TECHNOLOGY))
 
     /** Wired power storage (DECISIONS D33), built around Micro Cubes. */
     @JvmField
@@ -484,6 +492,7 @@ class FrameItem(properties: Properties) : Item(properties) {
         val multi = FrameMultiblocks.get(selection(stack)) ?: return InteractionResult.PASS
         val controller = MultiblockPlacement.anchor(level, context.clickedPos, context.clickedFace)
         if (!multi.canPlaceAt(level, controller)) return InteractionResult.PASS
+        if (!MultiblockPlacement.mayPlace(player, multi)) return InteractionResult.FAIL
         val creative = player?.abilities?.instabuild == true
         if (!creative && stack.count < multi.numFrames) return InteractionResult.PASS
         if (level.isClientSide) return InteractionResult.SUCCESS

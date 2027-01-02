@@ -125,6 +125,7 @@ object ArtsGameTests {
         DevGameTests.test("weave_is_added_once_and_keeps_the_item", body = ::weaves)
         DevGameTests.test("lattice_pit_builds_a_part", body = ::pitBuilds)
         DevGameTests.test("pit_makes_machine_cores", body = ::pitMakesCores)
+        DevGameTests.test("lattice_pit_makes_mining_heads", body = ::pitMakesMiningHeads)
         DevGameTests.test("lattice_pit_by_hand", body = ::pitByHand)
         DevGameTests.test("lattice_pit_head", body = ::pitHead)
         DevGameTests.test("lattice_pit_again", body = ::pitAgain)
@@ -841,6 +842,25 @@ object ArtsGameTests {
         helper.assertValueEqual(Weaves.of(core).toSet(), setOf(id("thrifty_core"), id("quick_core"), id("fertile_core")), "with all of it")
         helper.assertFalse(pit.start(player, core), "nothing left to give it")
         helper.assertTrue(pit.start(player, ItemStack(ArtsContent.MACHINE_CORE.get())), "one that lacks something goes back in")
+        leave(helper, player)
+        helper.succeed()
+    }
+
+    private fun pitMakesMiningHeads(helper: GameTestHelper) {
+        val (player, team) = host(helper)
+        TechTree.unlock(helper.level.server, team, ARTS)
+        val pit = pit(helper)
+        clamps(helper)
+        helper.assertTrue(pit.start(player, ItemStack(ArtsContent.MINING_HEAD_BLANK.get())), "a blank goes in")
+        for ((spot, kind) in Grids.MINING_HEAD_SOLVED) helper.assertTrue(pit.put(spot, kind), "a piece at $spot")
+        repeat(Grids.HEAD_PUSH - Grid.CALM) { pit.push(1) }
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack(Items.DIAMOND))
+        helper.assertTrue(pit.put(player, Grids.MINING_HEAD.nodes.entries.single { it.value.catalyst != null }.key) && pit.run(true), "with its diamond it starts")
+        var beats = 0
+        while (pit.grid() != null && beats++ < 500) pit.beat { 0 }
+        val head = items(helper).single()
+        helper.assertTrue(com.itszuvalex.femtocraft.industry.MiningHeads.isHead(head), "a mining head, not $head")
+        helper.assertValueEqual(Weaves.of(head).toSet(), setOf(id("wide_head"), id("quick_head"), id("whole_head")), "with all of it")
         leave(helper, player)
         helper.succeed()
     }

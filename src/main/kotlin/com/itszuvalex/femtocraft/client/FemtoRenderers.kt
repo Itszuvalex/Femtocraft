@@ -41,6 +41,7 @@ object FemtoRenderers {
         event.registerBlockEntityRenderer(IndustryContent.FRAME_BE.get()) { FrameRenderer() }
         event.registerBlockEntityRenderer(com.itszuvalex.femtocraft.logistics.LogisticsContent.FLUID_RESERVOIR_BE.get()) { ReservoirRenderer() }
         event.registerBlockEntityRenderer(com.itszuvalex.femtocraft.logistics.LogisticsContent.CONDUIT_BE.get()) { ConduitChipRenderer() }
+        event.registerBlockEntityRenderer(IndustryContent.MINING_RIG_BE.get()) { RigRenderer() }
         event.registerBlockEntityRenderer(PowerContent.ATMOSPHERIC_BASE_BE.get()) { ArcRenderer() }
         event.registerBlockEntityRenderer(PowerContent.POWER_PEDESTAL_BE.get()) { PowerGateRenderer() }
         event.registerBlockEntityRenderer(PowerContent.POWER_SINK_BE.get()) { PowerGateRenderer() }

@@ -1,5 +1,9 @@
 package com.itszuvalex.femtocraft.client
 
+import com.mojang.blaze3d.vertex.VertexConsumer
+import com.mojang.blaze3d.vertex.PoseStack
+import com.itszuvalex.femtocraft.industry.MiningHeads
+import com.itszuvalex.femtocraft.industry.FrameMultiblocks
 import com.itszuvalex.femtocraft.Femtocraft
 import com.itszuvalex.femtocraft.industry.FrameItem
 import com.itszuvalex.femtocraft.industry.MultiblockPlacement
@@ -46,7 +50,7 @@ object Previews {
         .withDepthStencilState(Optional.empty())
         .build()
 
-    private val SEE_THROUGH_LINES: RenderType = RenderType.create(
+    val SEE_THROUGH_LINES: RenderType = RenderType.create(
         "${Femtocraft.ID}_lines_see_through",
         RenderSetup.builder(SEE_THROUGH_PIPELINE)
             .setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
@@ -75,6 +79,8 @@ object Previews {
             val boxes = ArrayList<Pair<AABB, Int>>()
             boxes += AABB(anchor).expandTowards(x - 1.0, y - 1.0, z - 1.0) to color
             multi.takenLocations(anchor).forEach { boxes += AABB(it).deflate(.05) to ((color and 0xFFFFFF) or INNER_ALPHA) }
+            // What it will reach.
+            if (multi === FrameMultiblocks.MINING_RIG) boxes += RigRenderer.zone(anchor.offset(1, 0, 1), MiningHeads.REACH, anchor.y - 1) to color
             lines(event, camera, boxes)
             // The machine itself, see-through, facing the way it will.
             val pose = event.poseStack
@@ -112,14 +118,19 @@ object Previews {
 
     private fun lines(event: SubmitCustomGeometryEvent, camera: Vec3, boxes: List<Pair<AABB, Int>>, type: RenderType = RenderTypes.lines()) {
         event.submitNodeCollector.submitCustomGeometry(event.poseStack, type) { pose, buffer ->
-            for ((box, color) in boxes) {
-                val b = box.move(-camera.x, -camera.y, -camera.z)
-                for ((from, to) in edges(b)) {
-                    val normal = Vector3f((to.x - from.x).toFloat(), (to.y - from.y).toFloat(), (to.z - from.z).toFloat()).normalize()
-                    buffer.addVertex(pose, from.x.toFloat(), from.y.toFloat(), from.z.toFloat()).setColor(color).setNormal(pose, normal).setLineWidth(2f)
-                    buffer.addVertex(pose, to.x.toFloat(), to.y.toFloat(), to.z.toFloat()).setColor(color).setNormal(pose, normal).setLineWidth(2f)
-                }
-            }
+            boxes(pose, buffer, boxes.map { (box, color) -> box.move(-camera.x, -camera.y, -camera.z) to color })
+        }
+    }
+
+    /** The edges of [boxes], for a render type of lines. */
+    fun boxes(pose: PoseStack.Pose, buffer: VertexConsumer, boxes: List<Pair<AABB, Int>>) {
+        for ((box, color) in boxes) for ((from, to) in edges(box)) {
+            val normal = Vector3f((to.x - from.x).toFloat(), (to.y - from.y).toFloat(), (to.z - from.z).toFloat())
+            // A box that is flat has edges without a length, which have no direction.
+            if (normal.lengthSquared() < 1e-8f) continue
+            normal.normalize()
+            buffer.addVertex(pose, from.x.toFloat(), from.y.toFloat(), from.z.toFloat()).setColor(color).setNormal(pose, normal).setLineWidth(2f)
+            buffer.addVertex(pose, to.x.toFloat(), to.y.toFloat(), to.z.toFloat()).setColor(color).setNormal(pose, normal).setLineWidth(2f)
         }
     }
 

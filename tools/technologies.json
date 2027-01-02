@@ -632,5 +632,14 @@
   "prerequisites": [
    "potentiality_harnessing"
   ]
+ },
+ {
+  "id": "deep_boring",
+  "name": "Deep Boring",
+  "description": "The good stuff is at the bottom anyway. A mining rig can start with the deepest layer.",
+  "level": "nano",
+  "prerequisites": [
+   "nano_circuits"
+  ]
  }
 ]

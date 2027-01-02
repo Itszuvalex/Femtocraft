@@ -59,15 +59,15 @@ class FragNaniteTank @JvmOverloads constructor(
  * loads a chunk.
  */
 class FragNaniteAutoIO @JvmOverloads constructor(
-    private val ticksPerOperation: Int = TICKS_DEFAULT,
     private val amountPerOperation: Int = AMOUNT_DEFAULT,
+    private val ticksPerOperation: () -> Int = { TICKS_DEFAULT },
 ) : InternalBlockEntityFragment(), IBlockEntityTickable {
     var ticks = 0
         private set
 
     override fun tick(level: ILevel, blockPos: BlockPos, blockState: BlockState) {
         if (level.isClientSide()) return
-        ticks = FragAutoIO.incrementTicks(ticks, ticksPerOperation)
+        ticks = FragAutoIO.incrementTicks(ticks, ticksPerOperation())
         if (ticks != 0) return
         val config = host?.blockEntity()?.getModule(NaniteModules.NANITE_STORAGE_CONFIGURABLE, null) ?: return
         var input = amountPerOperation

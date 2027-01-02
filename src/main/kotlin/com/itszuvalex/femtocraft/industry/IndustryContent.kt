@@ -1,5 +1,6 @@
 package com.itszuvalex.femtocraft.industry
 
+import com.itszuvalex.femtocraft.core.FemtoNetwork
 import com.itszuvalex.femtocraft.FemtoRegistries
 import com.itszuvalex.femtocraft.core.ResearchBlockItem
 import net.minecraft.world.item.Item
@@ -64,6 +65,8 @@ object IndustryContent {
     @JvmField val DEMOLISHER = block("demolisher", true, ::DemolisherBlock, ::machine)
     @JvmField val CRYSTALLIZER = block("crystallizer", false, ::CrystallizerBlock, ::machine)
     @JvmField val CRYSTALLIZER_ITEM = R.ITEMS.registerItem("crystallizer") { ResearchBlockItem(CRYSTALLIZER.get(), it.useBlockDescriptionPrefix(), CrystallizerBlockEntity.TECHNOLOGY) }
+    @JvmField val MINING_RIG = block("mining_rig", false, ::MiningRigBlock) { machine(it).noOcclusion() }
+    @JvmField val MINING_RIG_ITEM: DeferredItem<PackedMultiblockItem> = R.ITEMS.registerItem("mining_rig", { PackedMultiblockItem({ FrameMultiblocks.MINING_RIG }, it) }, UnaryOperator { it.stacksTo(16) })
     @JvmField val AUTOCRAFTER = block("autocrafter", true, ::AutocrafterBlock, ::machine)
 
     // Frames and frame-built multiblocks (placed by the frame item; no block items, DECISIONS D8)
@@ -74,12 +77,14 @@ object IndustryContent {
     @JvmField val NANO_FURNACE_BE = R.blockEntity("nano_furnace", ::NanoFurnaceBlockEntity, NANO_FURNACE::get)
     @JvmField val DEMOLISHER_BE = R.blockEntity("demolisher", ::DemolisherBlockEntity, DEMOLISHER::get)
     @JvmField val CRYSTALLIZER_BE = R.blockEntity("crystallizer", ::CrystallizerBlockEntity, CRYSTALLIZER::get)
+    @JvmField val MINING_RIG_BE = R.blockEntity("mining_rig", ::MiningRigBlockEntity, MINING_RIG::get)
     @JvmField val AUTOCRAFTER_BE = R.blockEntity("autocrafter", ::AutocrafterBlockEntity, AUTOCRAFTER::get)
     @JvmField val FRAME_BE = R.blockEntity("frame", ::FrameBlockEntity, FRAME::get)
     @JvmField val GERMINATION_CHAMBER_BE = R.blockEntity("germination_chamber", ::GerminationChamberBlockEntity, GERMINATION_CHAMBER::get)
     @JvmField val CRYSTAL_FOCUSING_CHAMBER_BE = R.blockEntity("crystal_focusing_chamber", ::CrystalFocusingChamberBlockEntity, CRYSTAL_FOCUSING_CHAMBER::get)
 
     @JvmField val MACHINE_MENU = R.blockMenu<ProcessingMachineBlockEntity, MachineMenu>("machine", ::MachineMenu)
+    @JvmField val MINING_RIG_MENU = R.blockMenu<MiningRigBlockEntity, MiningRigMenu>("mining_rig", ::MiningRigMenu)
     @JvmField val AUTOCRAFTER_MENU = R.blockMenu<AutocrafterBlockEntity, AutocrafterMenu>("autocrafter", ::AutocrafterMenu)
     @JvmField val FRAME_MENU = R.blockMenu<FrameBlockEntity, FrameMenu>("frame", ::FrameMenu)
     @JvmField val GERMINATION_CHAMBER_MENU = R.blockMenu<GerminationChamberBlockEntity, GerminationChamberMenu>("germination_chamber", ::GerminationChamberMenu)
@@ -95,5 +100,8 @@ object IndustryContent {
         MultiblockPlacement.init()
         ConfiguratorItem.MODE
         CraftingTemplateItem.PATTERN
+        FemtoNetwork.toClient(RigWorkPayload.TYPE, RigWorkPayload.STREAM_CODEC) { work, context ->
+            (context.player().level().getBlockEntity(work.rig) as? MiningRigBlockEntity)?.look(work.target, work.ticks)
+        }
     }
 }

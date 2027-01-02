@@ -14,6 +14,7 @@ import com.itszuvalex.femtocraft.industry.FrameState
 import com.itszuvalex.femtocraft.industry.GerminationChamberMenu
 import com.itszuvalex.femtocraft.industry.GerminationState
 import com.itszuvalex.femtocraft.industry.MachineMenu
+import com.itszuvalex.femtocraft.industry.MiningRigMenu
 import com.itszuvalex.itszulib.client.ScreenHelpers
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import com.itszuvalex.itszulib.client.screen.SelectorEntry
@@ -31,6 +32,44 @@ class MachineScreen(menu: MachineMenu, inventory: Inventory, title: Component) :
         progress(graphics, 79, 40, 24, 6, menu.progress)
         menu.water?.let { waterTank(graphics, it, CrystallizerBlockEntity.TANK_SIZE, mouseX, mouseY) }
         waiting(graphics, menu.waiting, 22, 60, mouseX, mouseY)
+    }
+}
+
+/** A mining rig: its head, how far it is with an ore, where it looks and what came up. */
+class MiningRigScreen(menu: MiningRigMenu, inventory: Inventory, title: Component) : FemtoScreen<MiningRigMenu>(menu, inventory, title) {
+    /** Ores only or strip mining. */
+    private var mode: ThemedButton? = null
+
+    /** What [mode] shows: strip mining or not, and whether that may be changed. */
+    private var shown: Pair<Boolean, Boolean>? = null
+
+    override fun init() {
+        super.init()
+        shown = null
+        mode = addRenderableWidget(ThemedButton(leftPos + 29, topPos + 38, 75, 13, Component.translatable("gui.femtocraft.mining_rig.ores"),
+            { ClientPacketDistributor.sendToServer(MenuActionPayload(menu.containerId, MiningRigMenu.ACTION_STRIP, 0)) }))
+    }
+
+    override fun addComponents() {
+        addPowerGauge(8, 18) { menu.battery }
+    }
+
+    override fun defaultPanels() = super.defaultPanels() + RigTab.panel(menu)
+
+    override fun extractContents(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
+        if (shown != menu.strip to menu.stripAllowed) {
+            shown = menu.strip to menu.stripAllowed
+            val key = "gui.femtocraft.mining_rig." + if (menu.strip && menu.stripAllowed) "strip" else "ores"
+            mode?.message = Component.translatable(key)
+            mode?.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable(if (menu.stripAllowed) "$key.tip" else "gui.femtocraft.mining_rig.not_allowed")))
+            mode?.active = menu.stripAllowed
+            mode?.accent = if (menu.strip && menu.stripAllowed) ButtonAccents.DANGER else ButtonAccents.IO
+        }
+        progress(graphics, 54, 18, 50, 6, menu.progress)
+        menu.taking.firstOrNull()?.let { ScreenHelpers.tooltipIfHovered(graphics, mouseX, mouseY, leftPos + 54, topPos + 18, 50, 18, listOf(Component.translatable("gui.femtocraft.mining_rig.taking", it))) }
+        text(graphics, Component.translatable("gui.femtocraft.mining_rig.depth", menu.depth), 54, 27)
+        text(graphics, Component.translatable("gui.femtocraft.mining_rig.mined", menu.mined), 30, 53)
+        waiting(graphics, menu.waiting, 30, 63, mouseX, mouseY)
     }
 }
 

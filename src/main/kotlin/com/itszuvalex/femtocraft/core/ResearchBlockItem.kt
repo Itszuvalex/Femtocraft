@@ -31,9 +31,11 @@ open class ResearchBlockItem(block: Block, properties: Properties, private val t
         builder.accept(Component.translatable("tooltip.femtocraft.needs_research", name()).withStyle(ChatFormatting.GRAY))
     }
 
-    private fun name() = Component.translatable("technology.${technology.namespace}.${technology.path}")
+    private fun name() = name(technology)
 
     companion object {
+        fun name(technology: Identifier): Component = Component.translatable("technology.${technology.namespace}.${technology.path}")
+
         /** A technology that does not exist (a datapack took it out) locks nothing. */
         fun canPlace(player: Player, technology: Identifier): Boolean =
             player.abilities.instabuild || TechTree.of(player.level().registryAccess())[technology] == null || TechTree.isResearched(player, technology)

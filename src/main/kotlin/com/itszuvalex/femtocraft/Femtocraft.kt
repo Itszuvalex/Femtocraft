@@ -33,6 +33,7 @@ object Femtocraft {
 
     init {
         // Content objects register into FemtoRegistries (and register their modules) when initialized.
+        com.itszuvalex.femtocraft.core.FemtoServerConfig.register()
         FemtoSounds.init()
         com.itszuvalex.femtocraft.core.FemtoParticles.init()
         PowerContent.init()

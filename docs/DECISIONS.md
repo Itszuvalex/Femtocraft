@@ -1332,3 +1332,40 @@ elsewhere. Two ways now, by hand first and by pipe after, as the plan has it for
   none had: 20 chips trying to fill a full wall of 200 drawers cost 6 ms a tick before, 0.16 ms now (`tools/bench.sh`). Chips notice within two seconds
   that a full wall has room again.
 - To see it: `-Pshowcase=115` (a vessel into drawers and a cartridge), 116 (a chip's screen with its filter).
+
+## D41. A mining rig takes the ores and leaves the rock — PROOF OF CONCEPT (maintainer, 2027-01-02: only ores by default, strip mining optional; details proposed)
+
+The Mining Rig is a 3x3x3 frame multiblock ("an autominer should be a multiblock, just to be more impressive", maintainer) that needs 16 activated riftiron ingots, 4
+basic circuits and 2 energy regulators. Broken, it becomes one item that keeps what it holds. Industry nanites seep down, bring up one ore after another and leave
+stone, deepslate or netherrack in its place, so the land above stays as it was.
+
+- **Its zone** is centred on it: 17x17 blocks, 25x25 with a wide head, from its foot to the bottom of the world. It is marked as the maintainer described: a glow stick
+  comes up just outside each corner, with v3's logistics beam between them and to the rig, purple for ores and red for strip mining. A button hides it for everybody.
+  The placement preview shows the zone too.
+- **What it takes** puts itself together over the rig out of nanites, and a square on the ground closes in over it. Looking at the rig from up to 16 blocks away
+  shows the zone, the layer and the block through the rock.
+- **From the bottom**: a button in its "What to dig" tab starts with the deepest layer, once the technology Deep Boring is researched (maintainer: "a research or specific head").
+- **List**: nine entries that it takes only, or leaves. Raw iron or any iron ore stands for every iron ore; a plain block for itself.
+- **Strip mining** is a switch on the rig's screen: it takes every block below and leaves a pit. The maintainer asked for it as an option, off by default, that server
+  owners can turn off. So the switch starts at "Ores only", and only works where the server config `stripMining` (`femtocraft-server.toml`) is on, which it is not at
+  first. Turning it off there sends every rig back to ores. Blocks with a block entity (chests, machines), fluids, unbreakable blocks and spared ones stay. Ground as
+  hard as stone takes half a second and a tenth of an ore's power and nanites.
+
+- Both sides meet in its **Mining Head**: industry makes the blank, the Lattice Pit makes the head of it on a grid of its own, with a diamond in its slot. The rig does
+  nothing without one; the head does not wear out and can go back into the pit for a node it lacks.
+
+| Node | Pressure to wake | What it does |
+|---|---|---|
+| Wide | 4 to 7 | reaches 12 blocks out instead of 8 |
+| Quick | 8 and more | half as fast again |
+| Whole | 11 and more, 6 Industry nanites | ores come up whole, which the Crystallizer makes more of than of raw ore |
+
+- 5 seconds and 1000 power for an ore as hard as iron's, longer for harder ones. It goes layer by layer from the top, down to the bottom of the world.
+- What comes up is what a netherite pickaxe would get, without its experience. It posts a block break event first, so that mods that protect land can refuse. Ores in the tag
+  `femtocraft:mining_rig_spares`, unbreakable ones and ones with a block entity stay.
+- Light on the server: a rig looks at 64 blocks a tick and only between two ores, passes over chunk sections without ores, never loads a chunk, and rests ten minutes
+  after a pass that found nothing (or until it gets a wider head).
+- Rigs whose areas overlap don't know of each other yet: now and then two work on the same block, and the slower one's power and nanites are lost.
+- 27 blocks cost little more than one: only the home block ticks, and every 20 ticks lets the others move things in and out (50 rigs: 0.5 to 0.7 ms a tick while all ticked, 0.25 ms now).
+  Clients hear of a block once, when it begins (plain ground at most twice a second), and work out the rest. 50 rigs in sight with all their zones cost 6 ms a frame on a software renderer.
+- To see it: `-Pshowcase=117`, 118 (its screen), 119 (strip mining, sped up), 120 (all of the zone), 121 (looking at it).

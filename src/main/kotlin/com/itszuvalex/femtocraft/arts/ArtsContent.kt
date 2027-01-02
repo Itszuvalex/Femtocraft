@@ -65,6 +65,11 @@ object ArtsContent {
     @JvmField val CORE_HOUSING = R.ITEMS.registerSimpleItem("core_housing")
     @JvmField val MACHINE_CORE = R.ITEMS.registerItem("machine_core", ::Item, UnaryOperator { it.stacksTo(1) })
 
+    // AI-DESIGN: mining-rig
+    /** What a pit makes a [MINING_HEAD] of ([com.itszuvalex.femtocraft.industry.MiningHeads]). */
+    @JvmField val MINING_HEAD_BLANK = R.ITEMS.registerItem("mining_head_blank", ::Item, UnaryOperator { it.stacksTo(16) })
+    @JvmField val MINING_HEAD = R.ITEMS.registerItem("mining_head", ::Item, UnaryOperator { it.stacksTo(1) })
+
     /** The pieces a lattice pit is filled with. */
     @JvmField val PIECES = PieceKind.entries.associateWith { kind -> R.ITEMS.registerItem(kind.itemName) { PieceItem(kind, it) } }
 
@@ -98,6 +103,7 @@ object ArtsContent {
         Weaves.init()
         Lattices.init()
         MachineCores.init()
+        com.itszuvalex.femtocraft.industry.MiningHeads.init()
         BenchHands.init()
         PitHands.init()
         Conversions.init()
