@@ -174,12 +174,44 @@ def power_pedestal():
     return {**dict(zip(("Box002", "Box003", "Box004"), square_rings(((3, 1, 5), (3, 1, 7.5), (3, 1, 10)), (12.4, 61.4)))), "Box005": []}
 
 
+def crystal_cluster():
+    """
+    The crystal cluster's ten crystals: a tall one and shoots around its foot, four of them leaning out at 45 degrees. Each is
+    a square shaft with a narrower tip, in v3's texture.
+    """
+    def crystal(i, x, y, z, width, tall, tip, lean=None):
+        """Standing on (x, y, z), its middle; [lean] is the axis (0 x, 2 z) and the way (1, -1) it leans."""
+        half, top = width / 2, width / 4
+        boxes = [((x - half, y, z - half), (x + half, y + tall, z + half))]
+        if tip:
+            boxes.append(((x - top, y + tall, z - top), (x + top, y + tall + tip, z + top)))
+        out = [q for lo, hi in boxes for j, side in enumerate(SIDES)
+               for q in quads(lo, hi, side, (0, 0, 64, 64), start=(7 * i + 11 * j, 13 * i + 5 * j))]
+        if not lean:
+            return out
+        axis, way = lean
+        foot, r = (x, y, z), .5 ** .5
+
+        def leaning(at):
+            across, up = at[axis] - foot[axis], at[1] - y
+            at = list(at)
+            at[axis], at[1] = foot[axis] + r * (across + way * up), y + r * (up - way * across)
+            return tuple(at)
+
+        return [(material, [leaning(at) for at in corners], uvs) for material, corners, uvs in out]
+
+    crystals = [(8, 0, 8, 4, 12, 2), (6.5, 0, 6, 2, 7, 1), (10, 0, 10.5, 2, 6, 1), (5, 0, 11, 1, 4, 0), (11, 0, 5, 1, 3, 0), (11.5, 0, 11.5, 1, 2, 0),
+                (10, .5, 8, 2, 6, 1, (0, 1)), (6, .5, 9, 2, 5, 1, (0, -1)), (8, .5, 10, 2, 5, 1, (2, 1)), (9, .5, 6, 2, 5, 1, (2, -1))]
+    return {f"Gengon{i + 1:03d}": crystal(i, *row) for i, row in enumerate(crystals)}
+
+
 # model -> group -> the quads that replace it (see [quads]); units a side of the model's texture.
 BOXES = {"nanite_hive": {"Sphere001": hive_core()}, "swarm_cluster": {"Sphere001": hive_core()}, "germination_chamber": chamber(),
-         "crystal_mount": crystal_mount(), "power_sink": power_sink(), "power_pedestal": power_pedestal()}
+         "crystal_mount": crystal_mount(), "power_sink": power_sink(), "power_pedestal": power_pedestal(),
+         "crystal_cluster": crystal_cluster()}
 CENTRE = {"nanite_hive": (.5, 0, .5), "swarm_cluster": (.5, 0, .5), "germination_chamber": (1, 0, 1), "crystal_mount": (.5, 0, .5),
-          "power_sink": (.5, 0, .5), "power_pedestal": (.5, 0, .5)}
-UNITS = {"nanite_hive": 64, "swarm_cluster": 64, "germination_chamber": 128, "crystal_mount": 64, "power_sink": 64, "power_pedestal": 64}
+          "power_sink": (.5, 0, .5), "power_pedestal": (.5, 0, .5), "crystal_cluster": (.5, 0, .5)}
+UNITS = {"nanite_hive": 64, "swarm_cluster": 64, "germination_chamber": 128, "crystal_mount": 64, "power_sink": 64, "power_pedestal": 64, "crystal_cluster": 64}
 
 # Base textures whose holes and unused texels are filled: texture name -> the model whose UVs say what is used.
 FILLED = {"nanite_hive": "nanite_hive", "germination_chamber": "germination_chamber",
@@ -379,10 +411,11 @@ def convert(name, src, offset, scale, material, color_groups):
     v, vt, vn, groups = parse(os.path.join(ART, src))
     replaced = {}  # group -> [(material, face)]
     for gname, boxes in BOXES.get(name, {}).items():
-        # Boxes count pixels from the model's corner; v3's models are centred on x/z = 0.
+        # Boxes count pixels from the model's corner; v3's models are centred on x/z = 0, and the cluster's is 100 times too big.
+        unit = scale if name == "crystal_cluster" else 1
         replaced[gname] = []
         for kind, corners, uvs in boxes:
-            v += [tuple(c / 16 - o for c, o in zip(at, CENTRE[name])) for at in corners]
+            v += [tuple((c / 16 - o) / unit for c, o in zip(at, CENTRE[name])) for at in corners]
             vt += [(u / UNITS[name], 1 - w / UNITS[name]) for u, w in uvs]
             replaced[gname].append((kind, [(len(v) - 4 + i, len(vt) - 4 + i, None) for i in range(4)]))
     v = [tuple(c * scale + offset[i] for i, c in enumerate(p)) for p in v]
