@@ -716,7 +716,7 @@ object Grids {
         Lattices.state(stack).open -> null
         stack.`is`(TAKES_CUTTING_EDGE) -> CUTTING_EDGE
         stack.`is`(MachineCores.TAKES_MACHINE_CORE) -> MACHINE_CORE
-        else -> null
+        else -> Swarmweave.gridOf(stack)
     }
 
     // AI-DESIGN: arts-grid
@@ -765,7 +765,7 @@ object Grids {
 
     internal const val CORE_PUSH = 10
 
-    private val all = listOf(CUTTING_EDGE, MACHINE_CORE).associateBy(Grid::id)
+    private val all = (listOf(CUTTING_EDGE, MACHINE_CORE) + SwarmweaveGrids.ALL.map { it.grid }).associateBy(Grid::id)
 
     /** Everything some node gives. */
     val weaves: Set<Identifier> get() = all.values.flatMap { it.nodes.values }.mapNotNullTo(HashSet()) { it.weave }

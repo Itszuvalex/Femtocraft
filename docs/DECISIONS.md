@@ -1332,3 +1332,26 @@ elsewhere. Two ways now, by hand first and by pipe after, as the plan has it for
   none had: 20 chips trying to fill a full wall of 200 drawers cost 6 ms a tick before, 0.16 ms now (`tools/bench.sh`). Chips notice within two seconds
   that a full wall has room again.
 - To see it: `-Pshowcase=115` (a vessel into drawers and a cartridge), 116 (a chip's screen with its filter).
+
+## D44. Armor for a host: the Swarmweave suit — FIRST VERSION (maintainer, 2027-01-02; details proposed)
+
+Asked for: magic armor and utility gear, made in the lattice pit like the Cutting Edge. The maintainer's list of what magic lacks has armor, utility, health and hunger
+on it. Everything below is proposed (AI-DESIGN `swarmweave`).
+
+- A pit makes each piece of its iron counterpart (`Swarmweave`, grids in `SwarmweaveGrids`). It protects, lasts and takes enchantments as iron does, and keeps its name, enchantments and
+  wear. What it gains are effects, one per node, and a piece that lacks some goes back in.
+- The suit is part of the wearer's swarm: what acts takes **Archive nanites from the host's own body**, which breeds them back out of food. So food becomes health,
+  air and steps, and the sun can become food. Effects that only change how one moves cost nothing.
+
+| Piece | First node, calm | Second, 9 to 10 | Third, 11 to 12 | Slot |
+|---|---|---|---|---|
+| Hood | Luminous eyes: see in the dark | Recycled breath: a nanite is 10 seconds of air | Sunleaf: half a drumstick every 30 seconds in the sun (4 Growth nanites) | amethyst shard |
+| Vest | Mending swarm: a nanite heals a heart, every 3 seconds | Hardening: a nanite per 3 damage takes half of hits of 3 and more | Last stand: 5 nanites save a life (6 Fauna) | honeycomb |
+| Leggings | Long stride: 15% faster, up whole blocks | Slipstream: water hardly slows | Coiled spring: jumps half a block higher (4 Fauna) | leather |
+| Boots | Soft landing: a nanite per 4 damage of a fall | Wall grip | Air step: a jump in the air for a nanite (4 Energy) | slime ball |
+
+- A host keeps 10 nanites and breeds one in 10 seconds, so a fight is won or lost on what is spent. The other effects never touch the 5 that Last stand needs, which leaves
+  them less: that is its price. What kills in creative mode or the void it does not stop.
+- Each grid is a little like what it is worn on. The vest's is the first of 9x9. One way to solve each is in the code for tests, and the first node can be had without pushing.
+- Left for later: flight (the notes of 2020 said none; the list of 2027 asks for it), weapons, and a technology of its own; for now it needs Nanite Arts.
+- To see it: `-Pshowcase=92` (worn) and 93 (the vest's grid).

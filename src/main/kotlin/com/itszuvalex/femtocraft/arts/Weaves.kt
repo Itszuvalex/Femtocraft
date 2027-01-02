@@ -79,7 +79,7 @@ object Weaves {
     fun removed(stack: ItemStack, id: Identifier): ItemStack {
         if (!has(stack, id)) return stack.copy()
         val bare = stack.copy()
-        for (type in listOf(DataComponents.MAX_DAMAGE, DataComponents.TOOL)) reset(bare, type)
+        for (type in listOf(DataComponents.MAX_DAMAGE, DataComponents.TOOL, DataComponents.ATTRIBUTE_MODIFIERS)) reset(bare, type)
         bare.remove(COMPONENT.get())
         return of(stack).filter { it != id }.fold(bare, ::added).also { if (it.isDamageableItem) it.damageValue = minOf(it.damageValue, it.maxDamage - 1) }
     }

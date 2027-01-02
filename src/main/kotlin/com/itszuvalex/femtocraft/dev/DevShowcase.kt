@@ -188,10 +188,14 @@ object DevShowcase {
         Vec3(23.4, 5.4, -30.2) to Vec3(18.7, 2.9, -38.5),
         // 91: a machine core laid out in the pit (D39)
         Vec3(18.5, 2.75, -36.9) to Vec3(18.5, 0.3, -38.6),
+        // 92: the swarmweave suit worn, from before and behind (D44); 93: its vest laid out in the pit
+        Vec3(30.5, 1.5, -35.4) to Vec3(30.5, 1.0, -38.5),
+        Vec3(18.5, 2.75, -36.9) to Vec3(18.5, 0.3, -38.6),
     )
 
     /** Also apart, well clear of the arts views. */
     private const val CORE_VIEW = 91
+    private const val SUIT_VIEW = 92
     const val PROGRESSION_VIEW = 110
     private val PROGRESSION_VIEWS = listOf(
         // 110: the ore line (D37), left to right: plate, vessels, infuser, hive, crystallizer, demolisher, nano furnace; 111: the
@@ -1142,7 +1146,18 @@ object DevShowcase {
         val pit = at(16, 0, -41)
         fun pit() = level.getBlockEntity(pit) as? com.itszuvalex.femtocraft.arts.LatticePitBlockEntity
         val isCore = view == CORE_VIEW
-        if (view in ARTS_VIEW + 8..CORE_VIEW) {
+        val vest = if (view == SUIT_VIEW + 1) com.itszuvalex.femtocraft.arts.SwarmweaveGrids.VEST else null
+        if (view == SUIT_VIEW && t == 1) {
+            level.getEntitiesOfClass(net.minecraft.world.entity.decoration.ArmorStand::class.java, net.minecraft.world.phys.AABB(at(30, 0, -38)).inflate(6.0)).forEach { it.discard() }
+            for (x in 27..33) for (z in -41..-33) for (y in -1..4) level.setBlockAndUpdate(at(x, y, z), (if (y < 0) Blocks.SMOOTH_STONE else Blocks.AIR).defaultBlockState())
+            for ((x, turn) in listOf(29.0 to 20f, 30.5 to 180f, 32.0 to -20f)) {
+                val stand = net.minecraft.world.entity.decoration.ArmorStand(level, BASE.x + x, BASE.y.toDouble(), BASE.z - 38.5)
+                stand.yRot = turn
+                for (part in com.itszuvalex.femtocraft.arts.Swarmweave.PARTS) stand.setItemSlot(part.type.slot, stack(part.item.get()))
+                level.addFreshEntity(stand)
+            }
+        }
+        if (view in ARTS_VIEW + 8..CORE_VIEW || vest != null) {
             val grids = com.itszuvalex.femtocraft.arts.Grids
             if (t == 1 && pit() == null) {
                 // An earlier run in this world left its own, one block lower.
@@ -1161,16 +1176,17 @@ object DevShowcase {
                 (level.getBlockEntity(at(18, 0, -42)) as? com.itszuvalex.femtocraft.arts.DrawersBlockEntity)?.tanks?.zip(listOf("mineral_mesh", "crystal_grains", "conductive_filaments", "capillaries"))
                     ?.forEach { (tank, kind) -> tank.fill(id(kind), 60) }
             }
-            if (t == 10) pit()?.start(p, stack(if (isCore) arts.CORE_HOUSING.get() else net.minecraft.world.item.Items.IRON_PICKAXE))
+            if (t == 9 && vest != null) pit()?.clear(p)
+            if (t == 10) pit()?.start(p, stack(if (vest != null) net.minecraft.world.item.Items.IRON_CHESTPLATE else if (isCore) arts.CORE_HOUSING.get() else net.minecraft.world.item.Items.IRON_PICKAXE))
             if (t == 10) com.itszuvalex.femtocraft.arts.PieceKind.entries.forEachIndexed { i, kind -> p.inventory.setItem(i, kind.stack(16)) }
             // Pushed past what two clamps hold, so that things go wrong.
-            if (t == 12) pit()?.let { it.push((if (isCore) grids.CORE_PUSH else grids.SOLVED_PUSH) - (it.grid()?.push ?: 0)) }
-            val sketch = (if (isCore) grids.MACHINE_CORE_SOLVED else grids.CUTTING_EDGE_SOLVED).entries.sortedBy { it.key }
+            if (t == 12) pit()?.let { it.push((vest?.push ?: if (isCore) grids.CORE_PUSH else grids.SOLVED_PUSH) - (it.grid()?.push ?: 0)) }
+            val sketch = (vest?.pieces ?: if (isCore) grids.MACHINE_CORE_SOLVED else grids.CUTTING_EDGE_SOLVED).entries.sortedBy { it.key }
             if (t in 15..15 + sketch.size) sketch.getOrNull(t - 15)?.let { (spot, kind) -> pit()?.put(spot, kind) }
             if (t == 10) p.inventory.setItem(5, stack(if (isCore) com.itszuvalex.femtocraft.industry.IndustryContent.BASIC_CIRCUIT.get() else net.minecraft.world.item.Items.FLINT, 16))
             // What comes of it, in hand.
             if (t == 11 && view == ARTS_VIEW + 10) p.inventory.setItem(0, grids.CUTTING_EDGE.nodes.values.mapNotNull { it.weave }.fold(stack(arts.CUTTING_EDGE.get())) { made, weave -> com.itszuvalex.femtocraft.arts.Weaves.added(made, weave) })
-            if (t == 50) pit()?.fill(if (isCore) 43 else 46)
+            if (t == 50) pit()?.fill(if (vest != null) 76 else if (isCore) 43 else 46)
             if (view in ARTS_VIEW + 9..ARTS_VIEW + 10 && t == 60) pit()?.run(true)
             // Well under way.
             if (view in ARTS_VIEW + 9..ARTS_VIEW + 10 && t == 61) repeat(6) { pit()?.beat() }

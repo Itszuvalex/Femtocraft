@@ -465,6 +465,8 @@ ITEMS = {
     "hive_core_shell": ("Hive Core Shell", "hive_core_shell"),
     "capillary_bucket": ("Capillary Bucket", "capillary_bucket"),
     "cutting_edge": ("Cutting Edge", "cutting_edge"),
+    "swarmweave_hood": ("Swarmweave Hood", "swarmweave_hood"), "swarmweave_vest": ("Swarmweave Vest", "swarmweave_vest"),
+    "swarmweave_leggings": ("Swarmweave Leggings", "swarmweave_leggings"), "swarmweave_boots": ("Swarmweave Boots", "swarmweave_boots"),
     "core_housing": ("Core Housing", "core_housing"), "machine_core": ("Machine Core", "machine_core"),
     "lattice_link": ("Lattice Link", None),
     "lattice_brace": ("Lattice Brace", None),
@@ -604,6 +606,53 @@ def core_glyph(inside):
     return ["................", ".dddd......dddd.", ".dmmmddddddmmmd.", ".dmllllllllllmd.", ".dmlddddddddlmd."] + middle + [".dmlddddddddlmd.", ".dmllllllllllmd.", ".dmmmddddddmmmd.", ".dddd......dddd.", "................"]
 
 
+# Dark plates with light running between them.
+SWARMWEAVE_COLOURS = {"k": (22, 25, 32, 255), "d": (34, 39, 49, 255), "m": (62, 71, 86, 255), "l": (98, 111, 130, 255), "c": (90, 226, 255, 255), "b": (38, 126, 150, 255)}
+
+# What of the suit covers each side of a limb, from its top: as wide as the side, "." bare.
+SWARMWEAVE_HEAD = {
+    "top": ["dlllllld", "lmmccmml", "lmmbbmml", "lccbbccl", "lmmbbmml", "lmmccmml", "lmmbbmml", "dllcclld"],
+    "front": ["dllcclld", "lmmccmml", "lmbbbbml", "dkkkkkkd", "dc....cd", "dm....md", "dm....md", "dd....dd"],
+    "side": ["dlllllld", "lmmmmmml", "lbbccbbl", "dmmccmmd", "dmmccmmd", "dmbccbmd", "ddmbbmdd", "..dddd.."],
+    "back": ["dllcclld", "lmmccmml", "lmbccbml", "dmmccmmd", "dmbccbmd", "dmmccmmd", "ddmccmdd", ".dddddd."],
+}
+SWARMWEAVE_BODY = {
+    "top": ["dddddddd", "dmmmmmmd", "dmmmmmmd", "dddddddd"],
+    "front": ["dll..lld", "lmmddmml", "lmmccmml", "dmccccmd", "dcbccbcd", "dmmccmmd", "dbbccbbd", "dmmccmmd", "dbbccbbd", "dmmccmmd", "ddmbbmdd", ".dddddd."],
+    "side": ["dddd", "dmmd", "dbbd", "dmmd", "dbbd", "dmmd", "dbbd", "dmmd", "dbbd", "dmmd", "dmmd", "dddd"],
+    "back": ["dllcclld", "lmmccmml", "lmbccbml", "dmmccmmd", "dbbccbbd", "dmmccmmd", "dbbccbbd", "dmmccmmd", "dbbccbbd", "dmmccmmd", "ddmccmdd", ".dddddd."],
+}
+SWARMWEAVE_ARM = {
+    "top": ["dlld", "lmml", "lmml", "dlld"],
+    "side": ["dlld", "lmml", "lccl", "dmmd", "dbbd", "dmmd", "dbbd", "dddd"],
+}
+SWARMWEAVE_BOOT = ["dlld", "lmml", "lccl", "dmmd", "kkkk"]
+SWARMWEAVE_WAIST = ["dddddddd", "dbbccbbd", "dddddddd"]
+SWARMWEAVE_LEG = {"top": ["dddd"] * 4, "side": ["dmmd", "dmmd", "dbcd", "dmcd", "dmcd", "dlld", "lccl", "dlld", "dbmd", "dmmd"]}
+
+
+def swarmweave_textures():
+    """The suit as worn: two sheets laid out as vanilla's armor is."""
+    def sheet(layer, parts):
+        rows = [[(0, 0, 0, 0)] * 64 for _ in range(32)]
+        for x, y, lines in parts:
+            for dy, line in enumerate(lines):
+                for dx, c in enumerate(line):
+                    if c != ".":
+                        rows[y + dy][x + dx] = SWARMWEAVE_COLOURS[c]
+        write_png(os.path.join(ASSETS, "textures", "entity", "equipment", layer, "swarmweave.png"), rows)
+
+    head, body, arm, leg = SWARMWEAVE_HEAD, SWARMWEAVE_BODY, SWARMWEAVE_ARM, SWARMWEAVE_LEG
+    sheet("humanoid", [(8, 0, head["top"]), (0, 8, head["side"]), (8, 8, head["front"]), (16, 8, head["side"]), (24, 8, head["back"]),
+                       (20, 16, body["top"]), (16, 20, body["side"]), (20, 20, body["front"]), (28, 20, body["side"]), (32, 20, body["back"]),
+                       (44, 16, arm["top"])] + [(40 + 4 * i, 20, arm["side"]) for i in range(4)]
+          + [(4 * i, 32 - len(SWARMWEAVE_BOOT), SWARMWEAVE_BOOT) for i in range(4)] + [(8, 16, ["kkkk"] * 4)])
+    waist = SWARMWEAVE_WAIST
+    sheet("humanoid_leggings", [(4, 16, leg["top"])] + [(4 * i, 20, leg["side"]) for i in range(4)]
+          + [(16, 29, [w[:4] for w in waist]), (20, 29, waist), (28, 29, [w[:4] for w in waist]), (32, 29, waist)])
+    write(os.path.join(ASSETS, "equipment", "swarmweave.json"), {"layers": {layer: [{"texture": f"{NS}:swarmweave"}] for layer in ("humanoid", "humanoid_leggings")}})
+
+
 # Item icons drawn here until they have art: a character per pixel, coloured by the item's palette ("." is empty).
 ITEM_GLYPHS = {
     # A dark pickaxe, its edge lit from inside.
@@ -625,6 +674,19 @@ ITEM_GLYPHS = {
         ".kk.............",
         "................",
     ]),
+    # The suit's icons.
+    "swarmweave_hood": (SWARMWEAVE_COLOURS, [
+        "................", "................", "................", "....llllllll....", "...lmmmccmmml...", "..lmmmmccmmmml..", "..lmmbbccbbmml..", "..dmmmmccmmmmd..",
+        "..dkkkkkkkkkkd..", "..dcck....kccd..", "..dmm......mmd..", "..dmm......mmd..", "..ddd......ddd..", "................", "................", "................"]),
+    "swarmweave_vest": (SWARMWEAVE_COLOURS, [
+        "................", "..lll......lll..", ".lmmml....lmmml.", ".lmmmmllllmmmml.", ".dmmmmmccmmmmmd.", ".dmmdmccccmdmmd.", ".ddddcbccbcdddd.", "....dmmccmmd....",
+        "....dbbccbbd....", "....dmmccmmd....", "....dbbccbbd....", "....dmmccmmd....", "....dbbccbbd....", "....dmmbbmmd....", "....dddddddd....", "................"]),
+    "swarmweave_leggings": (SWARMWEAVE_COLOURS, [
+        "................", "...llllllllll...", "...lbbbccbbbl...", "...dddddddddd...", "...dmmmddmmmd...", "...dmbcddcbmd...", "...dmmcddcmmd...", "...dmmcddcmmd...",
+        "...dllld.dlll...", "...lccc..cccl...", "...dlll..llld...", "...dbmd..dmbd...", "...dmmd..dmmd...", "...dbmd..dmbd...", "...dddd..dddd...", "................"]),
+    "swarmweave_boots": (SWARMWEAVE_COLOURS, [
+        "................", "................", "................", "................", "...lll....lll...", "...lml....lml...", "...lml....lml...", "...dcd....dcd...",
+        "...dcd....dcd...", "..lmmd....dmml..", ".lmccd....dccml.", ".dmmmd....dmmmd.", ".kkkkk....kkkkk.", "................", "................", "................"]),
     # A square metal frame around a hollow, and the same one holding a lit lattice.
     "core_housing": (CORE_COLOURS, core_glyph(["hhhhhh"] * 6)),
     "machine_core": (CORE_COLOURS, core_glyph(["hchhch", "cccccc", "hchhch", "hchhch", "cccccc", "hchhch"])),
@@ -779,7 +841,7 @@ LANG = {
     "message.femtocraft.pit.saved": "Saved, and locked in: %s",
     "message.femtocraft.pit.ending": "Almost done! Press down a node and what leads to it to wake it too",
     "message.femtocraft.pit.shattered": "%s has shattered",
-    "message.femtocraft.pit.empty": "Use an iron pickaxe on it to make a Cutting Edge, or a core housing to make a Machine Core",
+    "message.femtocraft.pit.empty": "Use an iron pickaxe, a piece of iron armor or a core housing on it to make something better of it",
     "message.femtocraft.pit.look": "Look at a spot in the grid, and use",
     "message.femtocraft.pit.complete": "There is nothing left to add to %s",
     "pit.femtocraft.hint": "Your nanites can work on it in a lattice pit",
@@ -787,6 +849,24 @@ LANG = {
     "pit.femtocraft.say.has": "It can do that already",
     "pit.femtocraft.cutting_edge": "Cutting Edge",
     "pit.femtocraft.machine_core": "Machine Core",
+    # AI-DESIGN: swarmweave
+    "pit.femtocraft.swarmweave_hood": "Swarmweave Hood",
+    "pit.femtocraft.swarmweave_vest": "Swarmweave Vest",
+    "pit.femtocraft.swarmweave_leggings": "Swarmweave Leggings",
+    "pit.femtocraft.swarmweave_boots": "Swarmweave Boots",
+    "pit.femtocraft.adds.eyes": "Luminous eyes: see where it is dark",
+    "pit.femtocraft.adds.breath": "Recycled breath: nanites give you air under water",
+    "pit.femtocraft.adds.sunleaf": "Sunleaf: sunlight feeds you",
+    "pit.femtocraft.adds.mending": "Mending swarm: nanites heal you",
+    "pit.femtocraft.adds.hardening": "Hardening: nanites take half of a hard hit",
+    "pit.femtocraft.adds.last_stand": "Last stand: five nanites save your life",
+    "pit.femtocraft.adds.stride": "Long stride: walk faster, and up whole blocks",
+    "pit.femtocraft.adds.slipstream": "Slipstream: move through water nearly as on land",
+    "pit.femtocraft.adds.spring": "Coiled spring: jump half a block higher",
+    "pit.femtocraft.adds.landing": "Soft landing: nanites take your falls",
+    "pit.femtocraft.adds.grip": "Wall grip: climb walls",
+    "pit.femtocraft.adds.air_step": "Air step: jump again in the air",
+    "message.femtocraft.last_stand": "Your swarm holds you together",
     "pit.femtocraft.adds.thrifty": "Thrifty core: the machine uses half the power",
     "pit.femtocraft.adds.quick": "Quick core: the machine works half as fast again",
     "pit.femtocraft.adds.fertile": "Fertile core: each nanite seeds two jobs",
@@ -1234,7 +1314,13 @@ LANG = {
     "gui.femtocraft.hive.stats.title": "This hive",
 }
 
+# What each piece of the suit is made of in a lattice pit.
+SWARMWEAVE = {"hood": "helmet", "vest": "chestplate", "leggings": "leggings", "boots": "boots"}
+
 TAGS = {
+    # AI-DESIGN: swarmweave
+    **{("item", NS, f"takes_swarmweave_{part}"): [f"minecraft:iron_{iron}", f"{NS}:swarmweave_{part}"] for part, iron in SWARMWEAVE.items()},
+    **{("item", "minecraft", tag): [f"{NS}:swarmweave_{part}"] for part, tag in (("hood", "head_armor"), ("vest", "chest_armor"), ("leggings", "leg_armor"), ("boots", "foot_armor"))},
     # AI-DESIGN: arts-grid
     ("item", NS, "takes_machine_core"): [f"{NS}:core_housing", f"{NS}:machine_core"],
     ("item", NS, "takes_cutting_edge"): ["minecraft:iron_pickaxe", f"{NS}:cutting_edge"],
@@ -2298,6 +2384,17 @@ WEAVES = {
     "self_mending": ("Self-mending", "Repairs itself slowly while carried"),
     "wall_grip": ("Wall grip", "Walk against a wall to climb it, sneak to hang on"),
     "luminous_eyes": ("Luminous eyes", "See where it is dark"),
+    # AI-DESIGN: swarmweave
+    "recycled_breath": ("Recycled breath", "Under water, an Archive nanite gives you 10 more seconds of air"),
+    "sunleaf": ("Sunleaf", "Feeds you slowly in sunlight"),
+    "mending_swarm": ("Mending swarm", "An Archive nanite heals a heart every 3 seconds while you are hurt"),
+    "hardening": ("Hardening", "Archive nanites take half of every hard hit"),
+    "last_stand": ("Last stand", "Five Archive nanites are kept back to save your life"),
+    "long_stride": ("Long stride", "Walk faster, and up whole blocks"),
+    "slipstream": ("Slipstream", "Move through water nearly as on land"),
+    "coiled_spring": ("Coiled spring", "Jump half a block higher"),
+    "soft_landing": ("Soft landing", "Archive nanites take the damage of a fall"),
+    "air_step": ("Air step", "Jump again in the air, for an Archive nanite each time"),
     "supple_edge": ("Supple edge", "Lasts twice as long"),
     "crystalline_edge": ("Crystalline edge", "Mines what diamond does"),
     "swift_edge": ("Swift edge", "Digs half as fast again"),
@@ -2402,6 +2499,7 @@ def main():
     chip_nodes()
     packed_cubes()
     item_glyphs()
+    swarmweave_textures()
     ore_crystal_textures()
     machine_lights_textures()
     power_cube_textures()
