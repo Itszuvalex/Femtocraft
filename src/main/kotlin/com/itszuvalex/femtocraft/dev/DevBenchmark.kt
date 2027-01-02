@@ -91,6 +91,9 @@ object DevBenchmark {
     /** Plots are this wide, in a square of 3 by 3 around the player. */
     private const val PLOT = 48
 
+    /** How many layers of stone rigs take away. */
+    private const val STRIPPED = 10
+
     /** The cutting edge's slot for a catalyst. */
     private const val CATALYST_SLOT = 46
 
@@ -109,6 +112,7 @@ object DevBenchmark {
         Section("100 dismantling plates at work") { level, at -> plates(level, at, true) },
         Section("microstructure logistics: 40 chips at the port of 200 full drawers", ::microstructures),
         Section("mining: 50 rigs", ::mining),
+        Section("strip mining: 50 rigs", ::stripMining),
     )
 
     /** What was sent, by what it was. */
@@ -330,7 +334,7 @@ object DevBenchmark {
     }
 
     private fun clear(level: ServerLevel, at: BlockPos) {
-        for (x in 0 until PLOT) for (z in 0 until PLOT) for (y in 0..5) at.offset(x, y, z).let { if (!level.getBlockState(it).isAir) level.setBlockAndUpdate(it, Blocks.AIR.defaultBlockState()) }
+        for (x in 0 until PLOT) for (z in 0 until PLOT) for (y in 0..12) at.offset(x, y, z).let { if (!level.getBlockState(it).isAir) level.setBlockAndUpdate(it, Blocks.AIR.defaultBlockState()) }
         level.getEntitiesOfClass(net.minecraft.world.entity.Entity::class.java, net.minecraft.world.phys.AABB(at).inflate(200.0)) { it !is ServerPlayer }.forEach { it.discard() }
     }
 
@@ -517,6 +521,18 @@ object DevBenchmark {
                 level.setBlock(pos.atY(maxOf(level.minY, pos.y - 40)), net.minecraft.world.level.block.Blocks.IRON_ORE.defaultBlockState(), 2)
             }
         }
+    }
+
+    /** The same with a hill of stone below them to take away. */
+    private fun stripMining(level: ServerLevel, at: BlockPos) {
+        com.itszuvalex.femtocraft.core.FemtoServerConfig.STRIP_MINING.set(true)
+        val top = at.above(STRIPPED)
+        // Put back now and then, or there would be nothing left by the time it is measured.
+        val fill = { BlockPos.betweenClosed(at, top.offset(40, -1, 36)).forEach { if (level.getBlockState(it).isAir) level.setBlock(it, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2) } }
+        fill()
+        upkeep += fill
+        mining(level, top)
+        for (i in 0 until 50) (level.getBlockEntity(top.offset(i % 10 * 4, 0, i / 10 * 8)) as com.itszuvalex.femtocraft.industry.MiningRigBlockEntity).toggleStrip()
     }
 
     /** The worst case: 20 chips always have something to bring and 20 look for room in a wall of drawers that has none. */

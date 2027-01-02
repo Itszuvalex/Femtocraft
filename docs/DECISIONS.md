@@ -1333,10 +1333,14 @@ elsewhere. Two ways now, by hand first and by pipe after, as the plan has it for
   that a full wall has room again.
 - To see it: `-Pshowcase=115` (a vessel into drawers and a cartridge), 116 (a chip's screen with its filter).
 
-## D41. A mining rig takes the ores and leaves the rock — PROOF OF CONCEPT (maintainer, 2027-01-02: automated mining next; how it works proposed)
+## D41. A mining rig takes the ores and leaves the rock — PROOF OF CONCEPT (maintainer, 2027-01-02: only ores by default, strip mining optional; details proposed)
 
 The Mining Rig stands on the ground. Industry nanites seep down, bring up one ore after another and leave stone, deepslate or netherrack in its place, so the land
-above stays as it was. Other ways asked about were a quarry that digs a pit, and a machine that makes ore from nothing.
+above stays as it was. 
+- **Strip mining** is a switch on the rig's screen: it takes every block below and leaves a pit. The maintainer asked for it as an option, off by default, that server
+  owners can turn off. So the switch starts at "Ores only", and only works where the server config `stripMining` (`femtocraft-server.toml`) is on, which it is not at
+  first. Turning it off there sends every rig back to ores. Blocks with a block entity (chests, machines), fluids, unbreakable blocks and spared ones stay. Ground as
+  hard as stone takes half a second and a tenth of an ore's power and nanites.
 
 - Both sides meet in its **Mining Head**: industry makes the blank, the Lattice Pit makes the head of it on a grid of its own, with a diamond in its slot. The rig does
   nothing without one; the head does not wear out and can go back into the pit for a node it lacks.
@@ -1352,4 +1356,5 @@ above stays as it was. Other ways asked about were a quarry that digs a pit, and
   `femtocraft:mining_rig_spares`, unbreakable ones and ones with a block entity stay.
 - Light on the server: a rig looks at 64 blocks a tick and only between two ores, passes over chunk sections without ores, never loads a chunk, and rests ten minutes
   after a pass that found nothing (or until it gets a wider head).
-- To see it: `-Pshowcase=117`, 118 (its screen).
+- Rigs whose areas overlap don't know of each other yet: now and then two work on the same block, and the slower one's power and nanites are lost.
+- To see it: `-Pshowcase=117`, 118 (its screen), 119 (strip mining, sped up).

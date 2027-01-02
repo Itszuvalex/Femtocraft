@@ -8,6 +8,7 @@ import com.itszuvalex.femtocraft.core.FemtoBlockEntity
 import com.itszuvalex.femtocraft.core.FemtoEntityBlock
 import com.itszuvalex.femtocraft.core.FemtoMenu
 import com.itszuvalex.femtocraft.core.FemtoParticles
+import com.itszuvalex.femtocraft.core.FemtoServerConfig
 import com.itszuvalex.femtocraft.core.FragData
 import com.itszuvalex.femtocraft.hive.FragHiveLinks
 import com.itszuvalex.femtocraft.hive.HiveMachine
@@ -111,6 +112,11 @@ object Mining {
 
     fun isOre(state: BlockState): Boolean = state.`is`(Tags.Blocks.ORES) && !state.hasBlockEntity() && !state.`is`(SPARED)
 
+    /** What strip mining takes: all but fluids, machines and what is spared. */
+    fun isGround(state: BlockState): Boolean = !state.isAir && !state.liquid() && !state.hasBlockEntity() && !state.`is`(SPARED)
+
+    fun takes(state: BlockState, strip: Boolean): Boolean = if (strip) isGround(state) else isOre(state)
+
     /** The rock an [ore] sits in, which stays. */
     fun rock(ore: BlockState): BlockState = when {
         ore.`is`(Tags.Blocks.ORES_IN_GROUND_DEEPSLATE) -> Blocks.DEEPSLATE
@@ -130,6 +136,8 @@ object Mining {
  * Takes the ores out of the ground below it (DECISIONS D41): nanites seep down, bring up one ore after another and leave the rock, so that the land stays whole.
  * It looks at a few blocks a tick, layer by layer from the top, in chunks that are loaded, and rests once it has been over all of it. It takes power and Industry
  * nanites, and does nothing without a head ([MiningHeads]).
+ *
+ * Switched to [strip], it takes everything and leaves a pit, if the server's owner lets it ([FemtoServerConfig.STRIP_MINING]).
  */
 class MiningRigBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(IndustryContent.MINING_RIG_BE.get(), pos, state), HiveMachine {
     @JvmField
@@ -176,7 +184,7 @@ class MiningRigBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(
     var rests = 0L
         private set
 
-    /** Ores taken, for the screen. */
+    /** Blocks taken, for the screen. */
     var mined = 0
         private set
 
@@ -185,6 +193,15 @@ class MiningRigBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(
 
     /** The reach it has been searching with. */
     private var searched = MiningHeads.REACH
+
+    /** Whether a player switched it to strip mining, which may not be allowed: [stripping]. */
+    var strip = false
+        private set
+
+    /** Whether it was strip mining while it searched. */
+    private var searchedStrip = false
+
+    val stripping: Boolean get() = strip && FemtoServerConfig.stripMining()
 
     /** What came up does not fit, until something changes. */
     private var blocked = false
@@ -218,6 +235,8 @@ class MiningRigBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(
             o.putDouble("Speed", speed)
             o.putInt("Cursor", cursor)
             o.putInt("Reach", searched)
+            o.putBoolean("Strip", strip)
+            o.putBoolean("SearchedStrip", searchedStrip)
             o.putBoolean("Found", found)
             o.putLong("Rests", rests)
             o.putInt("Mined", mined)
@@ -228,6 +247,8 @@ class MiningRigBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(
             speed = i.getDoubleOr("Speed", 1.0)
             cursor = i.getIntOr("Cursor", 0)
             searched = i.getIntOr("Reach", MiningHeads.REACH)
+            strip = i.getBooleanOr("Strip", false)
+            searchedStrip = i.getBooleanOr("SearchedStrip", false)
             found = i.getBooleanOr("Found", false)
             rests = i.getLongOr("Rests", 0)
             mined = i.getIntOr("Mined", 0)
@@ -236,6 +257,14 @@ class MiningRigBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(
 
     override fun onPlaced(placer: LivingEntity?, stack: ItemStack) {
         if (isServer) (placer as? Player)?.let { hiveLinks.claim(it.uuid) }
+    }
+
+    /** Switches strip mining on or off; on only where it is allowed. */
+    fun toggleStrip() {
+        if (!strip && !FemtoServerConfig.stripMining()) return
+        strip = !strip
+        blocked = false
+        markDirty()
     }
 
     fun progressFraction(): Double = if (target == null) 0.0 else task.fraction(0.0)
@@ -253,8 +282,8 @@ class MiningRigBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(
 
     private fun hasNanites() = boost.tank.amount > 0
 
-    /** A head that reaches further finds more, so it does not wait for that. */
-    private fun isResting() = (level?.gameTime ?: 0) < rests && MiningHeads.reach(head) <= searched
+    /** A head that reaches further finds more, and so may another way of mining, so it does not wait for those. */
+    private fun isResting() = (level?.gameTime ?: 0) < rests && MiningHeads.reach(head) <= searched && stripping == searchedStrip
 
     override fun serverTick() {
         val level = level as? ServerLevel ?: return
@@ -271,20 +300,22 @@ class MiningRigBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(
         bringUp(level, at)
     }
 
-    /** Looks at the next [LOOKS] blocks, or until there is an ore. Sections of a chunk that have none are passed over whole layers at a time. */
+    /** Looks at the next [LOOKS] blocks, or until there is one to take. Sections of a chunk that have none are passed over whole layers at a time. */
     private fun search(level: ServerLevel) {
         val reach = MiningHeads.reach(head)
         val area = area(reach)
         val side = 2 * reach + 1
-        if (reach != searched) {
+        val strip = stripping
+        if (reach != searched || strip != searchedStrip) {
             cursor = 0
             rests = 0
         }
         searched = reach
+        searchedStrip = strip
         val top = blockPos.y - 1
         val at = BlockPos.MutableBlockPos()
         var section = Long.MIN_VALUE
-        var hasOres = false
+        var hasAny = false
         for (i in 0 until LOOKS) {
             val y = top - cursor / area
             if (y < level.minY) return endPass(level)
@@ -294,11 +325,11 @@ class MiningRigBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(
             if (here != section) {
                 section = here
                 // What is not loaded is left for the next pass.
-                hasOres = level.isLoaded(at) && level.getChunkAt(at).getSection(level.getSectionIndex(y)).let { !it.hasOnlyAir() && it.maybeHas(Mining::isOre) }
+                hasAny = level.isLoaded(at) && level.getChunkAt(at).getSection(level.getSectionIndex(y)).let { !it.hasOnlyAir() && it.maybeHas { state -> Mining.takes(state, strip) } }
             }
-            if (!hasOres) continue
+            if (!hasAny) continue
             val state = level.getBlockState(at)
-            if (Mining.isOre(state) && state.getDestroySpeed(level, at) >= 0) return begin(level, at.immutable(), state)
+            if (Mining.takes(state, strip) && state.getDestroySpeed(level, at) >= 0) return begin(level, at.immutable(), state)
         }
         markDirty()
     }
@@ -310,9 +341,12 @@ class MiningRigBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(
         markDirty()
     }
 
-    private fun begin(level: ServerLevel, at: BlockPos, ore: BlockState) {
-        val ticks = ceil(TICKS * maxOf(1f, ore.getDestroySpeed(level, at) / ORE_HARDNESS)).toInt()
-        val paid = boost.start(ticks * NANITE_RATE, hiveLinks, level, blockPos)
+    private fun begin(level: ServerLevel, at: BlockPos, block: BlockState) {
+        val hardness = block.getDestroySpeed(level, at)
+        val isOre = Mining.isOre(block)
+        val ticks = ceil(if (isOre) TICKS * maxOf(1f, hardness / ORE_HARDNESS) else GROUND_TICKS * maxOf(1f, hardness / GROUND_HARDNESS)).toInt()
+        // Nanites are only shown coming for ores: plain ground goes too fast for that.
+        val paid = boost.start(ticks * NANITE_RATE, hiveLinks, level.takeIf { isOre }, blockPos)
         // Without enough for this one it waits for more, and looks here again.
         short = paid == 1.0
         if (short) {
@@ -330,19 +364,23 @@ class MiningRigBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(
     private fun bringUp(level: ServerLevel, at: BlockPos) {
         // It may be gone, or somebody may not want it taken, by now.
         if (!level.isLoaded(at)) return
-        val ore = level.getBlockState(at)
+        val block = level.getBlockState(at)
+        val isOre = Mining.isOre(block)
+        val strip = stripping
         val miner = FakePlayerFactory.getMinecraft(level)
-        if (!Mining.isOre(ore) || NeoForge.EVENT_BUS.post(BreakBlockEvent(level, at, ore, miner)).isCanceled) return done()
-        val drops = Mining.drops(level, at, ore, Weaves.has(head, MiningHeads.WHOLE_HEAD.id))
+        if (!Mining.takes(block, strip) || NeoForge.EVENT_BUS.post(BreakBlockEvent(level, at, block, miner)).isCanceled) return done()
+        val drops = Mining.drops(level, at, block, Weaves.has(head, MiningHeads.WHOLE_HEAD.id))
         val room = MutableList(OUTPUTS) { outputs.get(it).toMinecraft().copy() }
         if (!Autocrafter.fitsInto(room, drops)) {
             blocked = true
             return
         }
-        level.setBlock(at, Mining.rock(ore), Block.UPDATE_CLIENTS)
+        // Rock in place of an ore changes nothing around it; a hole does, and keeps the water that was in a block.
+        if (strip) level.setBlock(at, block.fluidState.createLegacyBlock(), Block.UPDATE_ALL) else level.setBlock(at, Mining.rock(block), Block.UPDATE_CLIENTS)
         for (i in room.indices) if (!ItemStack.matches(room[i], outputs.get(i).toMinecraft())) inventory.setSlot(1 + i, IItemStack.of(room[i]))
         mined++
         found = true
+        if (!isOre) return done()
         // They come up out of the ground around it.
         val angle = level.random.nextDouble() * Math.PI * 2
         val from = Vec3(blockPos.x + .5 + Math.cos(angle) * SEEP, blockPos.y + .05, blockPos.z + .5 + Math.sin(angle) * SEEP)
@@ -366,6 +404,7 @@ class MiningRigBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(
         /** Blocks looked at in a tick without work. */
         const val LOOKS = 64
         private const val ORE_HARDNESS = 3f
+        private const val GROUND_HARDNESS = 1.5f
 
         // AI-DESIGN: mining-rig
         const val BATTERY_SIZE = 5000.0
@@ -374,6 +413,9 @@ class MiningRigBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(
         /** For an ore as hard as iron's; harder ones take longer. */
         const val TICKS = 100
         const val POWER_PER_TICK = 10
+
+        /** For ground as hard as stone, while strip mining. */
+        const val GROUND_TICKS = 10
 
         /** How many times as many nanites it takes as another machine does in the same time. */
         const val NANITE_RATE = 4
@@ -405,6 +447,8 @@ class MiningRigMenu(containerId: Int, inventory: Inventory, be: MiningRigBlockEn
     var waiting: List<Component> = listOf()
     var depth = 0
     var mined = 0
+    var strip = false
+    var stripAllowed = false
 
     override val hives: MachineHives? = be?.let { MachineHives(this, it) }
 
@@ -419,6 +463,18 @@ class MiningRigMenu(containerId: Int, inventory: Inventory, be: MiningRigBlockEn
             addSync(MenuSync(be::waitingFor, { waiting = it }, WAITING))
             addSync(MenuSyncs.int({ be.depth }, { depth = it }))
             addSync(MenuSyncs.int({ be.mined }, { mined = it }))
+            addSync(MenuSyncs.boolean({ be.strip }, { strip = it }))
+            addSync(MenuSyncs.boolean(FemtoServerConfig::stripMining) { stripAllowed = it })
         }
+    }
+
+    override fun handleAction(player: Player, action: Int, data: Int): Boolean {
+        if (action != ACTION_STRIP) return false
+        blockEntity?.toggleStrip()
+        return true
+    }
+
+    companion object {
+        const val ACTION_STRIP = 0
     }
 }

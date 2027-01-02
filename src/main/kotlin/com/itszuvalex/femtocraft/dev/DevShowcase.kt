@@ -205,9 +205,10 @@ object DevShowcase {
         // 115: microstructures on the move (D40): a vessel, conduits with chips, cartridges and a drawer wall's port; 116: a filtered chip's screen
         Vec3(23.0, 2.3, -60.0) to Vec3(23.0, 0.4, -63.0),
         Vec3(23.0, 2.3, -60.0) to Vec3(23.0, 0.4, -63.0),
-        // 117: a mining rig (D41) over ground cut open, ores in it and rock where some were; 118: its screen
+        // 117: a mining rig (D41) over ground cut open, ores in it and rock where some were; 118: its screen; 119: strip mining, sped up
         Vec3(25.0, 1.2, -59.4) to Vec3(23.6, -0.9, -63.0),
         Vec3(25.0, 1.2, -59.4) to Vec3(23.6, -0.9, -63.0),
+        Vec3(27.0, 7.0, -51.5) to Vec3(23.5, -1.5, -62.0),
     )
 
     private fun camera(view: Int): Pair<Vec3, Vec3>? = VIEWS.getOrNull(view) ?: ARTS_VIEWS.getOrNull(view - ARTS_VIEW) ?: PROGRESSION_VIEWS.getOrNull(view - PROGRESSION_VIEW)
@@ -1026,7 +1027,7 @@ object DevShowcase {
             if (view == PROGRESSION_VIEW + 6 && t == MENU_DELAY)
                 (level.getBlockEntity(conduits[0]) as? com.itszuvalex.femtocraft.logistics.ConduitBlockEntity)?.openChipMenu(p, net.minecraft.core.Direction.WEST.get3DDataValue() * com.itszuvalex.femtocraft.logistics.LogisticsConduit.CHIPS_PER_FACE + 3)
         }
-        if (view in PROGRESSION_VIEW + 7..PROGRESSION_VIEW + 8) {
+        if (view in PROGRESSION_VIEW + 7..PROGRESSION_VIEW + 9) {
             val at = BASE.offset(23, 0, -63)
             if (t == 1) {
                 for (x in 12..34) for (z in -72..-52) for (y in -4..6)
@@ -1048,6 +1049,19 @@ object DevShowcase {
             }
             rig?.battery?.setStorage(4200.0)
             rig?.boost?.tank?.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Industry", 30), true)
+            if (view >= PROGRESSION_VIEW + 8 && t == 1) {
+                com.itszuvalex.femtocraft.core.FemtoServerConfig.STRIP_MINING.set(true)
+                if (rig?.strip == false) rig.toggleStrip()
+            }
+            if (view == PROGRESSION_VIEW + 9 && t == 1) {
+                for (x in 12..34) for (z in -72..-52) for (y in -4..-1) level.setBlock(BASE.offset(x, y, z), (if (y == -1) Blocks.GRASS_BLOCK else if ((x * 7 + z * 5 + y) % 23 == 0) Blocks.IRON_ORE else Blocks.STONE).defaultBlockState(), 2)
+            }
+            if (view == PROGRESSION_VIEW + 9) repeat(60) {
+                rig?.battery?.setStorage(4200.0)
+                rig?.boost?.tank?.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Industry", 30), true)
+                for (slot in 1..9) rig?.inventory?.setSlot(slot, IItemStack.Empty)
+                rig?.serverTick()
+            }
             if (view == PROGRESSION_VIEW + 8 && t == MENU_DELAY) open(at)
         }
         if (view == PROGRESSION_VIEW + 3 && t == 1) framed(level, listOf(industry.IRON_ORE_CRYSTAL.get(), industry.RIFTIRON_ORE_CRYSTAL.get(), industry.PHASEMETAL_ORE_CRYSTAL.get()))

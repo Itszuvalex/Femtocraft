@@ -193,7 +193,8 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   (`CrystallizerBlockEntity.CORE`); the lattice pit makes it on `Grids.MACHINE_CORE`. What a run makes is the item with its grid's id (`Grid.item`), and
   each node that woke is a `Weave` on it, read with `MachineCores.power`, `speed` and `isFertile`.
 - **Mining rig** (DECISIONS D41, `industry/MiningRig.kt`): takes `c:ores` below it and puts their rock back (`Mining`; tag `femtocraft:mining_rig_spares` keeps ores
-  from it), looking at 64 blocks a tick and resting after a pass that found nothing. Its head (`MiningHeads`, a weave per node) comes from the pit (`Grids.MINING_HEAD`).
+  from it), looking at 64 blocks a tick and resting after a pass that found nothing. Strip mining (every block, leaves a pit) is a switch on the rig that only works where
+  the server config allows it (`core/FemtoServerConfig`, `stripMining`, off by default; put other owner settings there). Its head (`MiningHeads`, a weave per node) comes from the pit (`Grids.MINING_HEAD`).
   Rigs reach past a test area, so their tests step them by hand and clear up within one tick.
 - **Frames**: the frame item places frame blocks; when the frame's inventory holds a multiblock's materials it
   builds the multiblock (`FrameMultiblocks`). Each `FrameMultiblock` registers two ItszuLib multiblock shapes (ItszuLib

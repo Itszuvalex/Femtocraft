@@ -79,6 +79,7 @@ object IndustryGameTests {
         DevGameTests.test("mining_rig_works_as_well_as_its_head", body = ::rigHeads)
         DevGameTests.test("mining_rig_waits_for_what_it_lacks", body = ::rigWaits)
         DevGameTests.test("mining_rig_rests_once_all_is_taken", body = ::rigRests)
+        DevGameTests.test("mining_rig_strips_only_where_allowed", body = ::rigStrips)
         DevGameTests.test("mining_rig_goes_on_after_a_reload", body = ::rigReloads)
         DevGameTests.test("ores_of_both_sides_make_three_ingots", body = ::tripleOre)
         DevGameTests.test("raw_ore_makes_two_thirds_of_an_ore", body = ::rawOre)
@@ -217,11 +218,52 @@ object IndustryGameTests {
         val be = rig(helper)
         run(helper, be, "the last one", 20000) { be.rests > 0 }
         helper.assertValueEqual(be.mined, 1, "ores before it rests")
-        helper.assertValueEqual(be.waitingFor().first().string, "No ore left", "says so")
+        helper.assertValueEqual(be.waitingFor().first().string, "Nothing left", "says so")
         helper.setBlock(ore, Blocks.IRON_ORE)
         repeat(500) { be.serverTick() }
         helper.assertValueEqual(be.mined, 1, "it rests")
         endRig(helper, ore)
+    }
+
+    private fun rigStrips(helper: GameTestHelper) {
+        val allowed = com.itszuvalex.femtocraft.core.FemtoServerConfig.STRIP_MINING
+        helper.assertFalse(allowed.default, "off until an owner allows it")
+        val was = allowed.get()
+        // All of the layer below the rig, so that it stays above what other tests stand on.
+        val (ore, stone, chest, water) = listOf(RIG.offset(0, -1, 0), RIG.offset(1, -1, 0), RIG.offset(2, -1, 0), RIG.offset(3, -1, 0))
+        val bedrock = RIG.offset(-1, -1, 0)
+        try {
+            for ((at, block) in listOf(ore to Blocks.IRON_ORE, stone to Blocks.STONE, chest to Blocks.CHEST, bedrock to Blocks.BEDROCK)) helper.setBlock(at, block)
+            helper.setBlock(water, Blocks.OAK_SLAB.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, true))
+            allowed.set(false)
+            val be = rig(helper)
+            helper.assertFalse(be.strip, "off at first")
+            be.toggleStrip()
+            helper.assertFalse(be.strip, "can't be switched on where it is not allowed")
+            allowed.set(true)
+            helper.assertFalse(be.stripping, "allowed is not on")
+            run(helper, be, "the ore") { be.mined == 1 }
+            helper.assertBlockPresent(Blocks.STONE, ore)
+            be.toggleStrip()
+            val ticks = run(helper, be, "the rest of the layer") { be.mined == 4 }
+            helper.assertTrue(ticks < 2 * MiningRigBlockEntity.TICKS, "plain ground goes fast: $ticks ticks")
+            for (at in listOf(ore, stone)) helper.assertBlockPresent(Blocks.AIR, at)
+            helper.assertBlockPresent(Blocks.WATER, water)
+            helper.assertBlockPresent(Blocks.CHEST, chest)
+            helper.assertBlockPresent(Blocks.BEDROCK, bedrock)
+            helper.assertValueEqual(dug(be).associate { it.item to it.count }, mapOf(Items.RAW_IRON to 1, Items.COBBLESTONE to 2, Items.OAK_SLAB to 1), "what came up")
+            // An owner who turns it off stops those that are at it.
+            helper.setBlock(stone, Blocks.STONE)
+            allowed.set(false)
+            repeat(300) { be.serverTick() }
+            helper.assertBlockPresent(Blocks.STONE, stone)
+            helper.assertTrue(be.strip && !be.stripping, "it takes only ores again")
+            be.toggleStrip()
+            helper.assertFalse(be.strip, "it can still be switched off")
+        } finally {
+            allowed.set(was)
+        }
+        endRig(helper, ore, stone, chest, water, bedrock)
     }
 
     private fun rigReloads(helper: GameTestHelper) {
