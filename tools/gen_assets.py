@@ -329,6 +329,13 @@ CARTRIDGE = [
     ([3.5, 0, 3.5, 12.5, 4, 12.5], {"up": "top", "*": "base"}), ([3.5, 14, 3.5, 12.5, 15, 12.5], {"*": "base"}), ([5.5, 15, 5.5, 10.5, 16, 10.5], {"*": "side"}),
     *[(box, {"*": "side"}) for box in around([3.5, 4, 3.5, 4.5, 14, 4.5])], *[(box, {"*": "screen"}) for box in around([4.5, .3, 3.4, 11.5, 3.7, 3.5])]]
 
+# A rig on four feet: a stem down into the ground, through a collar, under a deck with a hub on it.
+MINING_RIG = [
+    *[(box, {"*": "base"}) for box in around([0, 0, 0, 4, 3, 4])], *[(box, {"*": "side"}) for box in around([1, 3, 1, 3, 10, 3])],
+    *[(box, {"*": "base"}) for box in around([4, 1, 1, 12, 2, 2])],
+    ([0, 10, 0, 16, 13, 16], {"up": "top", "*": "side"}), ([3, 13, 3, 13, 16, 13], {"up": "top", "*": "base"}), ([6.5, 0, 6.5, 9.5, 10, 9.5], {"*": "screen"}),
+    ([5, 4, 5, 11, 7, 11], {"*": "base"}), *[(box, {"*": "gem"}) for box in around([7, 5, 4.6, 9, 6, 5])], *[(box, {"*": "gem"}) for box in around([6, 14, 2.7, 10, 15, 3])]]
+
 BLOCKS = {
     # name: (display name, model, drops, tool)
     # --- power ---
@@ -358,6 +365,7 @@ BLOCKS = {
     "autocrafter": ("Autocrafter", ("machine", "autocrafter_front"), "self", "pickaxe"),
     # --- nanite ---
     "nanite_extractor": ("Nanite Extractor", ("machine", "naniteextractor_front"), "self", "pickaxe"),
+    "mining_rig": ("Mining Rig", ("boxes", {"side": tex("blocknanoweave"), "base": tex("substrate"), "top": tex("standin_frame"), "screen": "minecraft:block/black_concrete", "gem": "minecraft:block/amethyst_block"}, MINING_RIG), "self", "pickaxe"),
     "crystallizer": ("Crystallizer", ("machine", "crystallizer_front"), "self", "pickaxe"),
     "nanite_infuser": ("Nanite Infuser", ("machine", "naniteinfuser_front"), "self", "pickaxe"),
     # --- hive --- (the frame and textures of v3's model for a small nanite hive, which v3 never used, around a blocky core: D34)
@@ -466,6 +474,7 @@ ITEMS = {
     "capillary_bucket": ("Capillary Bucket", "capillary_bucket"),
     "cutting_edge": ("Cutting Edge", "cutting_edge"),
     "core_housing": ("Core Housing", "core_housing"), "machine_core": ("Machine Core", "machine_core"),
+    "mining_head_blank": ("Blank Mining Head", "mining_head_blank"), "mining_head": ("Mining Head", "mining_head"),
     "lattice_link": ("Lattice Link", None),
     "lattice_brace": ("Lattice Brace", None),
     "gel_cell": ("Gel Cell", None),
@@ -604,6 +613,16 @@ def core_glyph(inside):
     return ["................", ".dddd......dddd.", ".dmmmddddddmmmd.", ".dmllllllllllmd.", ".dmlddddddddlmd."] + middle + [".dmlddddddddlmd.", ".dmllllllllllmd.", ".dmmmddddddmmmd.", ".dddd......dddd.", "................"]
 
 
+HEAD_COLOURS = {**CORE_COLOURS, "t": (150, 245, 235, 255)}
+
+
+def head_glyph(groove, tip):
+    """A drill bit, its [groove]s winding down to the [tip]."""
+    return [row.replace("g", groove).replace("t", tip) for row in [
+        "................", ".....dddddd.....", ".....dmllmd.....", ".....dmllmd.....", "..dddddddddddd..", "..dmmllllllmmd..", "..dggmlllllmmd..", "...dmggllllmd...",
+        "...dmmlggllmd...", "....dmllggmd....", "....dggllmgd....", ".....dmggmd.....", ".....dmlggd.....", "......dttd......", "......dttd......", ".......dd......."]]
+
+
 # Item icons drawn here until they have art: a character per pixel, coloured by the item's palette ("." is empty).
 ITEM_GLYPHS = {
     # A dark pickaxe, its edge lit from inside.
@@ -628,6 +647,9 @@ ITEM_GLYPHS = {
     # A square metal frame around a hollow, and the same one holding a lit lattice.
     "core_housing": (CORE_COLOURS, core_glyph(["hhhhhh"] * 6)),
     "machine_core": (CORE_COLOURS, core_glyph(["hchhch", "cccccc", "hchhch", "hchhch", "cccccc", "hchhch"])),
+    # A drill bit pointing down, dull, and the same one with lit grooves and a diamond tip.
+    "mining_head_blank": (HEAD_COLOURS, head_glyph("h", "l")),
+    "mining_head": (HEAD_COLOURS, head_glyph("c", "t")),
     # An empty hexagonal husk, and the same husk around a grey heart that the item model tints with the archetype.
     "hive_core_shell": ({"d": (38, 40, 46, 255), "m": (84, 90, 102, 255), "l": (150, 158, 172, 255), "h": (18, 19, 23, 255)}, [
         "................",
@@ -779,7 +801,7 @@ LANG = {
     "message.femtocraft.pit.saved": "Saved, and locked in: %s",
     "message.femtocraft.pit.ending": "Almost done! Press down a node and what leads to it to wake it too",
     "message.femtocraft.pit.shattered": "%s has shattered",
-    "message.femtocraft.pit.empty": "Use an iron pickaxe on it to make a Cutting Edge, or a core housing to make a Machine Core",
+    "message.femtocraft.pit.empty": "Use an iron pickaxe on it to make a Cutting Edge, or a core housing to make a Machine Core, or a blank mining head to make a Mining Head",
     "message.femtocraft.pit.look": "Look at a spot in the grid, and use",
     "message.femtocraft.pit.complete": "There is nothing left to add to %s",
     "pit.femtocraft.hint": "Your nanites can work on it in a lattice pit",
@@ -787,6 +809,20 @@ LANG = {
     "pit.femtocraft.say.has": "It can do that already",
     "pit.femtocraft.cutting_edge": "Cutting Edge",
     "pit.femtocraft.machine_core": "Machine Core",
+    "pit.femtocraft.mining_head": "Mining Head",
+    "pit.femtocraft.adds.wide": "Wide head: the rig reaches 12 blocks out instead of 8",
+    "pit.femtocraft.adds.drill": "Quick head: the rig works half as fast again",
+    "pit.femtocraft.adds.whole": "Whole head: ores come up whole instead of as raw ore",
+    "weave.femtocraft.wide_head": "Wide", "weave.femtocraft.wide_head.desc": "The rig reaches 12 blocks out instead of 8",
+    "weave.femtocraft.quick_head": "Quick", "weave.femtocraft.quick_head.desc": "The rig works half as fast again",
+    "weave.femtocraft.whole_head": "Whole", "weave.femtocraft.whole_head.desc": "Ores come up whole instead of as raw ore",
+    "gui.femtocraft.mining_rig.no_head": "A nanite host makes one from a blank mining head in a lattice pit",
+    "gui.femtocraft.mining_rig.full": "No room",
+    "gui.femtocraft.mining_rig.full.tip": "What came up does not fit: empty it, or connect a chest or conduit",
+    "gui.femtocraft.mining_rig.done": "No ore left",
+    "gui.femtocraft.mining_rig.done.tip": "It looks again after ten minutes. Move it, or give it a wide head",
+    "gui.femtocraft.mining_rig.depth": "At Y %s",
+    "gui.femtocraft.mining_rig.mined": "Ores: %s",
     "pit.femtocraft.adds.thrifty": "Thrifty core: the machine uses half the power",
     "pit.femtocraft.adds.quick": "Quick core: the machine works half as fast again",
     "pit.femtocraft.adds.fertile": "Fertile core: each nanite seeds two jobs",
@@ -1237,6 +1273,9 @@ LANG = {
 TAGS = {
     # AI-DESIGN: arts-grid
     ("item", NS, "takes_machine_core"): [f"{NS}:core_housing", f"{NS}:machine_core"],
+    ("item", NS, "takes_mining_head"): [f"{NS}:mining_head_blank", f"{NS}:mining_head"],
+    # Ores that mining rigs leave alone (industry/MiningRig.kt).
+    ("block", NS, "mining_rig_spares"): [],
     ("item", NS, "takes_cutting_edge"): ["minecraft:iron_pickaxe", f"{NS}:cutting_edge"],
     ("item", "minecraft", "pickaxes"): [f"{NS}:cutting_edge"],
     # (registry, namespace, path): values
@@ -1344,6 +1383,8 @@ RECIPES = {
     # AI-DESIGN: recipes
     "nanite_infuser": shaped(["SVS", "CMC", "RNR"], {"S": f"{NS}:nanoweave_sheet", "V": f"{NS}:microstructure_vessel", "C": f"{NS}:basic_circuit", "M": f"{NS}:frame", "R": f"{NS}:riftiron_ingot_devoid", "N": f"{NS}:nano_channel"}, f"{NS}:nanite_infuser"),
     "core_housing": shaped(["SRS", "RAR", "SRS"], {"S": f"{NS}:nanoweave_sheet", "R": f"{NS}:riftiron_ingot_activated", "A": "minecraft:amethyst_block"}, f"{NS}:core_housing"),
+    "mining_head_blank": shaped(["RMR", "RIR", " R "], {"R": f"{NS}:riftiron_ingot_activated", "M": f"{NS}:nanoweave_sheet", "I": "minecraft:iron_block"}, f"{NS}:mining_head_blank"),
+    "mining_rig": shaped(["SCS", "EME", "RPR"], {"S": f"{NS}:nanoweave_sheet", "C": f"{NS}:basic_circuit", "M": f"{NS}:frame", "R": f"{NS}:riftiron_ingot_activated", "E": f"{NS}:energy_regulator", "P": f"{NS}:nano_channel"}, f"{NS}:mining_rig"),
     "crystallizer": shaped(["SWS", "CMC", "RER"], {"S": f"{NS}:nanoweave_sheet", "W": "minecraft:cauldron", "C": f"{NS}:basic_circuit", "M": f"{NS}:frame", "R": f"{NS}:riftiron_ingot_activated", "E": f"{NS}:energy_regulator"}, f"{NS}:crystallizer"),
     "basic_circuit": shaped(["NRN", "SIS"], {"N": f"{NS}:nanoweave_thread", "R": "minecraft:redstone", "S": f"{NS}:substrate", "I": "minecraft:iron_ingot"}, f"{NS}:basic_circuit"),
     "crystal_battery": shaped([" R ", "ICI", "DCD"], {"R": f"{NS}:cyberleaf", "I": "minecraft:iron_ingot", "C": f"{NS}:crackling_dust", "D": f"{NS}:riftiron_ingot_devoid"}, f"{NS}:crystal_battery"),

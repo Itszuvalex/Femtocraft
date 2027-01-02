@@ -108,6 +108,7 @@ object DevBenchmark {
         Section("progression: 50 crystallizers, 50 infusers, 25 vessels", ::progression),
         Section("100 dismantling plates at work") { level, at -> plates(level, at, true) },
         Section("microstructure logistics: 40 chips at the port of 200 full drawers", ::microstructures),
+        Section("mining: 50 rigs", ::mining),
     )
 
     /** What was sent, by what it was. */
@@ -499,6 +500,21 @@ object DevBenchmark {
                     be.inventory.setSlot(0, IItemStack.of(ItemStack(ingot.get(), 64)))
                     be.inventory.setSlot(1, IItemStack.Empty)
                 }
+            }
+        }
+    }
+
+    /** An ore at the far end of what each looks through, put back once taken, so that no rig ever rests. */
+    private fun mining(level: ServerLevel, at: BlockPos) {
+        for (i in 0 until 50) {
+            val pos = at.offset(i % 10 * 4, 0, i / 10 * 8)
+            val be = level.place<com.itszuvalex.femtocraft.industry.MiningRigBlockEntity>(pos, IndustryContent.MINING_RIG.get())
+            be.inventory.setSlot(0, IItemStack.of(ItemStack(ArtsContent.MINING_HEAD.get())))
+            upkeep += {
+                be.battery.setStorage(5000.0)
+                be.boost.tank.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Industry", 50), true)
+                for (slot in 1..com.itszuvalex.femtocraft.industry.MiningRigBlockEntity.OUTPUTS) be.inventory.setSlot(slot, IItemStack.Empty)
+                level.setBlock(pos.atY(maxOf(level.minY, pos.y - 40)), net.minecraft.world.level.block.Blocks.IRON_ORE.defaultBlockState(), 2)
             }
         }
     }

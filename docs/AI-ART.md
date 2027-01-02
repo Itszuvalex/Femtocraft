@@ -21,6 +21,8 @@ files differ.
 | `item/core_housing.png` | Core Housing | Glyph: a square metal frame around a hollow |
 | `item/codex.png` | Archive Codex | Flat dark blue square with a cyan border |
 | `item/crafting_template.png` | Crafting Template | Flat dark blue square with a green border |
+| `item/mining_head_blank.png` | Blank Mining Head | Glyph: a drill bit |
+| `item/mining_head.png` | Mining Head | Glyph: the bit with lit grooves and a diamond tip |
 | `item/machine_core.png` | Machine Core | Glyph: the housing with a lit lattice in it |
 | `item/hive_core_heart.png` | Hive Core (the gem, tinted by its kind) | Glyph: a grey gem |
 | `item/hive_core_shell.png` | Hive Core Shell, Hive Core | Glyph: a metal ring around a hollow |
@@ -32,6 +34,7 @@ files differ.
 | `models/block/obj/crystal_mount.obj` (a model, no PNG; `crystal_mount` in `tools/gen_obj.py`) | Crystal Mount | Claws and a stepped crystal in place of v3's grips and gem (DECISIONS D34). The plates and the texture are original |
 | `models/block/obj/crystal_cluster.obj` (a model, no PNG; `crystal_cluster` in `tools/gen_obj.py`) | Crystal Cluster | Ten square crystals in place of v3's tapering ones (DECISIONS D34). The texture is original |
 | the rings of `models/block/obj/power_sink.obj` and `power_pedestal.obj` (models, no PNG; `square_rings` in `tools/gen_obj.py`) | Power Sink, Power Pedestal | Square rings of light in place of v3's sphere, rings and rods (DECISIONS D34). The cage, the plates and the textures are original |
+| `models/block/mining_rig.json` (a model, no PNG; `MINING_RIG` in `tools/gen_assets.py`) | Mining Rig | A deck on four feet with a stem into the ground, nanoweave and substrate with vanilla amethyst |
 | `models/block/lattice_pit*.json` (models, no PNG; `lattice_pit` in `tools/gen_assets.py`) | Lattice Pit | A nanoweave rim around a low substrate floor |
 | `models/item/{lattice_link,lattice_brace,gel_cell,lattice_channel,crystal_seed}.json` and the same with `_fill` (models, no PNG; `PIECES` in `tools/gen_assets.py`) | Lattice pieces | Vanilla block textures in a substrate cage; `_fill` is what rises inside |
 | `models/block/lattice_head.json`, `models/block/lattice_pump.json`, `models/block/lattice_gantry*.json`, `models/block/pressure_clamp.json` (models, no PNG; in `tools/gen_assets.py`) | Lattice Head, Lattice Pump, Lattice Gantry, Pressure Clamp | Substrate and nanoweave with vanilla sea lantern, copper, amethyst, iron and redstone |

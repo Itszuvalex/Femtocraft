@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "RMR",
+    "RIR",
+    " R "
+  ],
+  "key": {
+    "R": "femtocraft:riftiron_ingot_activated",
+    "M": "femtocraft:nanoweave_sheet",
+    "I": "minecraft:iron_block"
+  },
+  "result": {
+    "id": "femtocraft:mining_head_blank",
+    "count": 1
+  }
+}

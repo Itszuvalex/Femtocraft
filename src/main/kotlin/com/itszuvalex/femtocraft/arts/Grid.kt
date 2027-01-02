@@ -1,6 +1,7 @@
 package com.itszuvalex.femtocraft.arts
 
 import com.itszuvalex.femtocraft.Femtocraft
+import com.itszuvalex.femtocraft.industry.MiningHeads
 import com.mojang.serialization.Codec
 import com.mojang.serialization.codecs.RecordCodecBuilder
 import net.minecraft.core.component.DataComponents
@@ -716,6 +717,7 @@ object Grids {
         Lattices.state(stack).open -> null
         stack.`is`(TAKES_CUTTING_EDGE) -> CUTTING_EDGE
         stack.`is`(MachineCores.TAKES_MACHINE_CORE) -> MACHINE_CORE
+        stack.`is`(MiningHeads.TAKES_MINING_HEAD) -> MINING_HEAD
         else -> null
     }
 
@@ -765,7 +767,29 @@ object Grids {
 
     internal const val CORE_PUSH = 10
 
-    private val all = listOf(CUTTING_EDGE, MACHINE_CORE).associateBy(Grid::id)
+    // AI-DESIGN: mining-rig
+    /** The third: everything lies below the core, the slot for the diamond at the far tip. What any pit holds reaches the nearest node and the tip; the deep ones
+     * want more than either of those stands. */
+    @JvmField
+    val MINING_HEAD = Grid(id("mining_head"),
+        listOf(Node("wide", 4, weave = id("wide_head"), most = 7), Node("drill", 8, weave = id("quick_head")),
+            Node("whole", 11, mapOf("Industry" to 6), weave = id("whole_head")), Node("tip", 3, catalyst = Identifier.withDefaultNamespace("diamond"), most = 5)),
+        "...C...",
+        "~~....~",
+        "....1..",
+        ".3.....",
+        "...#2..",
+        "...#...",
+        "......4")
+
+    /** As [CUTTING_EDGE_SOLVED], at [HEAD_PUSH]. */
+    internal val MINING_HEAD_SOLVED: Map<Int, PieceKind> = mapOf(
+        PieceKind.LINK to listOf(9, 10, 16, 23, 24, 25, 39, 40, 47), PieceKind.SEED to listOf(1, 15, 21, 30, 33), PieceKind.CELL to listOf(2, 17),
+    ).flatMap { (kind, spots) -> spots.map { it to kind } }.toMap()
+
+    internal const val HEAD_PUSH = 10
+
+    private val all = listOf(CUTTING_EDGE, MACHINE_CORE, MINING_HEAD).associateBy(Grid::id)
 
     /** Everything some node gives. */
     val weaves: Set<Identifier> get() = all.values.flatMap { it.nodes.values }.mapNotNullTo(HashSet()) { it.weave }

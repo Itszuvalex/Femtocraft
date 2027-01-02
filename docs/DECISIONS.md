@@ -1332,3 +1332,24 @@ elsewhere. Two ways now, by hand first and by pipe after, as the plan has it for
   none had: 20 chips trying to fill a full wall of 200 drawers cost 6 ms a tick before, 0.16 ms now (`tools/bench.sh`). Chips notice within two seconds
   that a full wall has room again.
 - To see it: `-Pshowcase=115` (a vessel into drawers and a cartridge), 116 (a chip's screen with its filter).
+
+## D41. A mining rig takes the ores and leaves the rock — PROOF OF CONCEPT (maintainer, 2027-01-02: automated mining next; how it works proposed)
+
+The Mining Rig stands on the ground. Industry nanites seep down, bring up one ore after another and leave stone, deepslate or netherrack in its place, so the land
+above stays as it was. Other ways asked about were a quarry that digs a pit, and a machine that makes ore from nothing.
+
+- Both sides meet in its **Mining Head**: industry makes the blank, the Lattice Pit makes the head of it on a grid of its own, with a diamond in its slot. The rig does
+  nothing without one; the head does not wear out and can go back into the pit for a node it lacks.
+
+| Node | Pressure to wake | What it does |
+|---|---|---|
+| Wide | 4 to 7 | reaches 12 blocks out instead of 8 |
+| Quick | 8 and more | half as fast again |
+| Whole | 11 and more, 6 Industry nanites | ores come up whole, which the Crystallizer makes more of than of raw ore |
+
+- 5 seconds and 1000 power for an ore as hard as iron's, longer for harder ones. It goes layer by layer from the top, down to the bottom of the world.
+- What comes up is what a netherite pickaxe would get, without its experience. It posts a block break event first, so that mods that protect land can refuse. Ores in the tag
+  `femtocraft:mining_rig_spares`, unbreakable ones and ones with a block entity stay.
+- Light on the server: a rig looks at 64 blocks a tick and only between two ores, passes over chunk sections without ores, never loads a chunk, and rests ten minutes
+  after a pass that found nothing (or until it gets a wider head).
+- To see it: `-Pshowcase=117`, 118 (its screen).

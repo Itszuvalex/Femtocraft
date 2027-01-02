@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SCS",
+    "EME",
+    "RPR"
+  ],
+  "key": {
+    "S": "femtocraft:nanoweave_sheet",
+    "C": "femtocraft:basic_circuit",
+    "M": "femtocraft:frame",
+    "R": "femtocraft:riftiron_ingot_activated",
+    "E": "femtocraft:energy_regulator",
+    "P": "femtocraft:nano_channel"
+  },
+  "result": {
+    "id": "femtocraft:mining_rig",
+    "count": 1
+  }
+}

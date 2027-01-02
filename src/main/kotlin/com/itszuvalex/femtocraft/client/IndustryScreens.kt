@@ -14,6 +14,7 @@ import com.itszuvalex.femtocraft.industry.FrameState
 import com.itszuvalex.femtocraft.industry.GerminationChamberMenu
 import com.itszuvalex.femtocraft.industry.GerminationState
 import com.itszuvalex.femtocraft.industry.MachineMenu
+import com.itszuvalex.femtocraft.industry.MiningRigMenu
 import com.itszuvalex.itszulib.client.ScreenHelpers
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import com.itszuvalex.itszulib.client.screen.SelectorEntry
@@ -31,6 +32,20 @@ class MachineScreen(menu: MachineMenu, inventory: Inventory, title: Component) :
         progress(graphics, 79, 40, 24, 6, menu.progress)
         menu.water?.let { waterTank(graphics, it, CrystallizerBlockEntity.TANK_SIZE, mouseX, mouseY) }
         waiting(graphics, menu.waiting, 22, 60, mouseX, mouseY)
+    }
+}
+
+/** A mining rig: its head, how far it is with an ore, where it looks and what came up. */
+class MiningRigScreen(menu: MiningRigMenu, inventory: Inventory, title: Component) : FemtoScreen<MiningRigMenu>(menu, inventory, title) {
+    override fun addComponents() {
+        addPowerGauge(8, 18) { menu.battery }
+    }
+
+    override fun extractContents(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
+        progress(graphics, 54, 23, 50, 6, menu.progress)
+        text(graphics, Component.translatable("gui.femtocraft.mining_rig.depth", menu.depth), 30, 40)
+        text(graphics, Component.translatable("gui.femtocraft.mining_rig.mined", menu.mined), 30, 50)
+        waiting(graphics, menu.waiting, 30, 62, mouseX, mouseY)
     }
 }
 

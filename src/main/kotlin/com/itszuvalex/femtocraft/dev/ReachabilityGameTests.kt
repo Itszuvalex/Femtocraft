@@ -93,6 +93,8 @@ object ReachabilityGameTests {
             setOf(ArtsContent.CUTTING_EDGE.get()))
         producers += Producer("fusing a machine core", listOf(FrameMultiblocks.LATTICE_PIT.block.asItem(), ArtsContent.CORE_HOUSING.get(), IndustryContent.BASIC_CIRCUIT.get()).map { setOf(it) },
             setOf(ArtsContent.MACHINE_CORE.get()))
+        producers += Producer("fusing a mining head", listOf(FrameMultiblocks.LATTICE_PIT.block.asItem(), ArtsContent.MINING_HEAD_BLANK.get(), net.minecraft.world.item.Items.DIAMOND).map { setOf(it) },
+            setOf(ArtsContent.MINING_HEAD.get()))
         producers += Producer("filling a hive core shell", listOf(setOf(HiveContent.HIVE_CORE_SHELL.get())), setOf(HiveContent.HIVE_CORE.get()))
         val access = helper.level.registryAccess()
         fun found(blocks: List<Identifier>) = blocks.mapNotNull { BuiltInRegistries.BLOCK.getOptional(it).orElse(null)?.asItem() }

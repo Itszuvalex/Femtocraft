@@ -52,6 +52,19 @@ class GridTest {
     }
 
     @Test
+    fun MiningHead_CanBeSolvedAndWakesItsFirstNodeCalmly() {
+        val head = Grids.MINING_HEAD
+        fun laid(pieces: Map<Int, PieceKind>, push: Int) = pieces.entries.fold(GridState(head.id, catalysts = setOf(48), push = push)) { s, (at, kind) -> head.add(s, at, kind)!! }
+        val all = laid(Grids.MINING_HEAD_SOLVED, Grids.HEAD_PUSH)
+        assertEquals(head.nodes.keys, head.awake(all))
+        assertTrue(all.pieces.keys.none { head.canMisbehave(all, it) })
+        // What any pit holds is enough for a plain head.
+        val calm = laid(listOf(4, 11, 19, 23, 26, 27, 29, 30, 34, 41).associateWith { PieceKind.LINK } + mapOf(12 to PieceKind.CELL, 5 to PieceKind.SEED, 33 to PieceKind.SEED), Grid.CALM)
+        assertTrue(head.awake(calm).containsAll(setOf(18, 48)))
+        assertTrue(calm.pieces.keys.none { head.canMisbehave(calm, it) })
+    }
+
+    @Test
     fun Node_WakesBetweenItsPressures() {
         val links = mapOf(17 to PieceKind.LINK, 16 to PieceKind.LINK, 9 to PieceKind.LINK)
         fun at(push: Int) = grid.awake(laid(links, push))
