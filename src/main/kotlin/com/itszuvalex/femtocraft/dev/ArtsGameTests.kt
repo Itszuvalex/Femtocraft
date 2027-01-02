@@ -1082,7 +1082,11 @@ object ArtsGameTests {
         helper.assertValueEqual(bench.stack().damageValue, damage, "only once")
         val used = bench.stack().copy()
         player.setItemInHand(InteractionHand.MAIN_HAND, used)
-        repeat(100) { Lattices.dug(player, used) }
+        // Both come by chance: dig until both have, far longer than either can reasonably take.
+        for (dig in 1..2000) {
+            if (used.damageValue > damage && player.isOnFire) break
+            Lattices.dug(player, used)
+        }
         helper.assertTrue(used.damageValue > damage && player.isOnFire, "it wears, and burns")
 
         bench.open(player)
