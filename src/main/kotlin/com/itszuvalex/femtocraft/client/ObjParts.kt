@@ -30,6 +30,11 @@ object ObjParts {
     const val PEDESTAL_RING = "power_pedestal_ring"
     const val SINK_RING = "power_sink_ring"
 
+    /** The Mining Rig's moving parts, and what stands at the corners of its zone. */
+    const val RIG_DRILL = "mining_rig_drill"
+    const val RIG_RING = "mining_rig_ring"
+    const val ZONE_MARKER = "zone_marker"
+
     private val LIGHT_FACINGS = listOf("north", "east", "south", "west")
 
     fun sprinkler(i: Int) = "germination_chamber_sprinkler$i"
@@ -47,7 +52,7 @@ object ObjParts {
 
     fun frame(group: String) = "frame_${group.lowercase()}"
 
-    val NAMES: List<String> = listOf(MOUNT_CRYSTAL, MOUNT_BOTTOM_GRIP, MOUNT_TOP_GRIP, PEDESTAL_RING, SINK_RING) + LIGHT_FACINGS.map { "machine_lights_$it" } +
+    val NAMES: List<String> = listOf(MOUNT_CRYSTAL, MOUNT_BOTTOM_GRIP, MOUNT_TOP_GRIP, PEDESTAL_RING, SINK_RING, RIG_DRILL, RIG_RING, ZONE_MARKER) + LIGHT_FACINGS.map { "machine_lights_$it" } +
         MICRO_CUBE_LIGHTS + ORBITAL_EQUALIZER_LIGHTS + (0..26).filter { it != NANO_CUBE_MIDDLE }.map(::nanoCubeLights) +
         (1..3).map(::sprinkler) + (1..10).map(::clusterCrystal) + FRAME_GROUPS.map(::frame)
 

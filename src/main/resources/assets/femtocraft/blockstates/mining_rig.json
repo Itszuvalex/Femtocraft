@@ -1,7 +1,85 @@
 {
   "variants": {
-    "": {
-      "model": "femtocraft:block/mining_rig"
+    "cell=0": {
+      "model": "femtocraft:block/mining_rig_0"
+    },
+    "cell=1": {
+      "model": "femtocraft:block/mining_rig_1"
+    },
+    "cell=2": {
+      "model": "femtocraft:block/mining_rig_2"
+    },
+    "cell=3": {
+      "model": "femtocraft:block/mining_rig_3"
+    },
+    "cell=4": {
+      "model": "femtocraft:block/mining_rig_4"
+    },
+    "cell=5": {
+      "model": "femtocraft:block/mining_rig_5"
+    },
+    "cell=6": {
+      "model": "femtocraft:block/mining_rig_6"
+    },
+    "cell=7": {
+      "model": "femtocraft:block/mining_rig_7"
+    },
+    "cell=8": {
+      "model": "femtocraft:block/mining_rig_8"
+    },
+    "cell=9": {
+      "model": "femtocraft:block/mining_rig_9"
+    },
+    "cell=10": {
+      "model": "femtocraft:block/mining_rig_10"
+    },
+    "cell=11": {
+      "model": "femtocraft:block/mining_rig_11"
+    },
+    "cell=12": {
+      "model": "femtocraft:block/mining_rig_12"
+    },
+    "cell=13": {
+      "model": "femtocraft:block/mining_rig_13"
+    },
+    "cell=14": {
+      "model": "femtocraft:block/mining_rig_14"
+    },
+    "cell=15": {
+      "model": "femtocraft:block/mining_rig_15"
+    },
+    "cell=16": {
+      "model": "femtocraft:block/mining_rig_16"
+    },
+    "cell=17": {
+      "model": "femtocraft:block/mining_rig_17"
+    },
+    "cell=18": {
+      "model": "femtocraft:block/mining_rig_18"
+    },
+    "cell=19": {
+      "model": "femtocraft:block/mining_rig_19"
+    },
+    "cell=20": {
+      "model": "femtocraft:block/mining_rig_20"
+    },
+    "cell=21": {
+      "model": "femtocraft:block/mining_rig_21"
+    },
+    "cell=22": {
+      "model": "femtocraft:block/mining_rig_22"
+    },
+    "cell=23": {
+      "model": "femtocraft:block/mining_rig_23"
+    },
+    "cell=24": {
+      "model": "femtocraft:block/mining_rig_24"
+    },
+    "cell=25": {
+      "model": "femtocraft:block/mining_rig_25"
+    },
+    "cell=26": {
+      "model": "femtocraft:block/mining_rig_26"
     }
   }
 }

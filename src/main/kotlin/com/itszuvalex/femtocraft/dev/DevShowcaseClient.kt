@@ -100,6 +100,10 @@ object DevShowcaseClient {
                 panelOpenedFor = screen
                 screen.panels().firstOrNull()?.let(screen::togglePanel)
             }
+            if (screen != null && screen !== panelOpenedFor && DevShowcase.currentView == DevShowcase.PROGRESSION_VIEW + 8) {
+                panelOpenedFor = screen
+                screen.panels().lastOrNull()?.let(screen::togglePanel)
+            }
             if (screen != null && screen !== panelOpenedFor && DevShowcase.currentView == DevShowcase.HIVES_VIEW + 7) {
                 panelOpenedFor = screen
                 screen.panels().getOrNull(1)?.let(screen::togglePanel)

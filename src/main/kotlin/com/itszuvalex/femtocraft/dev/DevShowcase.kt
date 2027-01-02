@@ -206,9 +206,12 @@ object DevShowcase {
         Vec3(23.0, 2.3, -60.0) to Vec3(23.0, 0.4, -63.0),
         Vec3(23.0, 2.3, -60.0) to Vec3(23.0, 0.4, -63.0),
         // 117: a mining rig (D41) over ground cut open, ores in it and rock where some were; 118: its screen; 119: strip mining, sped up
-        Vec3(25.0, 1.2, -59.4) to Vec3(23.6, -0.9, -63.0),
-        Vec3(25.0, 1.2, -59.4) to Vec3(23.6, -0.9, -63.0),
-        Vec3(27.0, 7.0, -51.5) to Vec3(23.5, -1.5, -62.0),
+        Vec3(27.5, 2.6, -56.6) to Vec3(23.6, .6, -63.0),
+        Vec3(27.5, 2.6, -56.6) to Vec3(23.6, .6, -63.0),
+        Vec3(30.0, 9.0, -47.5) to Vec3(23.5, -1.0, -62.0),
+        // 120: all of a rig's zone, marked out; 121: looking at it, so that the zone shows through the rock
+        Vec3(38.0, 10.0, -47.0) to Vec3(23.5, .5, -62.0),
+        Vec3(28.0, 2.5, -56.5) to Vec3(23.5, 1.5, -62.5),
     )
 
     private fun camera(view: Int): Pair<Vec3, Vec3>? = VIEWS.getOrNull(view) ?: ARTS_VIEWS.getOrNull(view - ARTS_VIEW) ?: PROGRESSION_VIEWS.getOrNull(view - PROGRESSION_VIEW)
@@ -1027,8 +1030,8 @@ object DevShowcase {
             if (view == PROGRESSION_VIEW + 6 && t == MENU_DELAY)
                 (level.getBlockEntity(conduits[0]) as? com.itszuvalex.femtocraft.logistics.ConduitBlockEntity)?.openChipMenu(p, net.minecraft.core.Direction.WEST.get3DDataValue() * com.itszuvalex.femtocraft.logistics.LogisticsConduit.CHIPS_PER_FACE + 3)
         }
-        if (view in PROGRESSION_VIEW + 7..PROGRESSION_VIEW + 9) {
-            val at = BASE.offset(23, 0, -63)
+        if (view in PROGRESSION_VIEW + 7..PROGRESSION_VIEW + 11) {
+            val at = BASE.offset(22, 0, -64)
             if (t == 1) {
                 for (x in 12..34) for (z in -72..-52) for (y in -4..6)
                     level.setBlockAndUpdate(BASE.offset(x, y, z), (if (y < 0 && z < -62) (if (y == -1) Blocks.GRASS_BLOCK else Blocks.STONE) else if (y == -4) Blocks.SEA_LANTERN else Blocks.AIR).defaultBlockState())
@@ -1037,11 +1040,11 @@ object DevShowcase {
                 p.onUpdateAbilities()
                 for ((x, y, ore) in listOf(Triple(21, -2, Blocks.IRON_ORE), Triple(22, -2, Blocks.IRON_ORE), Triple(22, -3, Blocks.IRON_ORE), Triple(24, -3, Blocks.DIAMOND_ORE), Triple(25, -2, Blocks.GOLD_ORE), Triple(26, -3, Blocks.REDSTONE_ORE), Triple(25, -3, Blocks.GOLD_ORE)))
                     level.setBlockAndUpdate(BASE.offset(x, y, -63), ore.defaultBlockState())
-                level.setBlockAndUpdate(at, industry.MINING_RIG.get().defaultBlockState())
+                com.itszuvalex.femtocraft.industry.FrameMultiblocks.MINING_RIG.formAt(level, at)
                 p.inventory.clearContent()
                 level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity::class.java, net.minecraft.world.phys.AABB(at).inflate(12.0)).forEach { it.discard() }
             }
-            val rig = level.getBlockEntity(at) as? com.itszuvalex.femtocraft.industry.MiningRigBlockEntity
+            val rig = (level.getBlockEntity(at) as? com.itszuvalex.femtocraft.industry.MiningRigBlockEntity)?.state()
             if (t == 1 && rig != null) {
                 rig.inventory.setSlot(0, IItemStack.of(com.itszuvalex.femtocraft.arts.Weaves.added(net.minecraft.world.item.ItemStack(arts.MINING_HEAD.get()), com.itszuvalex.femtocraft.industry.MiningHeads.QUICK_HEAD.id)))
                 for ((slot, item) in listOf(net.minecraft.world.item.Items.RAW_IRON to 23, net.minecraft.world.item.Items.COAL to 41, net.minecraft.world.item.Items.DIAMOND to 2).withIndex())
@@ -1049,7 +1052,7 @@ object DevShowcase {
             }
             rig?.battery?.setStorage(4200.0)
             rig?.boost?.tank?.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Industry", 30), true)
-            if (view >= PROGRESSION_VIEW + 8 && t == 1) {
+            if (view in PROGRESSION_VIEW + 8..PROGRESSION_VIEW + 9 && t == 1) {
                 com.itszuvalex.femtocraft.core.FemtoServerConfig.STRIP_MINING.set(true)
                 if (rig?.strip == false) rig.toggleStrip()
             }
@@ -1060,7 +1063,10 @@ object DevShowcase {
                 rig?.battery?.setStorage(4200.0)
                 rig?.boost?.tank?.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Industry", 30), true)
                 for (slot in 1..9) rig?.inventory?.setSlot(slot, IItemStack.Empty)
-                rig?.serverTick()
+                (level.getBlockEntity(at) as? com.itszuvalex.femtocraft.industry.MiningRigBlockEntity)?.step(level)
+            }
+            if (view == PROGRESSION_VIEW + 8 && t == 1) listOf(net.minecraft.world.item.Items.RAW_IRON, net.minecraft.world.item.Items.DIAMOND).forEachIndexed { i, item ->
+                rig?.changeList(com.itszuvalex.itszulib.api.filter.FilterActions.set(i), net.minecraft.world.item.ItemStack(item))
             }
             if (view == PROGRESSION_VIEW + 8 && t == MENU_DELAY) open(at)
         }

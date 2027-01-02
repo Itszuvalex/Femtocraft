@@ -54,6 +54,8 @@ class MiningRigScreen(menu: MiningRigMenu, inventory: Inventory, title: Componen
         addPowerGauge(8, 18) { menu.battery }
     }
 
+    override fun defaultPanels() = super.defaultPanels() + RigTab.panel(menu)
+
     override fun extractContents(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
         if (shown != menu.strip to menu.stripAllowed) {
             shown = menu.strip to menu.stripAllowed
@@ -64,6 +66,7 @@ class MiningRigScreen(menu: MiningRigMenu, inventory: Inventory, title: Componen
             mode?.accent = if (menu.strip && menu.stripAllowed) ButtonAccents.DANGER else ButtonAccents.IO
         }
         progress(graphics, 54, 18, 50, 6, menu.progress)
+        menu.taking.firstOrNull()?.let { ScreenHelpers.tooltipIfHovered(graphics, mouseX, mouseY, leftPos + 54, topPos + 18, 50, 18, listOf(Component.translatable("gui.femtocraft.mining_rig.taking", it))) }
         text(graphics, Component.translatable("gui.femtocraft.mining_rig.depth", menu.depth), 54, 27)
         text(graphics, Component.translatable("gui.femtocraft.mining_rig.mined", menu.mined), 30, 53)
         waiting(graphics, menu.waiting, 30, 63, mouseX, mouseY)

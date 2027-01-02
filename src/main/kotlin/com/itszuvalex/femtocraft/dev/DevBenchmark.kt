@@ -272,6 +272,7 @@ object DevBenchmark {
         Section("9 storage multiblocks, 9 chambers", ::multiblocks),
         Section("25 empty frames") { level, at -> for (i in 0 until 25) FrameMultiblocks.ITEM_VAULT.let { com.itszuvalex.femtocraft.industry.FrameItem.place(level, at.offset(i % 5 * 5, 0, i / 5 * 5), it) } },
         Section("2 lattice pits", ::pits),
+        Section("50 mining rigs, their zones marked", ::mining),
         Section("100 dismantling plates at work") { level, at -> plates(level, at, true) },
         Section("200 vessels, half full") { level, at -> plates(level, at, false) },
         Section("200 drawers, half full") { level, at ->
@@ -512,12 +513,13 @@ object DevBenchmark {
     private fun mining(level: ServerLevel, at: BlockPos) {
         for (i in 0 until 50) {
             val pos = at.offset(i % 10 * 4, 0, i / 10 * 8)
-            val be = level.place<com.itszuvalex.femtocraft.industry.MiningRigBlockEntity>(pos, IndustryContent.MINING_RIG.get())
+            com.itszuvalex.femtocraft.industry.FrameMultiblocks.MINING_RIG.formAt(level, pos)
+            val be = (level.getBlockEntity(pos) as com.itszuvalex.femtocraft.industry.MiningRigBlockEntity).state()!!
             be.inventory.setSlot(0, IItemStack.of(ItemStack(ArtsContent.MINING_HEAD.get())))
             upkeep += {
                 be.battery.setStorage(5000.0)
                 be.boost.tank.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Industry", 50), true)
-                for (slot in 1..com.itszuvalex.femtocraft.industry.MiningRigBlockEntity.OUTPUTS) be.inventory.setSlot(slot, IItemStack.Empty)
+                for (slot in 1..com.itszuvalex.femtocraft.industry.MiningRigState.OUTPUTS) be.inventory.setSlot(slot, IItemStack.Empty)
                 level.setBlock(pos.atY(maxOf(level.minY, pos.y - 40)), net.minecraft.world.level.block.Blocks.IRON_ORE.defaultBlockState(), 2)
             }
         }
@@ -532,7 +534,7 @@ object DevBenchmark {
         fill()
         upkeep += fill
         mining(level, top)
-        for (i in 0 until 50) (level.getBlockEntity(top.offset(i % 10 * 4, 0, i / 10 * 8)) as com.itszuvalex.femtocraft.industry.MiningRigBlockEntity).toggleStrip()
+        for (i in 0 until 50) (level.getBlockEntity(top.offset(i % 10 * 4, 0, i / 10 * 8)) as com.itszuvalex.femtocraft.industry.MiningRigBlockEntity).state()!!.toggleStrip()
     }
 
     /** The worst case: 20 chips always have something to bring and 20 look for room in a wall of drawers that has none. */

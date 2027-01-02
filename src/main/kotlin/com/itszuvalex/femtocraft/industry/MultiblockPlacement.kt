@@ -1,6 +1,7 @@
 package com.itszuvalex.femtocraft.industry
 
 import com.itszuvalex.femtocraft.Femtocraft
+import com.itszuvalex.femtocraft.core.ResearchBlockItem
 import com.itszuvalex.femtocraft.FemtoRegistries
 import com.itszuvalex.femtocraft.core.FemtoNetwork
 import com.itszuvalex.itszulib.api.utility.DirectionUtil
@@ -13,6 +14,7 @@ import net.minecraft.network.codec.ByteBufCodecs
 import net.minecraft.network.codec.StreamCodec
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload
 import net.minecraft.resources.Identifier
+import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.Level
@@ -92,8 +94,17 @@ object MultiblockPlacement {
         return turns
     }
 
-    /** The item tooltip's line about turning, for a multiblock that has a front. */
+    /** Whether [player]'s team has researched what [multiblock] needs; if not, tells them. */
+    fun mayPlace(player: Player?, multiblock: FrameMultiblock): Boolean {
+        val technology = multiblock.technology ?: return true
+        if (player == null || ResearchBlockItem.canPlace(player, technology)) return true
+        (player as? ServerPlayer)?.sendOverlayMessage(Component.translatable("message.femtocraft.needs_research", ResearchBlockItem.name(technology)))
+        return false
+    }
+
+    /** The item tooltip's lines about turning, for a multiblock that has a front, and about what has to be researched. */
     fun describe(multiblock: FrameMultiblock, builder: Consumer<Component>) {
+        multiblock.technology?.let { builder.accept(Component.translatable("tooltip.femtocraft.needs_research", ResearchBlockItem.name(it)).withStyle(ChatFormatting.GRAY)) }
         if (multiblock.rotatable) builder.accept(
             Component.translatable("tooltip.femtocraft.multiblock.turn", Component.keybind("key.${Femtocraft.ID}.$KEY")).withStyle(ChatFormatting.GRAY),
         )

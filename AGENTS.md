@@ -196,6 +196,8 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   from it), looking at 64 blocks a tick and resting after a pass that found nothing. Strip mining (every block, leaves a pit) is a switch on the rig that only works where
   the server config allows it (`core/FemtoServerConfig`, `stripMining`, off by default; put other owner settings there). Its head (`MiningHeads`, a weave per node) comes from the pit (`Grids.MINING_HEAD`).
   Rigs reach past a test area, so their tests step them by hand and clear up within one tick.
+  It is a 3x3x3 frame multiblock: `MiningRigState` does the work, and only the home block has a ticker (`MiningRigBlock.getTicker`), which ticks the others every 20 ticks; do the same for
+  other machines of many blocks. `client/RigRenderer` draws it; `client/ZoneMarkers` with `core/Zones` marks any machine's zone with glow sticks and beams. `FrameMultiblock.technology` locks a multiblock.
 - **Frames**: the frame item places frame blocks; when the frame's inventory holds a multiblock's materials it
   builds the multiblock (`FrameMultiblocks`). Each `FrameMultiblock` registers two ItszuLib multiblock shapes (ItszuLib
   DECISIONS D11): `frame_<id>` for the frames and `<id>` for the machine, both 2-3 block boxes anchored at the lowest

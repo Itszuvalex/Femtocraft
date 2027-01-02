@@ -329,12 +329,59 @@ CARTRIDGE = [
     ([3.5, 0, 3.5, 12.5, 4, 12.5], {"up": "top", "*": "base"}), ([3.5, 14, 3.5, 12.5, 15, 12.5], {"*": "base"}), ([5.5, 15, 5.5, 10.5, 16, 10.5], {"*": "side"}),
     *[(box, {"*": "side"}) for box in around([3.5, 4, 3.5, 4.5, 14, 4.5])], *[(box, {"*": "screen"}) for box in around([4.5, .3, 3.4, 11.5, 3.7, 3.5])]]
 
-# A rig on four feet: a stem down into the ground, through a collar, under a deck with a hub on it.
+# A derrick, in pixels over its 3x3x3 blocks: four feet, a tower, and a deck with the drill's housing under it and a hub on it. Its drill is a part
+# (part_models). MiningRigBlock.SHAPES has the solid ones of these.
+def derrick(box):
+    x0, y0, z0, x1, y1, z1 = box
+    return [box, [48 - z1, y0, x0, 48 - z0, y1, x1], [48 - x1, y0, 48 - z1, 48 - x0, y1, 48 - z0], [z0, y0, 48 - x1, z1, y1, 48 - x0]]
+
+
 MINING_RIG = [
-    *[(box, {"*": "base"}) for box in around([0, 0, 0, 4, 3, 4])], *[(box, {"*": "side"}) for box in around([1, 3, 1, 3, 10, 3])],
-    *[(box, {"*": "base"}) for box in around([4, 1, 1, 12, 2, 2])],
-    ([0, 10, 0, 16, 13, 16], {"up": "top", "*": "side"}), ([3, 13, 3, 13, 16, 13], {"up": "top", "*": "base"}), ([6.5, 0, 6.5, 9.5, 10, 9.5], {"*": "screen"}),
-    ([5, 4, 5, 11, 7, 11], {"*": "base"}), *[(box, {"*": "gem"}) for box in around([7, 5, 4.6, 9, 6, 5])], *[(box, {"*": "gem"}) for box in around([6, 14, 2.7, 10, 15, 3])]]
+    *[(box, {"*": "base"}) for box in derrick([0, 0, 0, 12, 5, 12]) + derrick([12, 0, 2, 36, 3, 6]) + derrick([8, 20, 3, 40, 23, 6])],
+    *[(box, {"*": "side"}) for box in derrick([2, 5, 2, 8, 40, 8])], *[(box, {"*": "gem"}) for box in derrick([4, 9, 1.6, 6, 36, 2]) + derrick([1.6, 9, 4, 2, 36, 6])],
+    ([0, 40, 0, 48, 44, 48], {"up": "top", "*": "side"}), ([14, 44, 14, 34, 48, 34], {"up": "top", "*": "base"}),
+    *[(box, {"*": "gem"}) for box in derrick([18, 45, 13.6, 30, 47, 14])], *[(box, {"*": "base"}) for box in derrick([1, 44, 1, 9, 47, 9])],
+    ([16, 26, 16, 32, 40, 32], {"*": "side"}), *[(box, {"*": "gem"}) for box in derrick([20, 30, 15.6, 28, 36, 16])]]
+RIG_TEXTURES = {"side": "femtocraft:block/blocknanoweave", "base": "femtocraft:block/substrate", "top": "femtocraft:block/standin_frame",
+                "gem": "minecraft:block/amethyst_block", "screen": "minecraft:block/black_concrete", "metal": "minecraft:block/iron_block",
+                "tip": "minecraft:block/diamond_block"}
+# What moves, around the middle of a block: the drill (its tip a little below the rig's foot) and a ring that climbs it.
+RIG_PARTS = {
+    "mining_rig_drill": [([5.5, 8, 5.5, 10.5, 32, 10.5], {"*": "screen"}), ([4, 12, 4, 12, 15, 12], {"*": "base"}), *[(box, {"*": "gem"}) for box in around([6, 13, 3.6, 10, 14, 4])],
+                         ([2, 4, 2, 14, 9, 14], {"*": "metal"}), ([4, 1, 4, 12, 4, 12], {"*": "metal"}), ([6, -3, 6, 10, 1, 10], {"*": "tip"})],
+    "mining_rig_ring": [(box, {"*": "gem"}) for box in around([2, 0, 2, 12, 1.5, 4])],
+}
+
+
+def box_elements(boxes):
+    """Elements of (box, {side: texture}) pairs; a side of None is left out."""
+    els = []
+    for box, sides in boxes:
+        faces = {d: {"texture": f"#{t}"} for d in ["north", "south", "east", "west", "up", "down"] if (t := sides.get(d, sides["*"]))}
+        if faces:
+            els.append({"from": [round(v, 4) for v in box[:3]], "to": [round(v, 4) for v in box[3:]], "faces": faces})
+    return els
+
+
+def boxes_model(textures, boxes):
+    elements = box_elements(boxes)
+    used = {f["texture"][1:] for e in elements for f in e["faces"].values()}
+    return {"parent": "minecraft:block/block", "render_type": "minecraft:cutout", "textures": {"particle": next(iter(textures.values())), **{k: v for k, v in textures.items() if k in used}}, "elements": elements}
+
+
+def boxes_cell(boxes, cell):
+    """What of [boxes], over 3x3x3 blocks, is in block [cell] (FrameMultiblock.CELL), open where a box goes on into the next."""
+    at = [cell % 3 * 16, cell // 3 % 3 * 16, cell // 9 * 16] * 2
+    part = []
+    for box, sides in boxes:
+        whole = [v - o for v, o in zip(box, at)]
+        cut = [min(16, max(0, v)) for v in whole]
+        if any(cut[i] >= cut[i + 3] for i in range(3)):
+            continue
+        open_sides = {d: None for i, d in enumerate(["west", "down", "north", "east", "up", "south"]) if cut[i] != whole[i]}
+        part.append((cut, {**sides, **open_sides}))
+    return part
+
 
 BLOCKS = {
     # name: (display name, model, drops, tool)
@@ -365,7 +412,7 @@ BLOCKS = {
     "autocrafter": ("Autocrafter", ("machine", "autocrafter_front"), "self", "pickaxe"),
     # --- nanite ---
     "nanite_extractor": ("Nanite Extractor", ("machine", "naniteextractor_front"), "self", "pickaxe"),
-    "mining_rig": ("Mining Rig", ("boxes", {"side": tex("blocknanoweave"), "base": tex("substrate"), "top": tex("standin_frame"), "screen": "minecraft:block/black_concrete", "gem": "minecraft:block/amethyst_block"}, MINING_RIG), "self", "pickaxe"),
+    "mining_rig": ("Mining Rig", ("big_boxes", RIG_TEXTURES, MINING_RIG), "none", "pickaxe", False),
     "crystallizer": ("Crystallizer", ("machine", "crystallizer_front"), "self", "pickaxe"),
     "nanite_infuser": ("Nanite Infuser", ("machine", "naniteinfuser_front"), "self", "pickaxe"),
     # --- hive --- (the frame and textures of v3's model for a small nanite hive, which v3 never used, around a blocky core: D34)
@@ -509,6 +556,7 @@ ITEMS = {
     "fluid_reservoir": ("Fluid Reservoir", "packed:fluid_reservoir"),
     "nanite_vault": ("Nanite Vault", "packed:nanite_vault"),
     "nano_cube": ("Nano Cube", "packed:nano_cube"),
+    "mining_rig": ("Mining Rig", "packed:mining_rig"),
     "shift_test": ("Shift Device", "itemshifttest"),
     "nano_lash": ("Nano Lash", "itemnanolash"),
     "logistics_item_chip_basic": ("Basic Item Logistics Chip", "itemlogisticsitemchipbasic"),
@@ -827,6 +875,23 @@ LANG = {
     "gui.femtocraft.mining_rig.done.tip": "It looks again after ten minutes. Move it, or give it a wide head",
     "gui.femtocraft.mining_rig.depth": "Y %s",
     "gui.femtocraft.mining_rig.mined": "Taken: %s",
+    "gui.femtocraft.mining_rig.taking": "Taking: %s",
+    "gui.femtocraft.mining_rig.tab": "Dig",
+    "gui.femtocraft.mining_rig.title": "What to dig",
+    "gui.femtocraft.mining_rig.from_top": "From the top",
+    "gui.femtocraft.mining_rig.from_top.tip": "Works down layer by layer. Click to start with the deepest layer",
+    "gui.femtocraft.mining_rig.from_bottom": "From the bottom",
+    "gui.femtocraft.mining_rig.from_bottom.tip": "Works up from the deepest layer. Click to start at the top",
+    "gui.femtocraft.mining_rig.needs": "Works down layer by layer. To start with the deepest layer, research %s",
+    "gui.femtocraft.mining_rig.zone_on": "Zone shown",
+    "gui.femtocraft.mining_rig.zone_off": "Zone hidden",
+    "gui.femtocraft.mining_rig.zone.tip": "Marks what the rig reaches with a glow stick at each corner and beams between them, for everybody near",
+    "gui.femtocraft.mining_rig.list.allow": "Takes only:",
+    "gui.femtocraft.mining_rig.list.deny": "Leaves:",
+    "gui.femtocraft.mining_rig.list.all": "No list: takes all",
+    "gui.femtocraft.mining_rig.list.allow.tip": "Takes only what is listed. Click to leave what is listed instead",
+    "gui.femtocraft.mining_rig.list.deny.tip": "Leaves what is listed. Click to take only that instead",
+    "gui.femtocraft.mining_rig.list.cell": "Click with a block to list it, or with an ore or what comes of it for every ore of that kind. Click empty-handed to clear",
     "gui.femtocraft.mining_rig.ores": "Ores only",
     "gui.femtocraft.mining_rig.ores.tip": "Takes only ores and leaves the rock. Click for strip mining, which takes every block and leaves a pit",
     "gui.femtocraft.mining_rig.strip": "Strip mine",
@@ -980,6 +1045,7 @@ LANG = {
     "multiblock.femtocraft.fluid_reservoir": "Fluid Reservoir",
     "multiblock.femtocraft.nanite_vault": "Nanite Vault",
     "multiblock.femtocraft.nano_cube": "Nano Cube",
+    "multiblock.femtocraft.mining_rig": "Mining Rig",
     "gui.femtocraft.power_cube.stored": "%s / %s DE",
     "gui.femtocraft.power_cube.rate": "Up to %s DE/t",
     "gui.femtocraft.power_gate.to_wireless": "Wired to wireless",
@@ -1393,7 +1459,6 @@ RECIPES = {
     "nanite_infuser": shaped(["SVS", "CMC", "RNR"], {"S": f"{NS}:nanoweave_sheet", "V": f"{NS}:microstructure_vessel", "C": f"{NS}:basic_circuit", "M": f"{NS}:frame", "R": f"{NS}:riftiron_ingot_devoid", "N": f"{NS}:nano_channel"}, f"{NS}:nanite_infuser"),
     "core_housing": shaped(["SRS", "RAR", "SRS"], {"S": f"{NS}:nanoweave_sheet", "R": f"{NS}:riftiron_ingot_activated", "A": "minecraft:amethyst_block"}, f"{NS}:core_housing"),
     "mining_head_blank": shaped(["RMR", "RIR", " R "], {"R": f"{NS}:riftiron_ingot_activated", "M": f"{NS}:nanoweave_sheet", "I": "minecraft:iron_block"}, f"{NS}:mining_head_blank"),
-    "mining_rig": shaped(["SCS", "EME", "RPR"], {"S": f"{NS}:nanoweave_sheet", "C": f"{NS}:basic_circuit", "M": f"{NS}:frame", "R": f"{NS}:riftiron_ingot_activated", "E": f"{NS}:energy_regulator", "P": f"{NS}:nano_channel"}, f"{NS}:mining_rig"),
     "crystallizer": shaped(["SWS", "CMC", "RER"], {"S": f"{NS}:nanoweave_sheet", "W": "minecraft:cauldron", "C": f"{NS}:basic_circuit", "M": f"{NS}:frame", "R": f"{NS}:riftiron_ingot_activated", "E": f"{NS}:energy_regulator"}, f"{NS}:crystallizer"),
     "basic_circuit": shaped(["NRN", "SIS"], {"N": f"{NS}:nanoweave_thread", "R": "minecraft:redstone", "S": f"{NS}:substrate", "I": "minecraft:iron_ingot"}, f"{NS}:basic_circuit"),
     "crystal_battery": shaped([" R ", "ICI", "DCD"], {"R": f"{NS}:cyberleaf", "I": "minecraft:iron_ingot", "C": f"{NS}:crackling_dust", "D": f"{NS}:riftiron_ingot_devoid"}, f"{NS}:crystal_battery"),
@@ -1527,6 +1592,9 @@ def part_models():
     for cell in range(27):
         if nano_cube_cell(cell):
             models[f"nano_cube_lights_{cell}"] = cube_model(cube_lights(nano_cube_cell(cell), 0.01), "nano_cube_port")
+    for name, boxes in RIG_PARTS.items():
+        models[name] = boxes_model(RIG_TEXTURES, boxes)
+    models["zone_marker"] = block_model("glow_stick", ("glow_stick",))
     return models
 
 
@@ -1597,6 +1665,8 @@ def extra_models(name, kind):
         return {ITEM_MODELS[name]: machine_model(kind[1])}
     if k == "lit_cube":
         return {ITEM_MODELS[name]: cube_model(cube_base(lit_cube_faces(name)) + cube_lights(lit_cube_faces(name), 0.05), name)}
+    if k == "big_boxes":
+        return {f"{name}_{cell}": boxes_model(kind[1], boxes_cell(kind[2], cell)) for cell in range(27)}
     if k == "nano_cube":
         return {f"{name}_{cell}": cube_model(cube_base(nano_cube_cell(cell)), "nano_cube_port") if nano_cube_cell(cell)
                 else {"textures": {"particle": tex("nano_cube_port")}} for cell in range(27)}
@@ -1804,6 +1874,9 @@ def block_model(name, kind):
         return block_model(name, ("boxes", kind[1], [(small(at, box), sides) for at in GANTRY for box, sides in gantry_part(*at)]))
     if k == "pit":
         return block_model(name, ("boxes", kind[1], kind[2]["rim"]))
+    if k == "big_boxes":
+        # The whole machine at the size of one block, for its item.
+        return boxes_model(kind[1], [([v / 3 for v in box], sides) for box, sides in kind[2]])
     if k == "boxes":
         def faces(sides):
             return {d: {"texture": f"#{sides.get(d, sides['*'])}"} for d in ["north", "south", "east", "west", "up", "down"]}
@@ -1824,7 +1897,7 @@ def blockstate(name, kind):
         return {"multipart": [
             {"when": {"OR": [{"bottom": "true"}, {"top": "false"}]}, "apply": {"model": m}},
             {"when": {"top": "true"}, "apply": {"model": f"{m}_top"}}]}
-    if kind[0] == "nano_cube":
+    if kind[0] in ("nano_cube", "big_boxes"):
         return {"variants": {f"cell={cell}": {"model": f"{m}_{cell}"} for cell in range(27)}}
     if kind[0] == "conduit_obj":
         return {"multipart": [{"apply": {"model": m}}] + [{"when": {d: "true"}, "apply": {"model": f"{m}_{d}"}} for d in CONDUIT_ARMS]}
@@ -1933,7 +2006,7 @@ def configurator_item():
 # Femtocraft's tech tree, `femtocraft:archive`. Placeholder content: the 1.7.10 alpha's technologies
 # (tools/technologies.json: names, short descriptions, levels, prerequisites), costed and drawn by level. The
 # hive technologies (<archetype>_hives) let Archive cores found that archetype (host/NaniteArchetypes.kt),
-# guided_swarms and climbing_arcs (power/Arcing.kt) gate what they name, molecular_manipulation the Nanite Infuser and
+# guided_swarms, climbing_arcs (power/Arcing.kt) and deep_boring (industry/MiningRig.kt) gate what they name, molecular_manipulation the Nanite Infuser and
 # advanced_chemistry the Crystallizer (core/ResearchBlockItem.kt); the rest gate nothing yet, and their unlocks are to be re-pointed at v3 machines.
 TECH_TREE = f"{NS}:archive"
 # AI-DESIGN: technology-costs
@@ -2520,6 +2593,9 @@ def main():
             continue
         if texture.startswith("packed:"):
             block = texture[7:]
+            if block == "mining_rig":
+                write(os.path.join(ASSETS, "items", f"{name}.json"), {"model": {"type": "minecraft:model", "model": f"{NS}:block/{block}"}})
+                continue
             if block == "nano_cube":
                 write(os.path.join(ASSETS, "items", f"{name}.json"), {"model": {
                     "type": "minecraft:model", "model": f"{NS}:block/{block}",

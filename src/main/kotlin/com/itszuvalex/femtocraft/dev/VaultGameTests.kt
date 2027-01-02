@@ -100,6 +100,12 @@ object VaultGameTests {
     private class Packable(val name: String, val multiblock: FrameMultiblock, val fill: (GameTestHelper) -> Unit)
 
     private val PACKABLES = listOf(
+        Packable("mining rig", FrameMultiblocks.MINING_RIG) { helper ->
+            val state = helper.getBlockEntity(AT, com.itszuvalex.femtocraft.industry.MiningRigBlockEntity::class.java).state()!!
+            state.inventory.setSlot(0, IItemStack.of(ItemStack(com.itszuvalex.femtocraft.arts.ArtsContent.MINING_HEAD.get())))
+            state.inventory.setSlot(3, IItemStack.of(ItemStack(Items.RAW_GOLD, 12)))
+            state.changeList(com.itszuvalex.itszulib.api.filter.FilterActions.set(2), ItemStack(Items.COAL))
+        },
         Packable("item vault", FrameMultiblocks.ITEM_VAULT) { helper ->
             val home = helper.getBlockEntity(AT, ItemVaultBlockEntity::class.java)
             home.storage.insert(0, IItemStack.of(ItemStack(Items.EMERALD, 7)))
@@ -139,6 +145,7 @@ object VaultGameTests {
         for (case in PACKABLES) {
             val multi = case.multiblock
             val packedItem = multi.packedItem!!()
+            multi.technology?.let { com.itszuvalex.itszulib.research.TechTree.unlock(helper.level.server, com.itszuvalex.itszulib.ItszuLib.TEAMS.state.teamOf(player.uuid)!!.id, it) }
             helper.assertTrue(multi.formAt(helper.level, helper.absolutePos(AT)), "${case.name} formed")
             case.fill(helper)
             val before = homeState(helper).describe().map { it.string }

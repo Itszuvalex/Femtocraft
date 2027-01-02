@@ -1,5 +1,6 @@
 package com.itszuvalex.femtocraft.industry
 
+import com.itszuvalex.femtocraft.core.FemtoNetwork
 import com.itszuvalex.femtocraft.FemtoRegistries
 import com.itszuvalex.femtocraft.core.ResearchBlockItem
 import net.minecraft.world.item.Item
@@ -65,7 +66,7 @@ object IndustryContent {
     @JvmField val CRYSTALLIZER = block("crystallizer", false, ::CrystallizerBlock, ::machine)
     @JvmField val CRYSTALLIZER_ITEM = R.ITEMS.registerItem("crystallizer") { ResearchBlockItem(CRYSTALLIZER.get(), it.useBlockDescriptionPrefix(), CrystallizerBlockEntity.TECHNOLOGY) }
     @JvmField val MINING_RIG = block("mining_rig", false, ::MiningRigBlock) { machine(it).noOcclusion() }
-    @JvmField val MINING_RIG_ITEM = R.ITEMS.registerItem("mining_rig") { ResearchBlockItem(MINING_RIG.get(), it.useBlockDescriptionPrefix(), MiningRigBlockEntity.TECHNOLOGY) }
+    @JvmField val MINING_RIG_ITEM: DeferredItem<PackedMultiblockItem> = R.ITEMS.registerItem("mining_rig", { PackedMultiblockItem({ FrameMultiblocks.MINING_RIG }, it) }, UnaryOperator { it.stacksTo(16) })
     @JvmField val AUTOCRAFTER = block("autocrafter", true, ::AutocrafterBlock, ::machine)
 
     // Frames and frame-built multiblocks (placed by the frame item; no block items, DECISIONS D8)
@@ -99,5 +100,8 @@ object IndustryContent {
         MultiblockPlacement.init()
         ConfiguratorItem.MODE
         CraftingTemplateItem.PATTERN
+        FemtoNetwork.toClient(RigWorkPayload.TYPE, RigWorkPayload.STREAM_CODEC) { work, context ->
+            (context.player().level().getBlockEntity(work.rig) as? MiningRigBlockEntity)?.look(work.target, work.ticks)
+        }
     }
 }

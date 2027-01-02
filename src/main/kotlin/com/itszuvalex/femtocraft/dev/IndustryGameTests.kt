@@ -12,6 +12,7 @@ import com.itszuvalex.femtocraft.industry.OreCrystals
 import com.itszuvalex.femtocraft.industry.Mining
 import com.itszuvalex.femtocraft.industry.MiningHeads
 import com.itszuvalex.femtocraft.industry.MiningRigBlockEntity
+import com.itszuvalex.femtocraft.industry.MiningRigState
 import com.itszuvalex.femtocraft.industry.Smelting
 import com.itszuvalex.femtocraft.industry.FrameBlockEntity
 import com.itszuvalex.femtocraft.industry.FrameItem
@@ -80,6 +81,8 @@ object IndustryGameTests {
         DevGameTests.test("mining_rig_waits_for_what_it_lacks", body = ::rigWaits)
         DevGameTests.test("mining_rig_rests_once_all_is_taken", body = ::rigRests)
         DevGameTests.test("mining_rig_strips_only_where_allowed", body = ::rigStrips)
+        DevGameTests.test("mining_rig_deepest_first", body = ::rigDeepest)
+        DevGameTests.test("mining_rig_lists", body = ::rigLists)
         DevGameTests.test("mining_rig_goes_on_after_a_reload", body = ::rigReloads)
         DevGameTests.test("ores_of_both_sides_make_three_ingots", body = ::tripleOre)
         DevGameTests.test("raw_ore_makes_two_thirds_of_an_ore", body = ::rawOre)
@@ -122,33 +125,60 @@ object IndustryGameTests {
 
     // Rigs reach into the tests beside them, so these step them by hand and clear up within one tick.
     private val RIG = BlockPos(4, 3, 4)
+    private val RIG_ANCHOR = RIG.offset(-1, 0, -1)
 
     private fun miningHead(vararg weaves: net.minecraft.resources.Identifier) =
         weaves.fold(ItemStack(com.itszuvalex.femtocraft.arts.ArtsContent.MINING_HEAD.get()), com.itszuvalex.femtocraft.arts.Weaves::added)
 
-    private fun rig(helper: GameTestHelper, head: ItemStack = miningHead()): MiningRigBlockEntity {
-        val be = helper.place<MiningRigBlockEntity>(RIG, IndustryContent.MINING_RIG.get())
-        be.inventory.setSlot(MiningRigBlockEntity.HEAD, IItemStack.of(head))
-        be.battery.setStorage(MiningRigBlockEntity.BATTERY_SIZE)
+    /** A rig stepped by hand: its home block and its state. */
+    private class Rig(val home: MiningRigBlockEntity) {
+        val state = home.state()!!
+        val inventory get() = state.inventory
+        val outputs get() = state.outputs
+        val battery get() = state.battery
+        val boost get() = state.boost
+        val mined get() = state.mined
+        val rests get() = state.rests
+        val target get() = state.target
+        val head get() = state.head
+        val strip get() = state.strip
+        val stripping get() = state.stripping
+        fun toggleStrip() = state.toggleStrip()
+        fun progressFraction() = state.progressFraction()
+        fun waitingFor() = state.waitingFor(home.level!!.gameTime)
+        fun tick() = home.step(home.level as net.minecraft.server.level.ServerLevel)
+    }
+
+    private fun rig(helper: GameTestHelper, head: ItemStack = miningHead()): Rig {
+        helper.assertTrue(FrameMultiblocks.MINING_RIG.formAt(helper.level, helper.absolutePos(RIG_ANCHOR)), "the rig stands")
+        val be = Rig(helper.getBlockEntity(RIG_ANCHOR, MiningRigBlockEntity::class.java))
+        be.inventory.setSlot(MiningRigState.HEAD, IItemStack.of(head))
+        be.battery.setStorage(MiningRigState.BATTERY_SIZE)
         be.boost.tank.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Industry", 50), true)
         return be
     }
 
+    private fun remove(helper: GameTestHelper) {
+        helper.setBlock(RIG_ANCHOR, Blocks.AIR)
+        helper.level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity::class.java, net.minecraft.world.phys.AABB(helper.absolutePos(RIG)).inflate(5.0)).forEach { it.discard() }
+    }
+
     /** Ticks until [done], and how many that took. */
-    private fun run(helper: GameTestHelper, be: MiningRigBlockEntity, what: String, most: Int = 3000, done: () -> Boolean): Int {
+    private fun run(helper: GameTestHelper, be: Rig, what: String, most: Int = 3000, done: () -> Boolean): Int {
         var ticks = 0
         while (!done()) {
             helper.assertTrue(ticks++ < most, "$what within $most ticks")
-            be.battery.setStorage(MiningRigBlockEntity.BATTERY_SIZE)
-            be.serverTick()
+            be.battery.setStorage(MiningRigState.BATTERY_SIZE)
+            be.tick()
         }
         return ticks
     }
 
-    private fun dug(be: MiningRigBlockEntity) = (0 until MiningRigBlockEntity.OUTPUTS).map { be.outputs.get(it).toMinecraft().copy() }.filter { !it.isEmpty }
+    private fun dug(be: Rig) = (0 until MiningRigState.OUTPUTS).map { be.outputs.get(it).toMinecraft().copy() }.filter { !it.isEmpty }
 
     private fun endRig(helper: GameTestHelper, vararg ores: BlockPos) {
-        (ores.toList() + RIG).forEach { helper.setBlock(it, Blocks.AIR) }
+        remove(helper)
+        ores.forEach { helper.setBlock(it, Blocks.AIR) }
         helper.succeed()
     }
 
@@ -162,7 +192,7 @@ object IndustryGameTests {
         helper.assertValueEqual(dug(be).map { it.item }.toSet(), setOf(Items.RAW_IRON, Items.DIAMOND, Items.QUARTZ), "what came up")
         helper.assertTrue(be.boost.tank.amount < nanites, "it took nanites")
         helper.assertTrue(listOf(Blocks.STONE, Blocks.IRON_BLOCK, Blocks.CHEST).none { Mining.isOre(it.defaultBlockState()) }, "only ores")
-        val pipe = helper.level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, be.blockPos, Direction.UP)
+        val pipe = helper.level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, be.home.blockPos, Direction.WEST)
         helper.assertTrue(pipe != null && (0 until pipe.size()).any { pipe.getResource(it).`is`(Items.DIAMOND) } && (0 until pipe.size()).none { pipe.getResource(it).`is`(be.head.item) }, "pipes see what came up and not the head")
         endRig(helper, iron, deep, nether, stone, chest)
     }
@@ -174,7 +204,7 @@ object IndustryGameTests {
             helper.setBlock(near, Blocks.IRON_ORE)
             val be = rig(helper, head)
             val ticks = run(helper, be, "an ore") { be.mined == 1 }
-            return (ticks to dug(be).single()).also { helper.setBlock(RIG, Blocks.AIR) }
+            return (ticks to dug(be).single()).also { remove(helper) }
         }
         val (slow, raw) = time(miningHead())
         val (quick, whole) = time(miningHead(MiningHeads.QUICK_HEAD.id, MiningHeads.WHOLE_HEAD.id))
@@ -185,7 +215,7 @@ object IndustryGameTests {
         val be = rig(helper)
         run(helper, be, "a whole pass", 20000) { be.rests > 0 }
         helper.assertValueEqual(be.mined, 0, "too far for a plain head")
-        be.inventory.setSlot(MiningRigBlockEntity.HEAD, IItemStack.of(miningHead(MiningHeads.WIDE_HEAD.id)))
+        be.inventory.setSlot(MiningRigState.HEAD, IItemStack.of(miningHead(MiningHeads.WIDE_HEAD.id)))
         run(helper, be, "the far ore") { be.mined == 1 }
         endRig(helper, near, far)
     }
@@ -195,15 +225,15 @@ object IndustryGameTests {
         helper.setBlock(ore, Blocks.IRON_ORE)
         val be = rig(helper, ItemStack.EMPTY)
         fun lacks() = be.waitingFor().firstOrNull()?.string ?: "nothing"
-        repeat(200) { be.serverTick() }
+        repeat(200) { be.tick() }
         helper.assertValueEqual(lacks(), "No Mining Head", "waits for a head")
         helper.assertFalse(be.inventory.canInsert(0, IItemStack.of(ItemStack(com.itszuvalex.femtocraft.arts.ArtsContent.MINING_HEAD_BLANK.get()))), "a blank is none yet")
         be.inventory.insert(0, IItemStack.of(miningHead()))
         be.boost.tank.drain(com.itszuvalex.femtocraft.nanite.NaniteStack("Industry", 50), true)
-        repeat(200) { be.serverTick() }
+        repeat(200) { be.tick() }
         helper.assertValueEqual(lacks(), "No Industry nanites", "waits for nanites")
         be.boost.tank.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Industry", 50), true)
-        for (i in 1..MiningRigBlockEntity.OUTPUTS) be.inventory.setSlot(i, IItemStack.of(ItemStack(Items.DIRT, 64)))
+        for (i in 1..MiningRigState.OUTPUTS) be.inventory.setSlot(i, IItemStack.of(ItemStack(Items.DIRT, 64)))
         run(helper, be, "no room") { lacks() == "No room" }
         helper.assertBlockPresent(Blocks.IRON_ORE, ore)
         be.inventory.setSlot(1, IItemStack.Empty)
@@ -220,7 +250,7 @@ object IndustryGameTests {
         helper.assertValueEqual(be.mined, 1, "ores before it rests")
         helper.assertValueEqual(be.waitingFor().first().string, "Nothing left", "says so")
         helper.setBlock(ore, Blocks.IRON_ORE)
-        repeat(500) { be.serverTick() }
+        repeat(500) { be.tick() }
         helper.assertValueEqual(be.mined, 1, "it rests")
         endRig(helper, ore)
     }
@@ -246,7 +276,7 @@ object IndustryGameTests {
             helper.assertBlockPresent(Blocks.STONE, ore)
             be.toggleStrip()
             val ticks = run(helper, be, "the rest of the layer") { be.mined == 4 }
-            helper.assertTrue(ticks < 2 * MiningRigBlockEntity.TICKS, "plain ground goes fast: $ticks ticks")
+            helper.assertTrue(ticks < 2 * MiningRigState.TICKS, "plain ground goes fast: $ticks ticks")
             for (at in listOf(ore, stone)) helper.assertBlockPresent(Blocks.AIR, at)
             helper.assertBlockPresent(Blocks.WATER, water)
             helper.assertBlockPresent(Blocks.CHEST, chest)
@@ -255,7 +285,7 @@ object IndustryGameTests {
             // An owner who turns it off stops those that are at it.
             helper.setBlock(stone, Blocks.STONE)
             allowed.set(false)
-            repeat(300) { be.serverTick() }
+            repeat(300) { be.tick() }
             helper.assertBlockPresent(Blocks.STONE, stone)
             helper.assertTrue(be.strip && !be.stripping, "it takes only ores again")
             be.toggleStrip()
@@ -271,14 +301,60 @@ object IndustryGameTests {
         helper.setBlock(ore, Blocks.IRON_ORE)
         val be = rig(helper)
         run(helper, be, "a start") { be.progressFraction() > .5 }
-        val saved = be.saveWithFullMetadata(helper.level.registryAccess())
-        helper.setBlock(RIG, Blocks.AIR)
-        helper.getEntities(EntityType.ITEM).forEach { it.discard() }
-        val again = helper.place<MiningRigBlockEntity>(RIG, IndustryContent.MINING_RIG.get())
-        again.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, helper.level.registryAccess(), saved))
-        helper.assertTrue(again.target == be.target && again.progressFraction() > .5, "it knows where it was")
-        run(helper, again, "the rest", MiningRigBlockEntity.TICKS * 3 / 5) { again.mined == 1 }
+        val saved = be.home.saveWithFullMetadata(helper.level.registryAccess())
+        val target = be.target
+        remove(helper)
+        val again = rig(helper)
+        again.state.deserialize(TagValueInput.create(ProblemReporter.DISCARDING, helper.level.registryAccess(), saved).childOrEmpty("frags").childOrEmpty("MultiblockPart").childOrEmpty("state"))
+        helper.assertTrue(again.target != null && again.target == target && again.progressFraction() > .5, "it knows where it was: ${again.target}, $saved")
+        run(helper, again, "the rest", MiningRigState.TICKS * 3 / 5) { again.mined == 1 }
         endRig(helper, ore)
+    }
+
+    /** Switched round, it takes the deepest first; that takes research. */
+    private fun rigDeepest(helper: GameTestHelper) {
+        val (high, low) = listOf(RIG.offset(1, -1, 0), RIG.offset(-2, -2, 2))
+        helper.setBlock(high, Blocks.COAL_ORE)
+        helper.setBlock(low, Blocks.IRON_ORE)
+        val be = rig(helper)
+        val player = helper.makeMockServerPlayerInLevel()
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL)
+        val menu = com.itszuvalex.femtocraft.industry.MiningRigMenu(1, player.inventory, be.home)
+        fun press() = menu.handleAction(player, com.itszuvalex.femtocraft.industry.MiningRigMenu.ACTION_DEEPEST, 0)
+        press()
+        helper.assertFalse(be.state.deepest, "not before it is researched")
+        com.itszuvalex.itszulib.research.TechTree.unlock(helper.level.server, com.itszuvalex.itszulib.ItszuLib.TEAMS.state.teamOf(player.uuid)!!.id, MiningRigState.DEEP_TECHNOLOGY)
+        press()
+        helper.assertTrue(be.state.deepest, "switched")
+        run(helper, be, "the first") { be.mined == 1 }
+        helper.assertBlockPresent(Blocks.STONE, low)
+        helper.assertBlockPresent(Blocks.COAL_ORE, high)
+        run(helper, be, "the second") { be.mined == 2 }
+        run(helper, be, "an end", 20000) { be.rests > 0 }
+        endRig(helper, high, low)
+    }
+
+    /** A list names a kind of ore by any of its blocks or what comes of them, and plain blocks by themselves. */
+    private fun rigLists(helper: GameTestHelper) {
+        val (iron, deep, coal, diamond) = listOf(RIG.offset(0, -1, 0), RIG.offset(1, -1, 0), RIG.offset(2, -1, 0), RIG.offset(3, -1, 0))
+        val actions = com.itszuvalex.itszulib.api.filter.FilterActions
+        for ((at, block) in listOf(iron to Blocks.IRON_ORE, deep to Blocks.DEEPSLATE_IRON_ORE, coal to Blocks.COAL_ORE, diamond to Blocks.DIAMOND_ORE)) helper.setBlock(at, block)
+        val be = rig(helper)
+        helper.assertTrue(be.state.changeList(actions.set(0), ItemStack(Items.RAW_IRON, 5)), "listed")
+        run(helper, be, "only iron", 20000) { be.rests > 0 }
+        helper.assertValueEqual(be.mined, 2, "both kinds of iron ore")
+        helper.assertBlockPresent(Blocks.COAL_ORE, coal)
+        // Leave coal and iron instead: it looks again at once.
+        be.state.changeList(actions.set(4), ItemStack(Items.COAL))
+        be.state.changeList(actions.mode(), ItemStack.EMPTY)
+        helper.setBlock(iron, Blocks.IRON_ORE)
+        run(helper, be, "the diamond") { be.mined == 3 }
+        helper.assertBlockPresent(Blocks.STONE, diamond)
+        run(helper, be, "no more", 20000) { be.rests > 0 }
+        helper.assertValueEqual(be.mined, 3, "what is listed stays")
+        val list = com.itszuvalex.femtocraft.industry.MiningList().let { com.itszuvalex.femtocraft.industry.MiningList(it.filter.withEntry(0, ItemStack(Items.STONE))) }
+        helper.assertTrue(list.passes(Blocks.STONE.defaultBlockState()) && !list.passes(Blocks.DIRT.defaultBlockState()) && !list.passes(Blocks.IRON_ORE.defaultBlockState()), "a plain block is only itself")
+        endRig(helper, iron, deep, coal, diamond)
     }
 
     private fun crystallizer(helper: GameTestHelper) {

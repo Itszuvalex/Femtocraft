@@ -103,6 +103,7 @@ class PackedMultiblockItem(val multiblock: () -> FrameMultiblock, properties: Pr
         val multi = multiblock()
         val anchor = MultiblockPlacement.anchor(level, context.clickedPos, context.clickedFace)
         if (!multi.canPlaceAt(level, anchor)) return InteractionResult.FAIL
+        if (!MultiblockPlacement.mayPlace(context.player, multi)) return InteractionResult.FAIL
         if (level.isClientSide) return InteractionResult.SUCCESS
         val stack = context.itemInHand
         multi.formAt(level, anchor, MultiblockPlacement.facing(context.player))
