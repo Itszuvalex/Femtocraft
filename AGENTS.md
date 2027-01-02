@@ -198,6 +198,9 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   Rigs reach past a test area, so their tests step them by hand and clear up within one tick.
   It is a 3x3x3 frame multiblock: `MiningRigState` does the work, and only the home block has a ticker (`MiningRigBlock.getTicker`), which ticks the others every 20 ticks; do the same for
   other machines of many blocks. `client/RigRenderer` draws it; `client/ZoneMarkers` with `core/Zones` marks any machine's zone with glow sticks and beams. `FrameMultiblock.technology` locks a multiblock.
+- **Field tender** (DECISIONS D42, `industry/FieldTender.kt`): plants, tends and harvests a 9x9 or 15x15 field. `Farming` holds the rules for plants (what is ripe, what stays, where a seed
+  goes; tags `femtocraft:tender_*`, docs/COMPAT.md); `FieldTenderState.tick` looks at a few plots a tick and does one `FieldJob` at a time. A mast: `FrameMultiblock.STOREY` in its block state says which
+  block of it this is. It tells clients of a job with a block event (`show`), and `TenderArm` with `client/FieldTenderRenderer` works out the rest. Its tests step it by hand, as a rig's.
 - **Frames**: the frame item places frame blocks; when the frame's inventory holds a multiblock's materials it
   builds the multiblock (`FrameMultiblocks`). Each `FrameMultiblock` registers two ItszuLib multiblock shapes (ItszuLib
   DECISIONS D11): `frame_<id>` for the frames and `<id>` for the machine, both 2-3 block boxes anchored at the lowest
@@ -377,7 +380,7 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
 ## Game tests
 
 `dev/DevGameTests.kt` registers every test on `femtocraft:test_area` (empty 9x5x9). Tests are grouped by area:
-`PowerGameTests`, `PowerCubeGameTests`, `PowerGateGameTests`, `OrbitalEqualizerGameTests`, `IndustryGameTests`, `NaniteGameTests`, `LogisticsGameTests`, `CyberGameTests`, `ArchiveGameTests`,
+`PowerGameTests`, `PowerCubeGameTests`, `PowerGateGameTests`, `OrbitalEqualizerGameTests`, `IndustryGameTests`, `FarmingGameTests` (the field tender), `NaniteGameTests`, `LogisticsGameTests`, `CyberGameTests`, `ArchiveGameTests`,
 `ComputationGameTests`, `AutocrafterGameTests` (autocrafter and conduit colour), `VaultGameTests`, `HiveGameTests` (hive data, discoveries, the hive stepped by hand), `HiveLinkGameTests` (machines linked to hives), `ArtsGameTests` (nanite arts, stepped by hand), `IntegrityGameTests` (ItszuLib's checks over everything registered: assets, save/load/sync, break behaviour, ticking, menus, capabilities; technologies and machine recipe tables are sound), `ReachabilityGameTests` (which items can be obtained; baseline in REVIEW O13), `InfrastructureGameTests` (frame requirement slots, chip data codecs). Add one with
 `DevGameTests.test("name", maxTicks, ::body)` from the group's `register()`; use `succeedWhen` for anything that needs
 ticks. Level-wide APIs need `helper.absolutePos(...)`. `GameTestHelper#assertValueEqual(value, expected, name)` takes

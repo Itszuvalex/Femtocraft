@@ -88,7 +88,7 @@ object DevBenchmark {
     private const val SHOW = 60
     private const val FRAMES = 80
 
-    /** Plots are this wide, in a square of 3 by 3 around the player. */
+    /** Plots are this wide, in a square of 4 by 4 around the player: further away chunks would not tick. */
     private const val PLOT = 48
 
     /** How many layers of stone rigs take away. */
@@ -113,6 +113,7 @@ object DevBenchmark {
         Section("microstructure logistics: 40 chips at the port of 200 full drawers", ::microstructures),
         Section("mining: 50 rigs", ::mining),
         Section("strip mining: 50 rigs", ::stripMining),
+        Section("farming: 20 field tenders at work", ::farming),
     )
 
     /** What was sent, by what it was. */
@@ -148,6 +149,9 @@ object DevBenchmark {
     /** What keeps the base busy, every now and then: more food, power and ingredients. */
     private val upkeep = ArrayList<() -> Unit>()
 
+    /** The [upkeep] of each section, by its place: it goes with its section, and the others are kept busy. */
+    private val upkeepOf = HashMap<Int, List<() -> Unit>>()
+
     /** What is still to do, each with the ticks that pass before it. */
     private val steps = ArrayDeque<Pair<Int, () -> Unit>>()
 
@@ -161,7 +165,7 @@ object DevBenchmark {
 
     private fun log(text: String, vararg args: Any) = Femtocraft.LOGGER.info("BENCH " + text.format(java.util.Locale.ROOT, *args))
 
-    private fun plot(i: Int): BlockPos = base.offset((i % 3 - 1) * PLOT - PLOT / 2, 0, (i / 3 - 1) * PLOT - PLOT / 2)
+    private fun plot(i: Int): BlockPos = base.offset((i % 4 - 2) * PLOT, 0, (i / 4 - 2) * PLOT)
 
     private fun tick(server: MinecraftServer, took: Long) {
         if (!server.isDedicatedServer) return frames(server)
@@ -197,7 +201,9 @@ object DevBenchmark {
         steps += 100 to {
             sections.forEachIndexed { i, section ->
                 val start = System.nanoTime()
+                val before = upkeep.size
                 section.build(level, plot(i))
+                upkeepOf[i] = upkeep.drop(before)
                 log("build %-60s %8.1f ms", section.name, (System.nanoTime() - start) / 1e6)
             }
         }
@@ -224,7 +230,10 @@ object DevBenchmark {
                 player.closeContainer()
             }
         }
-        steps += 1 to { spikes(level) }
+        steps += 1 to {
+            player.setPos(base.center.add(0.0, 1.0, 0.0))
+            spikes(level)
+        }
         val late = Traffic()
         steps += 1 to { join(server, "late", late) }
         steps += 200 to {
@@ -234,7 +243,7 @@ object DevBenchmark {
         }
         sections.forEachIndexed { i, section ->
             steps += 1 to {
-                upkeep.clear()
+                upkeep -= upkeepOf[i].orEmpty().toSet()
                 val start = System.nanoTime()
                 clear(level, plot(i))
                 log("clear %-60s %8.1f ms", section.name, (System.nanoTime() - start) / 1e6)
@@ -273,6 +282,7 @@ object DevBenchmark {
         Section("25 empty frames") { level, at -> for (i in 0 until 25) FrameMultiblocks.ITEM_VAULT.let { com.itszuvalex.femtocraft.industry.FrameItem.place(level, at.offset(i % 5 * 5, 0, i / 5 * 5), it) } },
         Section("2 lattice pits", ::pits),
         Section("50 mining rigs, their zones marked", ::mining),
+        Section("20 field tenders at work, their fields marked", ::farming),
         Section("100 dismantling plates at work") { level, at -> plates(level, at, true) },
         Section("200 vessels, half full") { level, at -> plates(level, at, false) },
         Section("200 drawers, half full") { level, at ->
@@ -332,6 +342,8 @@ object DevBenchmark {
             }
             SHOW -> scene = section?.name
         }
+        // What works has to have something to work with.
+        if (now % 20 == 0) upkeep.forEach { it() }
     }
 
     private fun clear(level: ServerLevel, at: BlockPos) {
@@ -521,6 +533,25 @@ object DevBenchmark {
                 be.boost.tank.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Industry", 50), true)
                 for (slot in 1..com.itszuvalex.femtocraft.industry.MiningRigState.OUTPUTS) be.inventory.setSlot(slot, IItemStack.Empty)
                 level.setBlock(pos.atY(maxOf(level.minY, pos.y - 40)), net.minecraft.world.level.block.Blocks.IRON_ORE.defaultBlockState(), 2)
+            }
+        }
+    }
+
+    /** Fields that never run dry or out of crops: half ripe wheat, harvested, replanted and tended. */
+    private fun farming(level: ServerLevel, at: BlockPos) {
+        for (i in 0 until 20) {
+            val pos = at.offset(i % 5 * 9 + 4, 1, i / 5 * 9 + 4)
+            val plots = BlockPos.betweenClosed(pos.offset(-4, 0, -4), pos.offset(4, 0, 4)).map { it.immutable() }.filter { it != pos }
+            for (plot in plots) level.setBlock(plot.below(), net.minecraft.world.level.block.Blocks.FARMLAND.defaultBlockState(), 2)
+            level.setBlock(pos.below(), net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(), 2)
+            val wheat = net.minecraft.world.level.block.Blocks.WHEAT as net.minecraft.world.level.block.CropBlock
+            for (plot in plots) level.setBlock(plot, wheat.getStateForAge(level.random.nextInt(8)), 2)
+            com.itszuvalex.femtocraft.industry.FrameMultiblocks.FIELD_TENDER.formAt(level, pos)
+            val be = (level.getBlockEntity(pos) as com.itszuvalex.femtocraft.industry.FieldTenderBlockEntity).state()!!
+            upkeep += {
+                be.battery.setStorage(5000.0)
+                be.boost.tank.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Growth", 50), true)
+                for (slot in 0 until be.outputs.size()) be.outputs.setSlot(slot, IItemStack.Empty)
             }
         }
     }

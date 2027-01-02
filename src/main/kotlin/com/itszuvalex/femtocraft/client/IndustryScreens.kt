@@ -1,5 +1,10 @@
 package com.itszuvalex.femtocraft.client
 
+import net.minecraft.world.item.Items
+import net.minecraft.world.item.ItemStack
+import com.itszuvalex.itszulib.client.screen.Column
+import com.itszuvalex.itszulib.client.screen.TitledPanel
+import com.itszuvalex.itszulib.client.screen.SidePanel
 import com.itszuvalex.femtocraft.industry.CrystallizerBlockEntity
 import com.itszuvalex.femtocraft.industry.Autocrafter
 import com.itszuvalex.femtocraft.industry.AutocrafterMenu
@@ -14,6 +19,7 @@ import com.itszuvalex.femtocraft.industry.FrameState
 import com.itszuvalex.femtocraft.industry.GerminationChamberMenu
 import com.itszuvalex.femtocraft.industry.GerminationState
 import com.itszuvalex.femtocraft.industry.MachineMenu
+import com.itszuvalex.femtocraft.industry.FieldTenderMenu
 import com.itszuvalex.femtocraft.industry.MiningRigMenu
 import com.itszuvalex.itszulib.client.ScreenHelpers
 import net.minecraft.client.gui.GuiGraphicsExtractor
@@ -70,6 +76,34 @@ class MiningRigScreen(menu: MiningRigMenu, inventory: Inventory, title: Componen
         text(graphics, Component.translatable("gui.femtocraft.mining_rig.depth", menu.depth), 54, 27)
         text(graphics, Component.translatable("gui.femtocraft.mining_rig.mined", menu.mined), 30, 53)
         waiting(graphics, menu.waiting, 30, 63, mouseX, mouseY)
+    }
+}
+
+/** The field's seeds laid out as a map of it, the harvest, and a tab for the field itself. */
+class FieldTenderScreen(menu: FieldTenderMenu, inventory: Inventory, title: Component) : FemtoScreen<FieldTenderMenu>(menu, inventory, title, height = FieldTenderMenu.HEIGHT) {
+    override fun addComponents() {
+        addPowerGauge(8, 18) { menu.battery }
+    }
+
+    override fun defaultPanels() = super.defaultPanels() + field()
+
+    private fun field(): SidePanel {
+        fun send(action: Int) = ClientPacketDistributor.sendToServer(MenuActionPayload(menu.containerId, action, 0))
+        fun text(key: String, vararg args: Any) = Component.translatable("gui.femtocraft.field_tender.$key", *args)
+        return SidePanel(text("tab"), text("title"), TitledPanel(text("title"), Column(listOf(
+            RigTab.Switch({ RigTab.Look(text("size", menu.size, menu.size), text("size.tip"), true) }, ButtonAccents.IO) { send(FieldTenderMenu.ACTION_SIZE) },
+            RigTab.Switch({ RigTab.Look(text(if (menu.tends) "tends_on" else "tends_off"), text("tends.tip"), true) }, ButtonAccents.IO) { send(FieldTenderMenu.ACTION_TEND) },
+            RigTab.Switch({ RigTab.Look(text(if (menu.marked) "zone_on" else "zone_off"), text("zone.tip"), true) }, ButtonAccents.INFO) { send(FieldTenderMenu.ACTION_MARK) },
+        ), gap = 3)), icon = ItemStack(Items.WHEAT), accent = ButtonAccents.UPGRADE)
+    }
+
+    override fun extractContents(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
+        // North is up on the map of seeds.
+        text(graphics, Component.translatable("gui.femtocraft.field_tender.north"), 24, 18)
+        ScreenHelpers.tooltipIfHovered(graphics, mouseX, mouseY, leftPos + 22, topPos + 16, 10, 12, listOf(Component.translatable("gui.femtocraft.field_tender.map")))
+        progress(graphics, 92, 42, 16, 5, menu.progress)
+        ScreenHelpers.tooltipIfHovered(graphics, mouseX, mouseY, leftPos + 92, topPos + 40, 16, 9, listOf(Component.translatable("gui.femtocraft.field_tender.harvested", menu.harvested)))
+        waiting(graphics, menu.waiting, 34, 75, mouseX, mouseY)
     }
 }
 

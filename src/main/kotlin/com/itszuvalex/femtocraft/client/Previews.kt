@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack
 import com.itszuvalex.femtocraft.industry.MiningHeads
 import com.itszuvalex.femtocraft.industry.FrameMultiblocks
 import com.itszuvalex.femtocraft.Femtocraft
+import com.itszuvalex.femtocraft.industry.FieldTenderState
 import com.itszuvalex.femtocraft.industry.FrameItem
 import com.itszuvalex.femtocraft.industry.MultiblockPlacement
 import com.itszuvalex.femtocraft.industry.ShiftItem
@@ -81,6 +82,7 @@ object Previews {
             multi.takenLocations(anchor).forEach { boxes += AABB(it).deflate(.05) to ((color and 0xFFFFFF) or INNER_ALPHA) }
             // What it will reach.
             if (multi === FrameMultiblocks.MINING_RIG) boxes += RigRenderer.zone(anchor.offset(1, 0, 1), MiningHeads.REACH, anchor.y - 1) to color
+            if (multi === FrameMultiblocks.FIELD_TENDER) (FieldTenderState.SIZES.first() / 2).toDouble().let { boxes += AABB(anchor).inflate(it, 0.0, it) to color }
             lines(event, camera, boxes)
             // The machine itself, see-through, facing the way it will.
             val pose = event.poseStack

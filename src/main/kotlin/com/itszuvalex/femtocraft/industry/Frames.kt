@@ -127,6 +127,7 @@ class FrameMultiblock(
         if (state.hasProperty(HOME)) state = state.setValue(HOME, offset == BlockPos.ZERO)
         if (state.hasProperty(COLUMN)) state = state.setValue(COLUMN, offset.x + offset.z * size.first)
         if (state.hasProperty(CELL)) state = state.setValue(CELL, offset.x + 3 * offset.y + 9 * offset.z)
+        if (state.hasProperty(STOREY)) state = state.setValue(STOREY, offset.y)
         if (state.hasProperty(LatticePitBlock.FLOOR)) state = state.setValue(LatticePitBlock.FLOOR, offset.x in 1..3 && offset.z in 1..3)
         if (state.hasProperty(HorizontalFacing.FACING)) state = state.setValue(HorizontalFacing.FACING, facing)
         return state
@@ -171,6 +172,11 @@ class FrameMultiblock(
         @JvmField
         val CELL: net.minecraft.world.level.block.state.properties.IntegerProperty =
             net.minecraft.world.level.block.state.properties.IntegerProperty.create("cell", 0, 26)
+
+        /** On the blocks of a machine one block wide and up to three tall: how far up from the anchor this one is. */
+        @JvmField
+        val STOREY: net.minecraft.world.level.block.state.properties.IntegerProperty =
+            net.minecraft.world.level.block.state.properties.IntegerProperty.create("storey", 0, 2)
     }
 }
 
@@ -225,6 +231,12 @@ object FrameMultiblocks {
     val MINING_RIG = register(FrameMultiblock("mining_rig", setOf(BASIC), Triple(3, 3, 3),
         { listOf(ItemStack(IndustryContent.RIFTIRON_INGOT_ACTIVATED.get(), 16), ItemStack(IndustryContent.BASIC_CIRCUIT.get(), 4), ItemStack(IndustryContent.ENERGY_REGULATOR.get(), 2)) },
         { IndustryContent.MINING_RIG.get() }, ::MiningRigState, { IndustryContent.MINING_RIG_ITEM.get() }, MiningRigState.TECHNOLOGY))
+
+    // AI-DESIGN: field-tender
+    @JvmField
+    val FIELD_TENDER = register(FrameMultiblock("field_tender", setOf(BASIC), Triple(1, 3, 1),
+        { listOf(ItemStack(IndustryContent.RIFTIRON_INGOT_ACTIVATED.get(), 6), ItemStack(IndustryContent.BASIC_CIRCUIT.get(), 2), ItemStack(net.minecraft.world.item.Items.DIAMOND_HOE)) },
+        { IndustryContent.FIELD_TENDER.get() }, ::FieldTenderState, { IndustryContent.FIELD_TENDER_ITEM.get() }, FieldTenderState.TECHNOLOGY))
 
     /** Wired power storage (DECISIONS D33), built around Micro Cubes. */
     @JvmField

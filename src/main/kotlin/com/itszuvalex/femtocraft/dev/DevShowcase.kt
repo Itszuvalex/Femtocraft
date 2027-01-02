@@ -212,6 +212,11 @@ object DevShowcase {
         // 120: all of a rig's zone, marked out; 121: looking at it, so that the zone shows through the rock
         Vec3(38.0, 10.0, -47.0) to Vec3(23.5, .5, -62.0),
         Vec3(28.0, 2.5, -56.5) to Vec3(23.5, 1.5, -62.5),
+        // 122: a field tender (D42) at work among its crops; 123: its screen; 124: all of a large field; 125: an empty field being planted
+        Vec3(28.5, 4.2, -56.0) to Vec3(23.2, 1.0, -61.8),
+        Vec3(28.5, 4.2, -56.0) to Vec3(23.2, 1.0, -61.8),
+        Vec3(34.5, 9.0, -50.5) to Vec3(23.5, 0.0, -61.0),
+        Vec3(28.5, 4.2, -56.0) to Vec3(23.2, 1.0, -61.8),
     )
 
     private fun camera(view: Int): Pair<Vec3, Vec3>? = VIEWS.getOrNull(view) ?: ARTS_VIEWS.getOrNull(view - ARTS_VIEW) ?: PROGRESSION_VIEWS.getOrNull(view - PROGRESSION_VIEW)
@@ -1069,6 +1074,38 @@ object DevShowcase {
                 rig?.changeList(com.itszuvalex.itszulib.api.filter.FilterActions.set(i), net.minecraft.world.item.ItemStack(item))
             }
             if (view == PROGRESSION_VIEW + 8 && t == MENU_DELAY) open(at)
+        }
+        if (view in PROGRESSION_VIEW + 12..PROGRESSION_VIEW + 15) {
+            val at = BASE.offset(23, 0, -62)
+            val size = if (view == PROGRESSION_VIEW + 14) 15 else 9
+            if (t == 1) {
+                for (x in 12..34) for (z in -72..-52) for (y in -4..6)
+                    level.setBlock(BASE.offset(x, y, z), (if (y < -1) Blocks.DIRT else if (y == -1) Blocks.GRASS_BLOCK else Blocks.AIR).defaultBlockState(), 2)
+                p.setGameMode(GameType.CREATIVE)
+                p.abilities.flying = true
+                p.onUpdateAbilities()
+                p.inventory.clearContent()
+                com.itszuvalex.femtocraft.industry.FrameMultiblocks.FIELD_TENDER.formAt(level, at)
+                val crops = listOf(Blocks.WHEAT, Blocks.CARROTS, Blocks.POTATOES, Blocks.BEETROOTS, Blocks.WHEAT, Blocks.CARROTS, Blocks.POTATOES, Blocks.BEETROOTS, Blocks.WHEAT)
+                val r = size / 2
+                if (view != PROGRESSION_VIEW + 15) for (x in -r..r) for (z in -r..r) if (x != 0 || z != 0) {
+                    val crop = crops[com.itszuvalex.femtocraft.industry.Farming.part(x, z, size)] as net.minecraft.world.level.block.CropBlock
+                    level.setBlock(at.offset(x, -1, z), Blocks.FARMLAND.defaultBlockState().setValue(net.minecraft.world.level.block.FarmlandBlock.MOISTURE, 7), 2)
+                    level.setBlock(at.offset(x, 0, z), crop.getStateForAge(minOf(crop.maxAge, (x * 7 + z * 5 + 99) % 11)), 2)
+                }
+            }
+            if (t == 2) level.getEntitiesOfClass(net.minecraft.world.entity.Entity::class.java, net.minecraft.world.phys.AABB(at).inflate(60.0)) { it is net.minecraft.world.entity.item.ItemEntity || it is net.minecraft.world.entity.monster.Slime }.forEach { it.discard() }
+            val tender = (level.getBlockEntity(at) as? com.itszuvalex.femtocraft.industry.FieldTenderBlockEntity)?.state()
+            if (t == 1 && tender != null) {
+                if (size != tender.size) tender.cycleSize()
+                val seeds = listOf(net.minecraft.world.item.Items.WHEAT_SEEDS, net.minecraft.world.item.Items.CARROT, net.minecraft.world.item.Items.POTATO, net.minecraft.world.item.Items.BEETROOT_SEEDS)
+                for (i in 0 until 9) tender.inventory.setSlot(i, IItemStack.of(net.minecraft.world.item.ItemStack(seeds[i % 4], 40 - i)))
+                for ((slot, item) in listOf(net.minecraft.world.item.Items.WHEAT to 52, net.minecraft.world.item.Items.CARROT to 31, net.minecraft.world.item.Items.BEETROOT to 9).withIndex())
+                    tender.inventory.setSlot(9 + slot, IItemStack.of(net.minecraft.world.item.ItemStack(item.first, item.second)))
+            }
+            tender?.battery?.setStorage(4200.0)
+            tender?.boost?.tank?.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Growth", 30), true)
+            if (view == PROGRESSION_VIEW + 13 && t == MENU_DELAY) open(at)
         }
         if (view == PROGRESSION_VIEW + 3 && t == 1) framed(level, listOf(industry.IRON_ORE_CRYSTAL.get(), industry.RIFTIRON_ORE_CRYSTAL.get(), industry.PHASEMETAL_ORE_CRYSTAL.get()))
     }
