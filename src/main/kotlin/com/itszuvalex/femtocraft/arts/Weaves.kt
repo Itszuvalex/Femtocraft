@@ -75,6 +75,19 @@ object Weaves {
             get(id)?.weaveInto(it)
         }
 
+    /** A copy of [stack] without the weave [id], and with what an item can do by itself as the other weaves make it. */
+    fun removed(stack: ItemStack, id: Identifier): ItemStack {
+        if (!has(stack, id)) return stack.copy()
+        val bare = stack.copy()
+        for (type in listOf(DataComponents.MAX_DAMAGE, DataComponents.TOOL)) reset(bare, type)
+        bare.remove(COMPONENT.get())
+        return of(stack).filter { it != id }.fold(bare, ::added).also { if (it.isDamageableItem) it.damageValue = minOf(it.damageValue, it.maxDamage - 1) }
+    }
+
+    private fun <T : Any> reset(stack: ItemStack, type: DataComponentType<T>) {
+        stack.set(type, stack.item.components().get(type))
+    }
+
     // AI-DESIGN: arts-items
     @JvmField val SELF_MENDING = register(SelfMendingWeave)
     @JvmField val WALL_GRIP = register(WallGripWeave)
