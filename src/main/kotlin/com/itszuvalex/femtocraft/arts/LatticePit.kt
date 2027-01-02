@@ -242,7 +242,7 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
         return true
     }
 
-    /** One beat of the run, which stands still without a head; the last one leaves the finished base on the pit. [roll] is its luck. */
+    /** One beat of the run, which stands still without a head; the last one leaves what the base became on the pit. [roll] is its luck. */
     fun beat(roll: (Int) -> Int = { level!!.random.nextInt(it) }) {
         val level = level as? ServerLevel ?: return
         val state = state()?.grid ?: return
@@ -258,7 +258,8 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
         // A spark jumps now and then from what is about to go wrong, or has.
         for (at in next.pieces.filterValues { it.burst }.keys + listOfNotNull(next.run?.trouble)) next.pieces[at]?.let { warn(level, place(grid, at), it.kind) }
         if (next.run?.left(next.pieces) != null) return set(next)
-        val made = run.nodes.mapNotNull { grid.nodes.getValue(it).weave }.fold(base()) { stack, weave -> if (Weaves[weave]?.isNewTo(stack) == true) Weaves.added(stack, weave) else stack }
+        // An item of its own, which keeps the name, the enchantments and the wear of what it was.
+        val made = run.nodes.mapNotNull { grid.nodes.getValue(it).weave }.fold(base().transmuteCopy(ArtsContent.CUTTING_EDGE.get())) { stack, weave -> if (Weaves[weave]?.isNewTo(stack) == true) Weaves.added(stack, weave) else stack }
         set(null)
         val out = center().add(0.0, .6, 0.0)
         sound(out, SoundEvents.PISTON_CONTRACT, .5f, .7f)
@@ -403,7 +404,7 @@ data class PitHead(val at: BlockPos, val speed: Int) {
     }
 }
 
-/** Use it with a pickaxe to work on its edge, or with a head to hang that over the block it is used on. */
+/** Use it with an iron pickaxe to make a cutting edge of it, or with a head to hang that over the block it is used on. */
 class LatticePitBlock(properties: BlockBehaviour.Properties) : FemtoEntityBlock<LatticePitBlockEntity>(properties, { ArtsContent.PIT_BE.get() }) {
     override fun createBlockStateDefinition(builder: StateDefinition.Builder<Block, BlockState>) {
         builder.add(FLOOR)

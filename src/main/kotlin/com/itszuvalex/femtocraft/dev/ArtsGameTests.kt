@@ -715,7 +715,7 @@ object ArtsGameTests {
     private fun items(helper: GameTestHelper) =
         helper.level.getEntitiesOfClass(ItemEntity::class.java, net.minecraft.world.phys.AABB(helper.absolutePos(PIT)).inflate(7.0)).map { it.item }
 
-    /** From an iron pickaxe to a better one, laid out without a flaw, paid for from the drawers. */
+    /** From an iron pickaxe to a cutting edge, laid out without a flaw, paid for from the drawers. */
     private fun pitBuilds(helper: GameTestHelper) {
         val (player, team) = host(helper)
         val pit = pit(helper)
@@ -746,7 +746,7 @@ object ArtsGameTests {
         val pick = items(helper).single()
         helper.assertValueEqual(Weaves.of(pick).toSet(), Grids.CUTTING_EDGE.nodes.values.mapNotNull { it.weave }.toSet(), "what it gives")
         val plain = ItemStack(Items.IRON_PICKAXE)
-        helper.assertTrue(pick.`is`(plain.item) && pick.maxDamage == 2 * plain.maxDamage && Lattices.digSpeed(pick) == 1.5f, "an iron pickaxe that lasts longer and digs faster")
+        helper.assertTrue(pick.`is`(ArtsContent.CUTTING_EDGE.get()) && pick.`is`(net.minecraft.tags.ItemTags.PICKAXES) && pick.maxDamage == 2 * plain.maxDamage && Lattices.digSpeed(pick) == 1.5f, "a cutting edge, which lasts longer and digs faster")
         for ((block, mines) in listOf(Blocks.OBSIDIAN to true, Blocks.STONE to true, Blocks.DIAMOND_ORE to true, Blocks.OAK_LOG to false)) {
             helper.assertValueEqual(pick.isCorrectToolForDrops(block.defaultBlockState()), mines, "mines $block")
             helper.assertValueEqual(pick.getDestroySpeed(block.defaultBlockState()), plain.getDestroySpeed(block.defaultBlockState()), "its own speed on $block")
@@ -819,7 +819,7 @@ object ArtsGameTests {
         helper.succeed()
     }
 
-    /** A pickaxe keeps what it has through the pit, and goes back in only for what it lacks. */
+    /** What an iron pickaxe has stays with the cutting edge made of it, and a cutting edge goes back in only for what it lacks. */
     private fun pitAgain(helper: GameTestHelper) {
         val (player, team) = host(helper)
         TechTree.unlock(helper.level.server, team, ARTS)
@@ -839,12 +839,12 @@ object ArtsGameTests {
         helper.assertTrue(awake().size == 3 && pit.run(true), "it runs")
         var beats = 0
         while (pit.grid() != null && beats++ < 400) pit.beat { 0 }
-        val made = items(helper).single { it.`is`(Items.IRON_PICKAXE) }
+        val made = items(helper).single { it.`is`(ArtsContent.CUTTING_EDGE.get()) }
         helper.assertTrue(made.damageValue == 7 && made.maxDamage == used.maxDamage && made.hoverName.string == "Old Faithful", "kept as it was, not made to last longer twice")
         helper.assertValueEqual(Weaves.of(made).size, 3, "with the rest")
-        val diamond = ItemStack(Items.DIAMOND_PICKAXE)
-        helper.assertFalse(Weaves.CRYSTALLINE_EDGE.isNewTo(diamond), "diamond mines that anyway")
-        helper.assertTrue(pit.start(player, diamond), "a diamond one goes in too")
+        helper.assertFalse(Weaves.CRYSTALLINE_EDGE.isNewTo(ItemStack(Items.DIAMOND_PICKAXE)), "diamond mines that anyway")
+        helper.assertFalse(pit.start(player, ItemStack(Items.DIAMOND_PICKAXE)), "which would be worse for it")
+        helper.assertTrue(pit.start(player, Weaves.added(ItemStack(ArtsContent.CUTTING_EDGE.get()), Weaves.SUPPLE_EDGE.id)), "a cutting edge that lacks some")
         leave(helper, player)
         helper.succeed()
     }

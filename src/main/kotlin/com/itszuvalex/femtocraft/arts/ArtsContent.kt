@@ -6,6 +6,8 @@ import com.itszuvalex.itszulib.core.ContentBlockItem
 import net.minecraft.core.registries.Registries
 import net.minecraft.resources.Identifier
 import net.minecraft.tags.TagKey
+import net.minecraft.world.item.Item
+import net.minecraft.world.item.ToolMaterial
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.SoundType
 import net.minecraft.world.level.material.PushReaction
@@ -48,6 +50,9 @@ object ArtsContent {
     @JvmField val WARY_LANTERN_ITEM = R.ITEMS.registerSimpleBlockItem("wary_lantern", WARY_LANTERN)
     @JvmField val CAPILLARY_BUCKET = R.ITEMS.registerItem("capillary_bucket", ::CapillaryBucketItem, UnaryOperator { it.stacksTo(1) })
 
+    // AI-DESIGN: arts-grid
+    /** What a lattice pit makes of an iron pickaxe: as good as that, and better by each node that was awake ([Grids.CUTTING_EDGE]). */
+    @JvmField val CUTTING_EDGE = R.ITEMS.registerItem("cutting_edge", ::Item, UnaryOperator { it.pickaxe(ToolMaterial.IRON, 1f, -2.8f) })
 
     /** The pieces a lattice pit is filled with. */
     @JvmField val PIECES = PieceKind.entries.associateWith { kind -> R.ITEMS.registerItem(kind.itemName) { PieceItem(kind, it) } }

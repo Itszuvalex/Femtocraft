@@ -431,7 +431,7 @@ data class GridState(val grid: Identifier, val pieces: Map<Int, Piece> = emptyMa
 object Grids {
     private fun id(path: String) = Identifier.fromNamespaceAndPath(Femtocraft.ID, path)
 
-    /** The tools whose edge can be worked on in a pit. */
+    /** What a cutting edge can be made of in a pit, and a cutting edge that may lack something still. */
     @JvmField val TAKES_CUTTING_EDGE: TagKey<Item> = TagKey.create(Registries.ITEM, id("takes_cutting_edge"))
 
     /** What can be built into [stack]: always the same for the same item, and nothing while it is open on a bench. */

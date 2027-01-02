@@ -981,10 +981,10 @@ can be run before it is awake. The run fills pieces from the core outward, a uni
 piece is a cage with some of its material in it; the material rises in it and then it locks down into the floor. Trouble warns for 2.5 s in which pressing it stops it. What is knocked out is an item to push back in. A gap holds the run up and goes on losing
 material. Several layouts wake everything with nothing going wrong (searched with a script: 12 pieces at the least it found). FLOPS are not taken yet.
 
-The pit starts from an iron pickaxe "or something similar" (Chris, 2027-01-01), not from iron: whatever is in the tag `femtocraft:takes_cutting_edge` (iron,
-diamond and netherite pickaxes). The pickaxe itself comes back out with everything it had and a weave for each node that was awake: it lasts twice as long,
-digs half as fast again, mines what diamond does. It can go back in for what it lacks; what it has already counts for nothing. This replaces the loose
-Cutting Edge part, which did nothing. Parts that plug into larger grids are still the plan for larger things.
+The pit starts from an iron pickaxe "or something similar" (Chris, 2027-01-01), not from iron: whatever is in the tag `femtocraft:takes_cutting_edge`. A
+finished run makes an item of its own of it, the Cutting Edge, rather than only adding to the pickaxe (Chris, same day, "for now"). It is a pickaxe as good as an iron one
+and keeps the name, enchantments and wear, with a weave for each node that was awake: it lasts twice as long, digs half as fast again, mines what diamond does.
+One that lacks some can go back in. Parts that plug into larger grids are still the plan for larger things.
 
 First version of the block above (`PitHead`, AI-DESIGN `arts-pit-head`): a run needs a Lattice Head two to four blocks over the pit, and using one
 on a block of the pit hangs it three over that block. What comes from ports flies to it, and it sends it down: microstructures as a beam in their colour, nanites as motes. Each
