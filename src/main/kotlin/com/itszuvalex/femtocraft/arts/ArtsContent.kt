@@ -23,6 +23,7 @@ object ArtsContent {
 
     @JvmField val PLATE = R.BLOCKS.registerBlock("dismantling_plate", ::DismantlingPlateBlock, UnaryOperator { it.strength(2f).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion().lightLevel { 6 } })
     @JvmField val VESSEL = R.BLOCKS.registerBlock("microstructure_vessel", ::VesselBlock, UnaryOperator { it.strength(.3f).sound(SoundType.GLASS).noOcclusion() })
+    @JvmField val CARTRIDGE = R.BLOCKS.registerBlock("microstructure_cartridge", ::CartridgeBlock, UnaryOperator { it.strength(.3f).sound(SoundType.METAL).noOcclusion() })
     @JvmField val DRAWERS = R.BLOCKS.registerBlock("microstructure_drawers", ::DrawersBlock, UnaryOperator { it.strength(1.5f).sound(SoundType.METAL).noOcclusion() })
     @JvmField val DRAWER_PORT = R.BLOCKS.registerBlock("drawer_port", ::DrawerPortBlock, UnaryOperator { it.strength(1.5f).sound(SoundType.METAL).noOcclusion() })
     @JvmField val NANITE_PORT = R.BLOCKS.registerBlock("nanite_port", ::NanitePortBlock, UnaryOperator { it.strength(1.5f).sound(SoundType.METAL).noOcclusion() })
@@ -42,6 +43,7 @@ object ArtsContent {
 
     @JvmField val PLATE_ITEM = R.ITEMS.registerSimpleBlockItem("dismantling_plate", PLATE)
     @JvmField val VESSEL_ITEM = R.ITEMS.registerItem("microstructure_vessel", { ContentBlockItem(VESSEL.get(), it.useBlockDescriptionPrefix()) })
+    @JvmField val CARTRIDGE_ITEM = R.ITEMS.registerItem("microstructure_cartridge", { CartridgeItem(CARTRIDGE.get(), it.useBlockDescriptionPrefix()) }, UnaryOperator { it.stacksTo(16) })
     @JvmField val DRAWERS_ITEM = R.ITEMS.registerItem("microstructure_drawers", { ContentBlockItem(DRAWERS.get(), it.useBlockDescriptionPrefix()) })
     @JvmField val DRAWER_PORT_ITEM = R.ITEMS.registerSimpleBlockItem("drawer_port", DRAWER_PORT)
     @JvmField val NANITE_PORT_ITEM = R.ITEMS.registerSimpleBlockItem("nanite_port", NANITE_PORT)
@@ -68,6 +70,7 @@ object ArtsContent {
 
     @JvmField val PLATE_BE = R.blockEntity("dismantling_plate", ::DismantlingPlateBlockEntity, PLATE::get)
     @JvmField val VESSEL_BE = R.blockEntity("microstructure_vessel", ::VesselBlockEntity, VESSEL::get)
+    @JvmField val CARTRIDGE_BE = R.blockEntity("microstructure_cartridge", ::CartridgeBlockEntity, CARTRIDGE::get)
     @JvmField val DRAWERS_BE = R.blockEntity("microstructure_drawers", ::DrawersBlockEntity, DRAWERS::get)
     @JvmField val STAND_BE = R.blockEntity("catalyst_stand", ::CatalystStandBlockEntity, STAND::get)
     @JvmField val TABLE_BE = R.blockEntity("integration_table", ::IntegrationTableBlockEntity, TABLE::get)

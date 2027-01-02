@@ -53,6 +53,7 @@ object LogisticsContent {
     @JvmField val ITEM_CHIP = chip("logistics_item_chip_basic", ItemChipKind)
     @JvmField val FLUID_CHIP = chip("logistics_fluid_chip_basic", FluidChipKind)
     @JvmField val NANITE_CHIP = chip("logistics_nanite_chip_basic", NaniteChipKind)
+    @JvmField val MICROSTRUCTURE_CHIP = chip("logistics_microstructure_chip_basic", MicrostructureChipKind)
     @JvmField val NANO_PACK = R.ITEMS.registerItem("nano_pack", ::NanoPackItem, UnaryOperator { it.stacksTo(1) })
 
     @JvmField val ITEM_REPOSITORY_BE = R.blockEntity("item_repository", ::ItemRepositoryBlockEntity, ITEM_REPOSITORY::get)

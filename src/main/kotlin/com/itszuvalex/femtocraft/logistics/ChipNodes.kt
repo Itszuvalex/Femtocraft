@@ -12,12 +12,18 @@ import net.minecraft.world.phys.shapes.VoxelShape
  * renderer draws them, the block's shape includes them so they can be aimed at, and using one opens that chip's own
  * menu ([ChipMenu]).
  *
- * A conduit's chips are summed up in a layout: 2 bits per slot (face * [LogisticsConduit.CHIPS_PER_FACE] + index),
+ * A conduit's chips are summed up in a layout: a digit in base [KINDS] per slot (face * [LogisticsConduit.CHIPS_PER_FACE] + index),
  * 0 for an empty slot, otherwise the index of the chip's kind in [Chips.KINDS] plus one. Servers keep it current and
  * sync it to clients.
  */
 object ChipNodes {
     const val SLOTS = 6 * LogisticsConduit.CHIPS_PER_FACE
+
+    /** What a slot may be, empty included: as many as [SLOTS] digits of a Long hold. */
+    const val KINDS = 6L
+
+    /** What a slot's digit counts. */
+    private val UNITS = LongArray(SLOTS).also { units -> units.indices.forEach { units[it] = if (it == 0) 1 else units[it - 1] * KINDS } }
 
     /** The arm's square spans [SQUARE_MIN, SQUARE_MAX] across the face (pixels), the core the same along it. */
     private const val SQUARE_MIN = 6.0
@@ -26,9 +32,9 @@ object ChipNodes {
     private const val DEPTH = 2.5
 
     /** The kind in [slot] of [layout]: 0 for none, else its index in [Chips.KINDS] plus one. */
-    fun kindAt(layout: Long, slot: Int): Int = ((layout ushr (slot * 2)) and 3L).toInt()
+    fun kindAt(layout: Long, slot: Int): Int = (layout / UNITS[slot] % KINDS).toInt()
 
-    fun withKind(layout: Long, slot: Int, kind: Int): Long = (layout and (3L shl (slot * 2)).inv()) or ((kind.toLong() and 3L) shl (slot * 2))
+    fun withKind(layout: Long, slot: Int, kind: Int): Long = layout + (kind - kindAt(layout, slot)) * UNITS[slot]
 
     /** The layout entry for chip [stack] (0 if it is no chip). */
     fun kindOf(stack: net.minecraft.world.item.ItemStack): Int = Chips.kindOf(stack)?.let { Chips.KINDS.indexOf(it) + 1 } ?: 0

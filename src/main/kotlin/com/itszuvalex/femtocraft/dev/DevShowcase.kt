@@ -202,6 +202,9 @@ object DevShowcase {
         Vec3(37.5, 1.6, -18.2) to Vec3(37.5, 1.5, -16.0),
         // 114: dismantling plates at work on a log and on redstone, and vessels (D38)
         Vec3(22.0, 1.8, -60.6) to Vec3(22.0, 0.6, -62.5),
+        // 115: microstructures on the move (D40): a vessel, conduits with chips, cartridges and a drawer wall's port; 116: a filtered chip's screen
+        Vec3(23.0, 2.3, -60.0) to Vec3(23.0, 0.4, -63.0),
+        Vec3(23.0, 2.3, -60.0) to Vec3(23.0, 0.4, -63.0),
     )
 
     private fun camera(view: Int): Pair<Vec3, Vec3>? = VIEWS.getOrNull(view) ?: ARTS_VIEWS.getOrNull(view - ARTS_VIEW) ?: PROGRESSION_VIEWS.getOrNull(view - PROGRESSION_VIEW)
@@ -981,6 +984,45 @@ object DevShowcase {
                 it.nanites.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Archive", 20), true)
                 it.slot.setSlot(0, stack(item, 16))
             }
+        if (view in PROGRESSION_VIEW + 5..PROGRESSION_VIEW + 6) {
+            fun kind(path: String) = net.minecraft.resources.Identifier.fromNamespaceAndPath(Femtocraft.ID, path)
+            fun cartridge(path: String, n: Int) = com.itszuvalex.femtocraft.arts.CartridgeItem.with(net.minecraft.world.item.ItemStack(arts.CARTRIDGE.get()), kind(path), n)
+            val conduits = (21..24).map { BASE.offset(it, 0, -63) }
+            if (t == 1) {
+                for (x in 12..34) for (z in -72..-56) for (y in -1..6) level.setBlockAndUpdate(BASE.offset(x, y, z), (if (y < 0) Blocks.SMOOTH_STONE else Blocks.AIR).defaultBlockState())
+                p.setGameMode(GameType.CREATIVE)
+                p.abilities.flying = true
+                p.onUpdateAbilities()
+                level.setBlockAndUpdate(BASE.offset(20, 0, -63), arts.VESSEL.get().defaultBlockState())
+                (level.getBlockEntity(BASE.offset(20, 0, -63)) as? com.itszuvalex.femtocraft.arts.VesselBlockEntity)?.tank?.fill(kind("mineral_mesh"), 64)
+                conduits.forEach { level.setBlockAndUpdate(it, com.itszuvalex.femtocraft.logistics.LogisticsContent.CONDUIT.get().defaultBlockState()) }
+                level.setBlockAndUpdate(BASE.offset(25, 0, -63), arts.DRAWER_PORT.get().defaultBlockState())
+                for ((y, x) in listOf(0 to 26, 1 to 25, 1 to 26)) level.setBlockAndUpdate(BASE.offset(x, y, -63), arts.DRAWERS.get().defaultBlockState().setValue(com.itszuvalex.itszulib.core.HorizontalFacing.FACING, net.minecraft.core.Direction.SOUTH))
+                for ((x, y, z, path, n) in listOf(listOf(22, 0, -62, "capillaries", 36), listOf(23, 0, -62, "gel_matrix", 20), listOf(23, 1, -63, "mineral_mesh", 4))) {
+                    val at = BASE.offset(x as Int, y as Int, z as Int)
+                    level.setBlockAndUpdate(at, arts.CARTRIDGE.get().defaultBlockState())
+                    (level.getBlockEntity(at) as? com.itszuvalex.femtocraft.arts.CartridgeBlockEntity)?.tank?.fill(kind(path as String), n as Int)
+                }
+                listOf(net.minecraft.world.item.ItemStack(arts.CARTRIDGE.get(), 4), cartridge("mineral_mesh", 36), cartridge("gel_matrix", 12), cartridge("conductive_filaments", 36),
+                    net.minecraft.world.item.ItemStack(com.itszuvalex.femtocraft.logistics.LogisticsContent.MICROSTRUCTURE_CHIP.get(), 8)).forEachIndexed { i, s -> p.inventory.setItem(i, s) }
+                p.inventory.setSelectedSlot(1)
+            }
+            val chips = com.itszuvalex.femtocraft.logistics.MicrostructureChipKind
+            fun chip(at: BlockPos, face: net.minecraft.core.Direction, direction: com.itszuvalex.femtocraft.logistics.ConnectionDirection, held: net.minecraft.world.item.ItemStack? = null) {
+                val stack = net.minecraft.world.item.ItemStack(com.itszuvalex.femtocraft.logistics.LogisticsContent.MICROSTRUCTURE_CHIP.get())
+                val d = chips.defaults(face)
+                val filter = held?.let { d.filter.apply(com.itszuvalex.itszulib.api.filter.FilterActions.set(0), it) } ?: d.filter
+                stack.set(chips.component, d.with(settings = d.settings.copy(direction = direction), filter = filter))
+                (level.getBlockEntity(at) as? com.itszuvalex.femtocraft.logistics.ConduitBlockEntity)?.conduit?.chips?.get(face.get3DDataValue())?.setSlot(3, IItemStack.of(stack))
+            }
+            if (t == 30) {
+                chip(conduits[0], net.minecraft.core.Direction.WEST, com.itszuvalex.femtocraft.logistics.ConnectionDirection.INPUT, cartridge("mineral_mesh", 1))
+                chip(conduits[2], net.minecraft.core.Direction.UP, com.itszuvalex.femtocraft.logistics.ConnectionDirection.OUTPUT)
+                chip(conduits[3], net.minecraft.core.Direction.EAST, com.itszuvalex.femtocraft.logistics.ConnectionDirection.OUTPUT)
+            }
+            if (view == PROGRESSION_VIEW + 6 && t == MENU_DELAY)
+                (level.getBlockEntity(conduits[0]) as? com.itszuvalex.femtocraft.logistics.ConduitBlockEntity)?.openChipMenu(p, net.minecraft.core.Direction.WEST.get3DDataValue() * com.itszuvalex.femtocraft.logistics.LogisticsConduit.CHIPS_PER_FACE + 3)
+        }
         if (view == PROGRESSION_VIEW + 3 && t == 1) framed(level, listOf(industry.IRON_ORE_CRYSTAL.get(), industry.RIFTIRON_ORE_CRYSTAL.get(), industry.PHASEMETAL_ORE_CRYSTAL.get()))
     }
 

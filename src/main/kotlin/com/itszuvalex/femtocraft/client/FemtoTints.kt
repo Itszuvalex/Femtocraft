@@ -1,5 +1,7 @@
 package com.itszuvalex.femtocraft.client
 
+import com.itszuvalex.femtocraft.arts.CartridgeItem
+import com.itszuvalex.femtocraft.arts.Microstructures
 import com.itszuvalex.femtocraft.core.FragDerivedColor
 import com.itszuvalex.femtocraft.industry.IndustryContent
 import com.itszuvalex.femtocraft.logistics.LogisticsContent
@@ -59,8 +61,24 @@ object FemtoTints {
         event.register(listOf(ColorableTint(MACHINE_DEFAULT)), com.itszuvalex.femtocraft.computation.ComputationContent.ARCHIVE_INTERFACE.get())
     }
 
-    fun registerItems(event: RegisterColorHandlersEvent.ItemTintSources) =
+    fun registerItems(event: RegisterColorHandlersEvent.ItemTintSources) {
         event.register(Identifier.fromNamespaceAndPath(Femtocraft.ID, "hive_core"), HiveCoreTint.CODEC)
+        event.register(Identifier.fromNamespaceAndPath(Femtocraft.ID, "cartridge"), CartridgeTint.CODEC)
+    }
+
+    /** What a cartridge item holds, in its colour; dark for nothing. */
+    object CartridgeTint : ItemTintSource {
+        @JvmField
+        val CODEC: MapCodec<CartridgeTint> = MapCodec.unit(this)
+
+        override fun calculate(itemStack: ItemStack, level: ClientLevel?, owner: LivingEntity?): Int {
+            val kind = CartridgeItem.contents(itemStack)?.first ?: return HIVE_DEFAULT
+            val access = (level ?: net.minecraft.client.Minecraft.getInstance().level)?.registryAccess() ?: return HIVE_DEFAULT
+            return Microstructures.REGISTRY.of(access).color(kind) or 0xFF000000.toInt()
+        }
+
+        override fun type(): MapCodec<CartridgeTint> = CODEC
+    }
 
     /** A hive core item's archetype colour (an Archive core's if it has not been started). */
     object HiveCoreTint : ItemTintSource {

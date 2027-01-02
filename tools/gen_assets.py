@@ -90,7 +90,7 @@ def write_png(path, rows, derived=False):
 # The cubes a conduit draws for its chips (ChipNodes) wear their chip: the item texture's 8x6 chip (its pins, then the
 # body with the light and the kind's coloured pads) on a dark square, 8x8 doubled to 16x16 (so the atlas keeps its mip
 # levels), one per chip kind.
-CHIP_NODES = {"item": "itemlogisticsitemchipbasic", "fluid": "itemlogisticsfluidchipbasic", "nanite": "itemlogisticsnanitechipbasic"}
+CHIP_NODES = {"item": "itemlogisticsitemchipbasic", "fluid": "itemlogisticsfluidchipbasic", "nanite": "itemlogisticsnanitechipbasic", "microstructure": "itemlogisticsmicrostructurechipbasic"}
 CHIP_BODY = (4, 5, 12, 11)  # x0, y0, x1, y1 of the chip in its item texture
 
 
@@ -102,6 +102,19 @@ def packed_cubes():
         shade = 180 + (x // 8 * 37 + y // 8 * 61 + x // 8 * (y // 8) * 23) % 60 + (15 if y % 8 == 0 else 0)
         return (shade, shade, shade, 255)
     write_png(os.path.join(ASSETS, "textures", "block", "microstructure_cubes.png"), [[pixel(x, y) for x in range(64)] for y in range(64)])
+
+
+def microstructure_chip():
+    """The nanite chip with amethyst pads instead of gold ones."""
+    pads = {(255, 255, 255): (230, 200, 255), (255, 255, 48): (180, 110, 240), (230, 161, 0): (110, 60, 170)}
+    src = read_png(os.path.join(ASSETS, "textures", "item", "itemlogisticsnanitechipbasic.png"))
+
+    def near(p):
+        r, g, b = p[:3]
+        if not p[3] or not (r > 200 and g > 140 and (b < 100 or min(r, g, b) > 240)):
+            return p
+        return min(pads.items(), key=lambda e: sum(abs(x - y) for x, y in zip(e[0], p[:3])))[1] + (255,)
+    write_png(os.path.join(ASSETS, "textures", "item", "itemlogisticsmicrostructurechipbasic.png"), [[near(p) for p in row] for row in src], derived=True)
 
 
 def chip_nodes():
@@ -312,6 +325,10 @@ def around(box):
 
 
 
+CARTRIDGE = [
+    ([3.5, 0, 3.5, 12.5, 4, 12.5], {"up": "top", "*": "base"}), ([3.5, 14, 3.5, 12.5, 15, 12.5], {"*": "base"}), ([5.5, 15, 5.5, 10.5, 16, 10.5], {"*": "side"}),
+    *[(box, {"*": "side"}) for box in around([3.5, 4, 3.5, 4.5, 14, 4.5])], *[(box, {"*": "screen"}) for box in around([4.5, .3, 3.4, 11.5, 3.7, 3.5])]]
+
 BLOCKS = {
     # name: (display name, model, drops, tool)
     # --- power ---
@@ -356,6 +373,8 @@ BLOCKS = {
         ([2, 0, 2, 14, 4, 14], {"up": "top", "*": "base"}), *[(box, {"*": "side"}) for part in ([2, 4, 2, 3, 15.6, 3], [3, 14.6, 2, 13, 15.6, 3]) for box in around(part)],
         # A screen on each side (ArtsRenderers.VesselRenderer writes on them).
         *[(box, {"*": "screen"}) for box in around([4.5, .3, 1.9, 11.5, 3.7, 2])]]), "self", None),
+    # Smaller, with a lid and a cube for each one in it behind its posts (ArtsRenderers.VesselRenderer); D40.
+    "microstructure_cartridge": ("Microstructure Cartridge", ("boxes", {"side": tex("refinedsubstrate"), "base": tex("substrate"), "top": tex("standin_frame"), "screen": "minecraft:block/black_concrete"}, CARTRIDGE), "self", None),
     # Front to the north: rails around four dark slots, each a screen with a shelf over it (ArtsRenderers.DrawersRenderer fills them). An edge has a trim, or half a
     # rail where it runs on into other drawers (blockstate joined_<edge>; left and right as seen from the front).
     "microstructure_drawers": ("Microstructure Drawers", ("drawers", {"side": tex("blocknanoweave"), "trim": tex("substrate"), "screen": "minecraft:block/black_concrete"}, {
@@ -486,6 +505,7 @@ ITEMS = {
     "logistics_item_chip_basic": ("Basic Item Logistics Chip", "itemlogisticsitemchipbasic"),
     "logistics_fluid_chip_basic": ("Basic Fluid Logistics Chip", "itemlogisticsfluidchipbasic"),
     "logistics_nanite_chip_basic": ("Basic Nanite Logistics Chip", "itemlogisticsnanitechipbasic"),
+    "logistics_microstructure_chip_basic": ("Basic Microstructure Chip", "itemlogisticsmicrostructurechipbasic"),
     "nano_pack": ("Nano Pack", "itemnanopack"),
     "dumb_dust": ("Dumb Dust", "dust_dumb"),
     "cyberleaf": ("Cyberleaf", "itemcyberleaf"),
@@ -680,6 +700,10 @@ LANG = {
     "message.femtocraft.plate.empty": "Put something on it that your hives have studied, or lead a creature here",
     "message.femtocraft.plate.busy": "The nanites are still busy with %s",
     "message.femtocraft.plate.holds": "Holds %s (of %s)",
+    "message.femtocraft.cartridge.filled": "Filled with %s: %s",
+    "message.femtocraft.cartridge.poured": "Poured in %s: %s",
+    "message.femtocraft.cartridge.no_room": "No room for %s here",
+    "message.femtocraft.cartridge.nothing": "Nothing in here to fill a cartridge with",
     "message.femtocraft.vessel.labelled": "This vessel is for %s",
     "message.femtocraft.vessel.holds": "%s: %s / %s",
     "message.femtocraft.vessel.cleared": "This vessel takes anything again",
@@ -1033,7 +1057,7 @@ LANG = {
     "gui.femtocraft.nanite.tank": "Nanites: %s/%s",
     "gui.femtocraft.nanite.player": "Yours: %s",
     "gui.femtocraft.nanite_vault.nanites": "%s: %s",
-    "gui.femtocraft.conduit.filter.set": "Click holding an item (item chips) or a filled bucket (fluid chips) to list it, empty-handed to clear",
+    "gui.femtocraft.conduit.filter.set": "Click holding an item (item chips) a filled bucket (fluid chips) or a filled cartridge (microstructure chips) to list it, empty-handed to clear",
     "gui.femtocraft.reservoir.lock": "Lock",
     "gui.femtocraft.reservoir.unlock": "Unlock",
     "gui.femtocraft.reservoir.lock.tip": "Lock this tank to its fluid, so it takes nothing else (hold a filled bucket to lock an empty tank)",
@@ -1294,6 +1318,7 @@ RECIPES = {
     # AI-DESIGN: arts-content
     "dismantling_plate": shaped(["A A", "III"], {"A": "minecraft:amethyst_shard", "I": "minecraft:iron_ingot"}, f"{NS}:dismantling_plate"),
     "microstructure_vessel": shapeless(["minecraft:glass_bottle", "minecraft:amethyst_shard"], f"{NS}:microstructure_vessel"),
+    "microstructure_cartridge": shaped(["I", "G", "I"], {"I": "minecraft:iron_ingot", "G": "minecraft:glass_bottle"}, f"{NS}:microstructure_cartridge", 2),
     "microstructure_drawers": shaped(["IBI", "BAB", "IBI"], {"I": "minecraft:iron_ingot", "B": "minecraft:glass_bottle", "A": "minecraft:amethyst_shard"}, f"{NS}:microstructure_drawers"),
     "drawer_port": shaped([" A ", "IHI", " A "], {"I": "minecraft:iron_ingot", "H": "minecraft:hopper", "A": "minecraft:amethyst_shard"}, f"{NS}:drawer_port"),
     "nanite_port": shaped([" R ", "IHI", " R "], {"I": "minecraft:iron_ingot", "H": "minecraft:hopper", "R": "minecraft:redstone"}, f"{NS}:nanite_port"),
@@ -1351,6 +1376,8 @@ RECIPES = {
     "logistics_item_chip_basic": shaped([" C ", "RBR"], {"R": f"{NS}:redstonereplacement_dust", "C": f"{NS}:nanite_beacon", "B": f"{NS}:basic_circuit"}, f"{NS}:logistics_item_chip_basic", 8),
     "logistics_nanite_chip_basic": shaped([" C ", "RBR"], {"R": f"{NS}:phasemetal_dust", "C": f"{NS}:nanite_beacon", "B": f"{NS}:basic_circuit"}, f"{NS}:logistics_nanite_chip_basic", 8),
     # The "reset" recipes: a recipe result has no components, so crafting a chip alone clears its connection.
+    "logistics_microstructure_chip_basic": shaped([" C ", "RBR"], {"R": "minecraft:amethyst_shard", "C": f"{NS}:microstructure_cartridge", "B": f"{NS}:basic_circuit"}, f"{NS}:logistics_microstructure_chip_basic", 8),
+    "logistics_microstructure_chip_basic_reset": shapeless([f"{NS}:logistics_microstructure_chip_basic"], f"{NS}:logistics_microstructure_chip_basic"),
     "logistics_fluid_chip_basic_reset": shapeless([f"{NS}:logistics_fluid_chip_basic"], f"{NS}:logistics_fluid_chip_basic"),
     "logistics_item_chip_basic_reset": shapeless([f"{NS}:logistics_item_chip_basic"], f"{NS}:logistics_item_chip_basic"),
     "logistics_nanite_chip_basic_reset": shapeless([f"{NS}:logistics_nanite_chip_basic"], f"{NS}:logistics_nanite_chip_basic"),
@@ -2371,6 +2398,7 @@ def main():
     talents(lang)
     hives(lang)
     arts(lang)
+    microstructure_chip()
     chip_nodes()
     packed_cubes()
     item_glyphs()
@@ -2393,6 +2421,13 @@ def main():
                 item_model["tints"] = [{"type": "minecraft:constant", "value": signed(ITEM_TINTS[name])}]
             elif kind[0] == "machine":
                 item_model["tints"] = [{"type": "minecraft:constant", "value": signed(MACHINE_TINT)}]
+            if name == "microstructure_cartridge":
+                # What it holds, as a block in its colour (client/FemtoTints.CartridgeTint).
+                model = block_model(name, kind)
+                model["textures"]["fill"] = f"{NS}:block/microstructure_cubes"
+                model["elements"].append({"from": [4.8, 4, 4.8], "to": [11.2, 13.6, 11.2], "faces": {d: {"texture": "#fill", "tintindex": 0} for d in ("north", "south", "east", "west")}})
+                write(os.path.join(ASSETS, "models", "item", f"{name}.json"), model)
+                item_model = {"type": "minecraft:model", "model": f"{NS}:item/{name}", "tints": [{"type": f"{NS}:cartridge"}]}
             if kind[0] == "lantern":
                 # Vanilla's flat lantern icon, in soul fire.
                 item_model = {"type": "minecraft:model", "model": "minecraft:item/soul_lantern"}

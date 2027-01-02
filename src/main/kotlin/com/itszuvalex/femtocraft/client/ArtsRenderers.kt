@@ -1,6 +1,7 @@
 package com.itszuvalex.femtocraft.client
 
 import com.itszuvalex.femtocraft.arts.ArtsContent
+import com.itszuvalex.femtocraft.arts.CartridgeBlockEntity
 import com.itszuvalex.femtocraft.arts.CatalystStandBlockEntity
 import com.itszuvalex.femtocraft.arts.DrawersBlockEntity
 import com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity
@@ -45,7 +46,9 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent
 object ArtsRenderers {
     fun register(event: EntityRenderersEvent.RegisterRenderers) {
         event.registerBlockEntityRenderer(ArtsContent.PLATE_BE.get()) { PlateRenderer() }
-        event.registerBlockEntityRenderer(ArtsContent.VESSEL_BE.get()) { VesselRenderer(it) }
+        event.registerBlockEntityRenderer(ArtsContent.VESSEL_BE.get()) { VesselRenderer(it, VesselBlockEntity::tank) }
+        // Lower and narrower than a vessel, and it stands for what conduits join.
+        event.registerBlockEntityRenderer(ArtsContent.CARTRIDGE_BE.get()) { VesselRenderer(it, CartridgeBlockEntity::tank, wide = 3, front = 4.6f) }
         event.registerBlockEntityRenderer(ArtsContent.DRAWERS_BE.get()) { DrawersRenderer(it) }
         event.registerBlockEntityRenderer(ArtsContent.STAND_BE.get()) { FloatingItemRenderer(it, .95f, CatalystStandBlockEntity::stack) }
         event.registerBlockEntityRenderer(ArtsContent.TABLE_BE.get()) { FloatingItemRenderer(it, 1.2f, IntegrationTableBlockEntity::shown) }
@@ -174,28 +177,31 @@ object ArtsRenderers {
         var white: TextureAtlasSprite? = null
     }
 
-    /** A cube for each one a vessel holds, and a screen on each of its sides. */
-    class VesselRenderer(context: BlockEntityRendererProvider.Context) : BlockEntityRenderer<VesselBlockEntity, VesselState> {
+    /** A cube for each one a vessel or cartridge holds ([wide] across), and a screen [front] pixels from the middle on each of its sides. */
+    class VesselRenderer<T : BlockEntity>(
+        context: BlockEntityRendererProvider.Context, private val tank: (T) -> VesselTank, private val wide: Int = 4, private val front: Float = 6.1f,
+    ) : BlockEntityRenderer<T, VesselState> {
         private val resolver: ItemModelResolver = context.itemModelResolver()
 
         override fun createRenderState() = VesselState()
 
-        override fun extractRenderState(be: VesselBlockEntity, state: VesselState, partialTicks: Float, cameraPosition: Vec3, breakProgress: ModelFeatureRenderer.CrumblingOverlay?) {
+        override fun extractRenderState(be: T, state: VesselState, partialTicks: Float, cameraPosition: Vec3, breakProgress: ModelFeatureRenderer.CrumblingOverlay?) {
             super.extractRenderState(be, state, partialTicks, cameraPosition, breakProgress)
             val level = be.level ?: return
-            val kind = be.tank.kind
+            val tank = tank(be)
+            val kind = tank.kind
             state.white = if (kind == null) null else sprite(NaniteCubes.SPRITE)
             if (kind != null) state.color = Microstructures.REGISTRY.of(level.registryAccess()).color(kind)
-            state.amount = be.tank.amount
+            state.amount = tank.amount
             state.far = isFar(be, cameraPosition)
             state.sides = NaniteCubes.seen(be.blockPos, cameraPosition)
-            state.screen.extract(be.tank, level, ScreenState.isNear(be, cameraPosition), resolver)
+            state.screen.extract(tank, level, ScreenState.isNear(be, cameraPosition), resolver)
         }
 
         override fun submit(state: VesselState, poseStack: PoseStack, collector: SubmitNodeCollector, camera: CameraRenderState) {
             val white = state.white ?: return
             collector.submitCustomGeometry(poseStack, RenderTypes.entityCutout(white.atlasLocation())) { pose, buffer ->
-                NaniteCubes.stack(pose, buffer, white, state.color, state.amount, state.sides, state.far)
+                NaniteCubes.stack(pose, buffer, white, state.color, state.amount, state.sides, state.far, wide)
             }
             for (side in 0..3) {
                 // South, then counterclockwise from above.
@@ -203,7 +209,7 @@ object ArtsRenderers {
                 poseStack.pushPose()
                 poseStack.translate(.5f, 2f / 16, .5f)
                 poseStack.mulPose(Axis.YP.rotationDegrees(90f * side))
-                poseStack.translate(0f, 0f, 6.1f / 16 + .002f)
+                poseStack.translate(0f, 0f, front / 16 + .002f)
                 state.screen.submit(poseStack, collector)
                 poseStack.popPose()
             }

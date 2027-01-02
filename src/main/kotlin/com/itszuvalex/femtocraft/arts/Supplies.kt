@@ -119,7 +119,7 @@ class Supply(private val stores: List<MicrostructureStore>, private val nanites:
         /** Where there is something to draw on within [radius] blocks of [center], the nearest first: to keep for a while, as looking through that many blocks takes time. */
         fun sites(level: Level, center: BlockPos, radius: Int): List<BlockPos> =
             BlockPos.betweenClosed(center.offset(-radius, -radius, -radius), center.offset(radius, radius, radius)).mapNotNull { pos ->
-                pos.immutable().takeIf { level.isLoaded(it) && level.getBlockState(it).let { s -> s.`is`(ArtsContent.NANITE_PORT) || s.`is`(ArtsContent.DRAWER_PORT) || s.`is`(ArtsContent.VESSEL) } }
+                pos.immutable().takeIf { level.isLoaded(it) && level.getBlockState(it).let { s -> s.`is`(ArtsContent.NANITE_PORT) || MicrostructureStore.isStore(s) } }
             }.sortedBy { it.distSqr(center) }
 
         /** What there is at [sites] now. */

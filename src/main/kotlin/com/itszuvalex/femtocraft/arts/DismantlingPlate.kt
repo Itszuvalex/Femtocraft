@@ -72,7 +72,7 @@ class DismantlingPlateBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlock
     val nanites = NaniteTank(NANITE_CAPACITY, { markDirty() })
 
     @JvmField
-    val tank = MicrostructureTank(CAPACITY) { markDirtyAndSync() }
+    val tank = MicrostructureTank(CAPACITY, givesOnly = true) { markDirtyAndSync() }
 
     /** What was put on it: a single thing, and only what the team knows how to take apart. */
     @JvmField

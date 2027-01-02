@@ -81,7 +81,7 @@ class LogisticsNetwork(id: Int) : TileNetwork<LogisticsConduit, LogisticsNetwork
 
 /**
  * A logistics conduit: joins neighbouring conduits into a [LogisticsNetwork] and holds up to four chips per face
- * (stack size 1) of any kind. Faces towards an inventory, tank, nanite tank or another conduit count as connected (synced, key
+ * (stack size 1) of any kind. Faces towards an inventory, tank, nanite tank, microstructures or another conduit count as connected (synced, key
  * `Inv`, for the model). Port of v3's `ModuleConduit`/`TileConduit`.
  */
 class LogisticsConduit : FragNetworkedWire<LogisticsConduit, LogisticsNetwork>({ LogisticsNetwork(WirelessPowerNetwork.nextId()) }) {
@@ -210,7 +210,7 @@ class LogisticsConduit : FragNetworkedWire<LogisticsConduit, LogisticsNetwork>({
             val at = pos.relative(face)
             if (!level.isLoaded(at)) continue
             val be = level.getBlockEntity(at)
-            val inventory = be != null && (level.getCapability(Capabilities.Item.BLOCK, at, face.opposite) != null ||
+            val inventory = com.itszuvalex.femtocraft.arts.MicrostructureAccess.isStore(level, at, face.opposite) || be != null && (level.getCapability(Capabilities.Item.BLOCK, at, face.opposite) != null ||
                 level.getCapability(Capabilities.Fluid.BLOCK, at, face.opposite) != null ||
                 (be as? IBlockEntity)?.getModule(NaniteModules.NANITE_TANK, face.opposite) != null)
             val connect = inventory && !isBlocked(face)

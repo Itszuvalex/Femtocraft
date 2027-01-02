@@ -109,6 +109,7 @@ object ArtsGameTests {
             helper.succeed()
         }
         DevGameTests.test("plate_fills_vessels_by_kind", body = ::decants)
+        DevGameTests.test("cartridge_carries_microstructures_by_hand", body = ::cartridge)
         DevGameTests.test("plate_pours_into_vessels_on_its_own", maxTicks = 100, body = ::poursAlone)
         DevGameTests.test("host_converts_blocks_by_touch", body = ::converts)
         DevGameTests.test("drawer_wall_is_one_store", body = ::drawerWall)
@@ -390,6 +391,49 @@ object ArtsGameTests {
             helper.setBlock(AT, Blocks.AIR)
         }
         leave(helper, player)
+        helper.succeed()
+    }
+
+    /** Fills from a drawer's slot, pours into a vessel, is refused where there is another kind, is one of a stack, and is set down when sneaking. */
+    private fun cartridge(helper: GameTestHelper) {
+        val (gel, mesh) = id("gel_matrix") to id("mineral_mesh")
+        val player = helper.makeMockServerPlayerInLevel()
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL)
+        player.snapTo(helper.absolutePos(AT).center)
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack(ArtsContent.CARTRIDGE.get(), 2))
+        val drawers = helper.place<DrawersBlockEntity>(AT, ArtsContent.DRAWERS.get())
+        val facing = drawers.blockState.getValue(com.itszuvalex.itszulib.core.HorizontalFacing.FACING)
+        val vessel = helper.place<VesselBlockEntity>(AT.east(2), ArtsContent.VESSEL.get())
+        fun use(pos: net.minecraft.core.BlockPos, at: net.minecraft.world.phys.Vec3, side: Direction) {
+            player.gameMode.useItemOn(player, helper.level, player.mainHandItem, InteractionHand.MAIN_HAND, BlockHitResult(at, side, pos, false))
+        }
+        fun carried() = (0 until player.inventory.containerSize).map { player.inventory.getItem(it) }.filter { it.`is`(ArtsContent.CARTRIDGE_ITEM.get()) }
+        fun hold(n: Int) = (0 until 9).first { com.itszuvalex.femtocraft.arts.CartridgeItem.contents(player.inventory.getItem(it))?.second == n }.let { player.inventory.setSelectedSlot(it) }
+        drawers.tanks.forEachIndexed { i, tank -> tank.fill(if (i == 0) gel else mesh, 50) }
+        // The middle of the top left slot.
+        val right = facing.counterClockWise.unitVec3.scale(.25)
+        val slot = drawers.blockPos.center.add(facing.unitVec3.scale(.5)).subtract(right).add(0.0, .25, 0.0)
+        helper.assertValueEqual(DrawersBlockEntity.slotAt(facing, slot.subtract(net.minecraft.world.phys.Vec3.atLowerCornerOf(drawers.blockPos))), 0, "aims at the first slot")
+        use(drawers.blockPos, slot, facing)
+        val size = com.itszuvalex.femtocraft.arts.CartridgeBlockEntity.CAPACITY
+        helper.assertValueEqual(drawers.tanks[0].amount, 50 - size, "filled from the slot used")
+        helper.assertTrue(carried().sumOf { it.count } == 2 && carried().count { com.itszuvalex.femtocraft.arts.CartridgeItem.contents(it) == gel to size } == 1, "one of the two is full: ${carried()}")
+        hold(size)
+        vessel.tank.fill(gel, VesselBlockEntity.CAPACITY - 10)
+        use(vessel.blockPos, vessel.blockPos.center, Direction.UP)
+        helper.assertTrue(vessel.tank.room == 0 && com.itszuvalex.femtocraft.arts.CartridgeItem.contents(player.mainHandItem) == gel to size - 10, "poured what fit")
+        vessel.tank.drain(gel, 64)
+        vessel.tank.fill(mesh, 1)
+        use(vessel.blockPos, vessel.blockPos.center, Direction.UP)
+        helper.assertTrue(vessel.tank.amount == 1 && com.itszuvalex.femtocraft.arts.CartridgeItem.contents(player.mainHandItem) == gel to size - 10, "no other kind goes in")
+        player.isShiftKeyDown = true
+        use(vessel.blockPos, vessel.blockPos.center.add(0.0, .5, 0.0), Direction.UP)
+        val placed = helper.level.getBlockEntity(vessel.blockPos.above()) as? com.itszuvalex.femtocraft.arts.CartridgeBlockEntity
+        helper.assertTrue(placed?.tank?.contents() == mapOf(gel to size - 10), "set down with what it holds")
+        // An emptied one is like new.
+        val emptied = com.itszuvalex.femtocraft.arts.CartridgeItem.with(com.itszuvalex.femtocraft.arts.CartridgeItem.with(ItemStack(ArtsContent.CARTRIDGE.get()), gel, 3), gel, 0)
+        helper.assertTrue(ItemStack.isSameItemSameComponents(emptied, ItemStack(ArtsContent.CARTRIDGE.get())), "an emptied one stacks with new ones")
+        helper.assertTrue(com.itszuvalex.femtocraft.arts.MicrostructureStore.near(helper.level, drawers.blockPos, 3).any { it.pos == vessel.blockPos.above() }, "machines and plates reach it")
         helper.succeed()
     }
 

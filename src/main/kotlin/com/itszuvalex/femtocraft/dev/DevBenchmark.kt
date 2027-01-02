@@ -107,6 +107,7 @@ object DevBenchmark {
         Section("light and crystals: 100 clusters, 4 poles", ::decoration),
         Section("progression: 50 crystallizers, 50 infusers, 25 vessels", ::progression),
         Section("100 dismantling plates at work") { level, at -> plates(level, at, true) },
+        Section("microstructure logistics: 40 chips at the port of 200 full drawers", ::microstructures),
     )
 
     /** What was sent, by what it was. */
@@ -502,6 +503,25 @@ object DevBenchmark {
         }
     }
 
+    /** The worst case: 20 chips always have something to bring and 20 look for room in a wall of drawers that has none. */
+    private fun microstructures(level: ServerLevel, at: BlockPos) {
+        val mesh = net.minecraft.resources.Identifier.fromNamespaceAndPath(com.itszuvalex.femtocraft.Femtocraft.ID, "mineral_mesh")
+        val kind = com.itszuvalex.femtocraft.logistics.MicrostructureChipKind
+        for (i in 0 until 200) level.place<com.itszuvalex.femtocraft.arts.DrawersBlockEntity>(at.offset(i % 20, 1 + i / 20, 1), ArtsContent.DRAWERS.get()).tanks.forEach { it.fill(mesh, 64) }
+        for (x in 0 until 20) {
+            level.put(at.offset(x, 0, 0), LogisticsContent.CONDUIT.get())
+            level.place<com.itszuvalex.femtocraft.arts.VesselBlockEntity>(at.offset(x, 0, -1), ArtsContent.VESSEL.get()).tank.fill(mesh, 64)
+            level.put(at.offset(x, 1, 0), ArtsContent.DRAWER_PORT.get())
+            val conduit = (level.getBlockEntity(at.offset(x, 0, 0)) as ConduitBlockEntity).conduit
+            for ((face, direction) in listOf(Direction.NORTH to com.itszuvalex.femtocraft.logistics.ConnectionDirection.INPUT, Direction.UP to com.itszuvalex.femtocraft.logistics.ConnectionDirection.OUTPUT)) {
+                val chip = ItemStack(LogisticsContent.MICROSTRUCTURE_CHIP.get())
+                val d = kind.defaults(face)
+                chip.set(kind.component, d.with(settings = d.settings.copy(direction = direction)))
+                conduit.chips[face.get3DDataValue()].setSlot(0, IItemStack.of(chip))
+            }
+        }
+    }
+
     private fun logistics(level: ServerLevel, at: BlockPos) {
         comb(level, at, LogisticsContent.CONDUIT.get())
         for (i in 0 until 100) {
@@ -569,13 +589,17 @@ object DevBenchmark {
         for (i in 0 until 2) {
             val anchor = at.offset(4 + i * 16, 0, 4)
             FrameMultiblocks.LATTICE_PIT.formAt(level, anchor)
-            level.put(anchor.offset(0, 3, 0), ArtsContent.PIT_HEAD.get())
+            repeat(com.itszuvalex.femtocraft.arts.Gantry.TOP) { com.itszuvalex.femtocraft.arts.Gantry.grow(level, anchor) }
+            level.put(anchor.offset(2, 3, 2), ArtsContent.PIT_HEAD.get())
+            val clamps = com.itszuvalex.femtocraft.arts.Gantry.CLAMPS.map { level.place<com.itszuvalex.femtocraft.arts.PressureClampBlockEntity>(anchor.offset(it), ArtsContent.CLAMP.get()) }
             val pit = level.getBlockEntity(anchor) as LatticePitBlockEntity
             // One that is filled, and one that waits for what it needs.
             fun start() {
+                clamps.forEach { it.battery.setStorage(it.battery.maxStorage()) }
                 if (pit.grid() != null) return
                 check(pit.start(player, ItemStack(Items.IRON_PICKAXE))) { "the pit does not start" }
                 for ((spot, kind) in Grids.CUTTING_EDGE_SOLVED) pit.put(spot, kind)
+                pit.push(Grids.SOLVED_PUSH - com.itszuvalex.femtocraft.arts.Grid.CALM)
                 pit.fill(CATALYST_SLOT)
                 check(pit.run(i == 0)) { "the pit does not run" }
             }

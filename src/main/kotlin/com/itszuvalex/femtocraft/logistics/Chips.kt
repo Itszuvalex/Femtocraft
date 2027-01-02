@@ -467,7 +467,7 @@ class Connection<B : Any>(
  * The chip kinds and helpers for chip stacks.
  */
 object Chips {
-    @JvmField val KINDS: List<ChipKind<*>> = listOf(ItemChipKind, FluidChipKind, NaniteChipKind)
+    @JvmField val KINDS: List<ChipKind<*>> = listOf(ItemChipKind, FluidChipKind, NaniteChipKind, MicrostructureChipKind)
 
     fun isChip(stack: ItemStack): Boolean = stack.item is ChipItem
 
