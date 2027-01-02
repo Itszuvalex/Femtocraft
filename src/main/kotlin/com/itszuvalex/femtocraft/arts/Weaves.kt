@@ -20,6 +20,7 @@ import net.minecraft.world.item.component.Tool
 import net.minecraft.world.level.block.Blocks
 import net.neoforged.neoforge.common.NeoForge
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent
+import net.neoforged.neoforge.event.entity.player.PlayerEvent
 import net.neoforged.neoforge.event.tick.PlayerTickEvent
 import net.neoforged.neoforge.registries.DeferredHolder
 
@@ -93,11 +94,17 @@ object Weaves {
     @JvmField val WALL_GRIP = register(WallGripWeave)
     @JvmField val LUMINOUS_EYES = register(LuminousEyesWeave)
 
+    // AI-DESIGN: arts-grid
+    @JvmField val SWIFT_EDGE = register(SwiftEdgeWeave(femtoWeave("swift_edge"), .5f))
     @JvmField val SUPPLE_EDGE = register(SuppleEdgeWeave)
     @JvmField val CRYSTALLINE_EDGE = register(CrystallineEdgeWeave)
 
     fun init() {
         NeoForge.EVENT_BUS.addListener { event: PlayerTickEvent.Post -> tick(event.entity) }
+        NeoForge.EVENT_BUS.addListener { event: PlayerEvent.BreakSpeed ->
+            val speed = digSpeed(event.entity.mainHandItem)
+            if (speed != 1f) event.newSpeed *= speed
+        }
         NeoForge.EVENT_BUS.addListener { event: ItemTooltipEvent ->
             for (id in of(event.itemStack)) {
                 val weave = get(id) ?: continue
@@ -106,6 +113,9 @@ object Weaves {
             }
         }
     }
+
+    /** How many times faster the weaves on [stack] let it dig. */
+    fun digSpeed(stack: ItemStack): Float = 1f + of(stack).sumOf { ((get(it) as? SwiftEdgeWeave)?.bonus ?: 0f).toDouble() }.toFloat()
 
     /** Lets the weaves on everything [player] carries work for a tick. */
     fun tick(player: Player) {
@@ -123,6 +133,9 @@ object Weaves {
     }
 
 }
+
+/** Digs faster by [bonus] (.5 is half as fast again); several add up. */
+class SwiftEdgeWeave(id: Identifier, val bonus: Float) : Weave(id, EquipmentSlot.MAINHAND)
 
 /** Slowly repairs whatever it is on, while someone carries it. */
 object SelfMendingWeave : Weave(femtoWeave("self_mending"), null) {

@@ -26,20 +26,12 @@ enum class PitTexts : TranslatableEnum {
 object FemtoClientConfig {
     private val builder = ModConfigSpec.Builder()
 
-    private val IN_WORLD_INDICATORS: ModConfigSpec.BooleanValue = builder
-        .comment("Show what a nanite host sees floating in the world, such as the inside of an item on an integration bench. If false, screens show it instead.")
-        .translation("femtocraft.configuration.in_world_indicators")
-        .define("inWorldIndicators", true)
-
     private val PIT_TEXTS: ModConfigSpec.EnumValue<PitTexts> = builder
         .comment("Where to show what a nanite host looks at in a lattice pit: SCREEN (beside the crosshair), SPOT (over the spot looked at) or PIT (over the pit's far rim).")
         .translation("femtocraft.configuration.pit_texts")
         .defineEnum("pitTexts", PitTexts.SPOT)
 
     private val SPEC: ModConfigSpec = builder.build()
-
-    /** Whether the player wants to see things floating in the world (also before the config loads). */
-    fun inWorldIndicators(): Boolean = runCatching { IN_WORLD_INDICATORS.get() }.getOrDefault(true)
 
     fun pitTexts(): PitTexts = runCatching { PIT_TEXTS.get() }.getOrDefault(PitTexts.SPOT)
 

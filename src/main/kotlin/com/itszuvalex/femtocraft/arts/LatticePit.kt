@@ -2,6 +2,7 @@ package com.itszuvalex.femtocraft.arts
 
 import com.itszuvalex.femtocraft.Femtocraft
 import com.itszuvalex.femtocraft.FemtoRegistries
+import com.itszuvalex.femtocraft.archive.NaniteHost
 import com.itszuvalex.femtocraft.core.FemtoEntityBlock
 import com.itszuvalex.femtocraft.core.FemtoNetwork
 import com.itszuvalex.femtocraft.core.FemtoParticles
@@ -12,6 +13,7 @@ import com.itszuvalex.femtocraft.industry.FrameMultiblocks
 import com.itszuvalex.itszulib.api.adapters.ILevel
 import com.itszuvalex.itszulib.api.multiblock.IMultiblockState
 import com.itszuvalex.itszulib.api.utility.NBTSerializationScope
+import com.itszuvalex.itszulib.research.TechTree
 import com.mojang.serialization.Codec
 import net.minecraft.ChatFormatting
 import net.minecraft.core.BlockPos
@@ -53,6 +55,8 @@ import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.Vec3
 import net.minecraft.world.phys.shapes.CollisionContext
 import net.minecraft.world.phys.shapes.VoxelShape
+import net.neoforged.neoforge.common.NeoForge
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent
 import net.neoforged.neoforge.registries.DeferredHolder
 import java.util.function.Consumer
 
@@ -216,7 +220,7 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
     fun start(player: ServerPlayer, stack: ItemStack): Boolean {
         val grid = Grids.of(stack) ?: return false
         val state = state() ?: return false
-        if (!part.isFormed || state.grid != null || !Lattices.mayOpen(player)) return false
+        if (!part.isFormed || state.grid != null || !PitHands.mayUse(player)) return false
         if (grid.nodes.values.none { isNew(it, stack) }) {
             player.sendOverlayMessage(Component.translatable("message.femtocraft.pit.complete", stack.hoverName))
             return false
@@ -558,8 +562,29 @@ enum class PitAction { PUT, TAKE, PRESS, RUN, CLEAR, PUSH, STOP }
 
 /** Works on pits for players who click in them (`client/WorldPit`); the server checks everything again. */
 object PitHands {
-    fun init() = FemtoNetwork.toServer(PitPayload.TYPE, PitPayload.STREAM_CODEC) { payload, context ->
-        (context.player() as? ServerPlayer)?.let { act(it, payload.pos, payload.action, payload.spot) }
+    /** How far a player may be from the middle of a pit, in blocks. */
+    const val REACH = 6.5
+    private val TECHNOLOGY = Identifier.fromNamespaceAndPath(Femtocraft.ID, "nanite_arts")
+
+    fun init() {
+        FemtoNetwork.toServer(PitPayload.TYPE, PitPayload.STREAM_CODEC) { payload, context ->
+            (context.player() as? ServerPlayer)?.let { act(it, payload.pos, payload.action, payload.spot) }
+        }
+        NeoForge.EVENT_BUS.addListener { event: ItemTooltipEvent ->
+            if (Grids.of(event.itemStack) != null && event.entity?.let { NaniteHost.isHost(it) && TechTree.isResearched(it, TECHNOLOGY) } == true)
+                event.toolTip.add(Component.translatable("pit.femtocraft.hint").withStyle(ChatFormatting.DARK_AQUA))
+        }
+    }
+
+    /** Whether [player] may work on pits; tells them why not. */
+    fun mayUse(player: Player): Boolean {
+        val why = when {
+            !NaniteHost.isHost(player) -> "message.femtocraft.pit.not_host"
+            !TechTree.isResearched(player, TECHNOLOGY) -> "message.femtocraft.pit.unknown"
+            else -> return true
+        }
+        player.sendOverlayMessage(Component.translatable(why))
+        return false
     }
 
     /** @return Whether anything came of it. */
@@ -567,7 +592,7 @@ object PitHands {
         val level = player.level()
         if (player.isSpectator || !level.isLoaded(pos) || !level.mayInteract(player, pos)) return false
         val pit = level.getBlockEntity(pos) as? LatticePitBlockEntity ?: return false
-        if (pit.grid() == null || player.eyePosition.distanceToSqr(pit.center()) > BenchHands.REACH * BenchHands.REACH || !Lattices.mayOpen(player)) return false
+        if (pit.grid() == null || player.eyePosition.distanceToSqr(pit.center()) > REACH * REACH || !mayUse(player)) return false
         return when (action) {
             PitAction.PUT -> pit.put(player, spot)
             PitAction.TAKE -> pit.take(player, spot)

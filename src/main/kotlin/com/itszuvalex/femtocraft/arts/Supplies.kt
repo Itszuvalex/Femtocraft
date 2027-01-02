@@ -63,7 +63,7 @@ class NaniteStore(val pos: BlockPos, val tanks: List<INaniteTank>) {
     }
 }
 
-/** What an integration bench can draw on: the vessels, drawer ports and nanite ports around it. Good for the tick it was looked up in. */
+/** What a lattice pit can draw on: the vessels, drawer ports and nanite ports around it. Good for the tick it was looked up in. */
 class Supply(private val stores: List<MicrostructureStore>, private val nanites: List<NaniteStore>) {
     val available: Materials get() = Materials(
         // Each tank once, also when two ports reach it.
@@ -92,17 +92,6 @@ class Supply(private val stores: List<MicrostructureStore>, private val nanites:
         return true
     }
 
-    /**
-     * Takes [amount] nanites to hold an item open, shown flowing [to] it: any kind, always from the one there is most of, so that rare ones
-     * last. The one place that says what holding costs. @return Whether there were enough; if not, nothing is taken.
-     */
-    // AI-DESIGN: arts-lattice
-    fun hold(level: ServerLevel, amount: Int, to: Vec3): Boolean {
-        if (!canHold(available, amount)) return false
-        repeat(amount) { take(level, Materials(nanites = mapOf(available.nanites.maxBy { it.value }.key to 1)), to) }
-        return true
-    }
-
     /** Shows [cost] flowing [to] where it is used from wherever there is some, without taking any. */
     fun show(level: ServerLevel, cost: Materials, to: Vec3) {
         val microstructures = Microstructures.REGISTRY.of(level.registryAccess())
@@ -113,9 +102,6 @@ class Supply(private val stores: List<MicrostructureStore>, private val nanites:
     }
 
     companion object {
-        /** Whether [available] is enough to hold an item open for [amount]. */
-        fun canHold(available: Materials, amount: Int): Boolean = available.nanites.values.sum() >= amount
-
         /** Where there is something to draw on within [radius] blocks of [center], the nearest first: to keep for a while, as looking through that many blocks takes time. */
         fun sites(level: Level, center: BlockPos, radius: Int): List<BlockPos> =
             BlockPos.betweenClosed(center.offset(-radius, -radius, -radius), center.offset(radius, radius, radius)).mapNotNull { pos ->
@@ -126,16 +112,10 @@ class Supply(private val stores: List<MicrostructureStore>, private val nanites:
         fun at(level: Level, sites: List<BlockPos>): Supply = sites.filter(level::isLoaded).let { there ->
             Supply(there.mapNotNull { MicrostructureStore.at(level, it, level.getBlockState(it)) }, there.filter { level.getBlockState(it).`is`(ArtsContent.NANITE_PORT) }.map { NaniteStore.at(level, it) })
         }
-
-        /** What is within [radius] blocks of [center] in every direction. */
-        fun near(level: Level, center: BlockPos, radius: Int): Supply = Supply(
-            MicrostructureStore.near(level, center, radius),
-            BlockPos.betweenClosed(center.offset(-radius, -radius, -radius), center.offset(radius, radius, radius))
-                .mapNotNull { if (level.isLoaded(it) && level.getBlockState(it).`is`(ArtsContent.NANITE_PORT)) NaniteStore.at(level, it) else null }.sortedBy { it.pos.distSqr(center) })
     }
 }
 
-/** Lets integration benches nearby draw nanites from the tanks and hives that touch it (DECISIONS D30). A click says what is in them. */
+/** Lets lattice pits nearby draw nanites from the tanks and hives that touch it (DECISIONS D30). A click says what is in them. */
 class NanitePortBlock(properties: BlockBehaviour.Properties) : Block(properties) {
     override fun useWithoutItem(state: BlockState, level: Level, pos: BlockPos, player: Player, hitResult: BlockHitResult): InteractionResult {
         if (level !is ServerLevel) return InteractionResult.SUCCESS

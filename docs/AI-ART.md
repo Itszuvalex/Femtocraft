@@ -26,7 +26,6 @@ files differ.
 | `item/hive_core_shell.png` | Hive Core Shell, Hive Core | Glyph: a metal ring around a hollow |
 | `item/itemwrench.png` | Wrench | A grey border, nothing else |
 | `models/block/atmospheric_arcing_horn.json` (a model, no PNG; `arcing_horn()` in `tools/gen_assets.py`) | Atmospheric Arcing Horn | Four rods leaning out from a stub, in the capacitor's and coil's textures. The maintainer dislikes the shape and the name (2026-12-31) |
-| `models/block/integration_bench*.json` (models, no PNG; `integration_bench` in `tools/gen_assets.py`) | Integration Bench | A black table over nine blocks in nanoweave and substrate textures, amethyst studs and plate |
 | the core of `models/block/obj/nanite_hive.obj` and `swarm_cluster.obj` (models, no PNG; `hive_core` in `tools/gen_obj.py`) | Nanite Hive, Nanite Swarm | Eight cells around a light, in place of v3's ball (DECISIONS D34). The frame and the textures are original |
 | `models/block/obj/germination_chamber.obj` (a model, no PNG; `chamber` in `tools/gen_obj.py`) | Germination Chamber | v3's six-sided chamber squared off, with posts (DECISIONS D34). The textures are cut from the original |
 | `models/block/obj/crystal_mount.obj` (a model, no PNG; `crystal_mount` in `tools/gen_obj.py`) | Crystal Mount | Claws and a stepped crystal in place of v3's grips and gem (DECISIONS D34). The plates and the texture are original |

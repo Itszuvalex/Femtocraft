@@ -81,7 +81,7 @@ Four more folders of JSON files, in the format of Femtocraft's own (`data/femtoc
 
 Items in the tag `femtocraft:takes_cutting_edge` can be made into a Cutting Edge in a lattice pit; for pickaxes about as good as iron, which it is from then on.
 
-Blocks in the tag `femtocraft:steadies_integration` near an integration table lower its risk; near an integration bench they help to hold an open item. A mod's own weaves (what a woven
+Blocks in the tag `femtocraft:steadies_integration` near an integration table lower its risk. A mod's own weaves (what a woven
 item does) are code: `Weaves.register`.
 
 ## Not open yet

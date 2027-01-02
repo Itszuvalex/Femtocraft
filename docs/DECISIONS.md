@@ -913,36 +913,22 @@ Microstructures an integration has no use for never add to its risk, in drawers 
 
 - The integration step needs raw nanites too, from a tank or port, besides those the basin uses.
 
-Built for that (`arts/Supplies.kt`): every node costs microstructures and nanites (`LatticeNode.cost`), drawn from vessels, drawer ports and
-Nanite Ports within 4 blocks of the bench (`Supply`). A nanite port reaches the nanite tanks and hives that touch it. What hosts carry does not
-count, but each node also takes one Archive nanite of the player who adds it. Free in creative mode.
+Built for that (`arts/Supplies.kt`): what the pit uses is drawn from vessels, drawer ports and Nanite Ports nearby (`Supply`). A nanite port reaches the nanite
+tanks and hives that touch it. What hosts carry does not count. Free in creative mode.
 
 - The puzzle shows in the world, not only on a screen; for now to every nanite host, later to those with changed eyes.
 
-Built for that (`client/WorldLattice`, `arts/BenchHands`): the open item's nodes float over the bench on a pane that turns to each viewer. Looking at
-a node tells about it, using it adds it; using the item opens it, sneaking closes and takes it. The server checks each click again. The client setting
-`inWorldIndicators` turns it off, and the screen stays: using the bench itself while the item is open shows it.
-
 - Adding a node must not be click and done: its materials are drawn over time, visibly come over, and only then does it lock in.
-
-Built for that (`Infusion`, `Lattice.infuse`): one thing every 8 ticks, all kinds evenly. If something runs out the node waits. This replaces the
-three seconds each node took to settle: haste is now picking a node while others are still being drawn in, which leaves heat, and a fourth at
-once shatters the item. Closing loses what is only partly in and leaves its heat. Taking the open item off keeps it, but heats it up (below).
 
 - Next: an item must not stay open for free. Looking is fine, but holding it open drains something (power, heat); progress and
   additions to the table let weaker items be held open, while later items have a time limit.
 
-Built for that (`Holding`, `Lattice.upkeep`, `Lattice.hold`): from the first node picked, every 10 s the bench takes one nanite of the most plentiful
-kind from the ports, and one more for every three nodes. Without them the item gains a heat each time and closes itself as it is after the fifth in a row.
-Every two blocks of `femtocraft:steadies_integration` near the bench spare one nanite, down to none. Taking it off unfinished leaves one heat, or it
-would be a free pause. OPEN: nanites or power (`Supply.hold` is the one place to change), and the time limit of later items, which have no trees yet.
+The first draft of these was the Integration Bench, a 3x3x1 multiblock on which a pickaxe was opened and worked through a tree of nodes that added heat and tension.
+It is removed (maintainer, 2027-01-02), since the pit below replaces it: with it went the node tree, flaws, holding an item open, the keen edge and the setting
+`inWorldIndicators`. Placed benches disappear from older worlds with what lay on them. Pickaxes made or left open on one still load and work as pickaxes, with the weaves that
+still exist; the component `femtocraft:lattice` stays registered only for them (`ArtsContent.RETIRED_LATTICE`).
 
-First draft built (`Lattices`, AI-DESIGN `arts-lattice`): one hand-placed tree for every pickaxe, on the screen of the
-integration bench (`IntegrationBench.kt`, nine frames; anyone can put an item on it or take it off, also while it is open). Abilities add heat and
-tension, supports hold them, seven nodes fit and none come out. Each takes 3 s to settle: adding sooner leaves heat for good,
-and adding while three settle shatters the item. Unheld heat burns the digger, unheld tension damages the item and wears
-it faster; a closed item can be opened again. The one-block table, stands and vessels stay until
-everything they make has a tree, and have crafting recipes.
+The integration table, stands and vessels stay until everything they make has another way, and have crafting recipes.
 The pit (maintainer, 2027-01-01): picking a path through a tree "just doesn't feel right", and heat and tension were placeholders, so the tree is not built on.
 
 - Instead a grid to place pieces in, with nodes in it that wake by connecting to them, so that one grid can be solved in different ways. Larger

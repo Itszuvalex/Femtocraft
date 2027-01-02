@@ -1,7 +1,7 @@
 package com.itszuvalex.femtocraft.client
 
 import com.itszuvalex.femtocraft.archive.NaniteHost
-import com.itszuvalex.femtocraft.arts.BenchHands
+import com.itszuvalex.femtocraft.arts.PitHands
 import com.itszuvalex.femtocraft.arts.Gantry
 import com.itszuvalex.femtocraft.arts.Grid
 import com.itszuvalex.femtocraft.arts.GridState
@@ -148,7 +148,7 @@ object WorldPit {
         val look = player.getViewVector(partialTicks)
         val hit = Minecraft.getInstance().hitResult
         // Blocks in between are in the way, the floor itself and its rim are not.
-        val far = if (hit == null || hit.type == HitResult.Type.MISS) BenchHands.REACH else minOf(BenchHands.REACH, hit.location.subtract(corner(pit)).distanceTo(eye) + .15)
+        val far = if (hit == null || hit.type == HitResult.Type.MISS) PitHands.REACH else minOf(PitHands.REACH, hit.location.subtract(corner(pit)).distanceTo(eye) + .15)
         val step = LatticePitBlockEntity.WIDTH / grid.size
         val end = eye.add(look.scale(far))
         val blocks = (state.pieces.filterValues { !it.fused }.keys + state.run?.let { it.chance?.risen ?: it.missing(state.pieces).keys }.orEmpty() + grid.core + grid.nodes.keys + grid.inclusions).mapNotNull { at ->

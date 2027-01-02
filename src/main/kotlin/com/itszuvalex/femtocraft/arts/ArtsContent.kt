@@ -29,7 +29,6 @@ object ArtsContent {
     @JvmField val NANITE_PORT = R.BLOCKS.registerBlock("nanite_port", ::NanitePortBlock, UnaryOperator { it.strength(1.5f).sound(SoundType.METAL).noOcclusion() })
     @JvmField val STAND = R.BLOCKS.registerBlock("catalyst_stand", ::CatalystStandBlock, UnaryOperator { it.strength(1f).sound(SoundType.STONE).noOcclusion() })
     @JvmField val TABLE = R.BLOCKS.registerBlock("integration_table", ::IntegrationTableBlock, UnaryOperator { it.strength(2.5f).sound(SoundType.WOOD).noOcclusion() })
-    @JvmField val BENCH = R.BLOCKS.registerBlock("integration_bench", ::IntegrationBenchBlock, UnaryOperator { it.strength(2f).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion() })
     @JvmField val PIT = R.BLOCKS.registerBlock("lattice_pit", ::LatticePitBlock, UnaryOperator { it.strength(2f).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion() })
     /** What stands over a lattice pit ([Gantry]), what fills its pieces from there ([PitHead]), what makes one of those faster, and what lets the pit hold more pressure. */
     @JvmField val GANTRY = R.BLOCKS.registerBlock("lattice_gantry", ::GantryBlock, UnaryOperator { it.strength(2f).sound(SoundType.METAL).noOcclusion().pushReaction(PushReaction.BLOCK) })
@@ -76,14 +75,15 @@ object ArtsContent {
     @JvmField val TABLE_BE = R.blockEntity("integration_table", ::IntegrationTableBlockEntity, TABLE::get)
     @JvmField val TABLE_MENU = R.blockMenu<IntegrationTableBlockEntity, IntegrationTableMenu>("integration_table", ::IntegrationTableMenu)
 
-    @JvmField val BENCH_BE = R.blockEntity("integration_bench", ::IntegrationBenchBlockEntity, BENCH::get)
-    @JvmField val LATTICE_MENU = R.blockMenu<IntegrationBenchBlockEntity, LatticeMenu>("integration_bench", ::LatticeMenu)
 
     @JvmField val CLAMP_BE = R.blockEntity("pressure_clamp", ::PressureClampBlockEntity, CLAMP::get)
     @JvmField val PIT_BE = R.blockEntity("lattice_pit", ::LatticePitBlockEntity, PIT::get)
 
     /** Blocks that steady an integration table nearby ([Stability]). */
     @JvmField val STEADIES: TagKey<Block> = TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(Femtocraft.ID, "steadies_integration"))
+
+    /** What pickaxes opened on the retired integration bench still carry (DECISIONS D30): known, so that they load, and otherwise ignored. */
+    @JvmField val RETIRED_LATTICE = R.DATA_COMPONENTS.registerComponentType("lattice") { b -> b.persistent(net.minecraft.util.Unit.CODEC).networkSynchronized(net.minecraft.util.Unit.STREAM_CODEC) }
 
     fun init(modBus: IEventBus) {
         // What worlds from before D38 call the plate.
@@ -96,9 +96,7 @@ object ArtsContent {
         Integrations.REGISTRY.register(modBus, "Integrations")
         CapillaryBucketItem.FLUID
         Weaves.init()
-        Lattices.init()
         MachineCores.init()
-        BenchHands.init()
         PitHands.init()
         Conversions.init()
         modBus.addListener { event: RegisterCapabilitiesEvent ->

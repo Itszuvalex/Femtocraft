@@ -15,29 +15,20 @@ import com.itszuvalex.femtocraft.arts.Conversions
 import com.itszuvalex.femtocraft.arts.Dissolutions
 import com.itszuvalex.femtocraft.arts.FragMicrostructureTank
 import com.itszuvalex.femtocraft.arts.Integration
-import com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity
 import com.itszuvalex.femtocraft.arts.IntegrationTableBlockEntity
-import com.itszuvalex.femtocraft.arts.Added
 import com.itszuvalex.femtocraft.arts.Integrations
 import com.itszuvalex.femtocraft.arts.GridState
 import com.itszuvalex.femtocraft.arts.Grids
-import com.itszuvalex.femtocraft.arts.Lattice
 import com.itszuvalex.femtocraft.arts.LatticePitBlock
 import com.itszuvalex.femtocraft.arts.LatticePitBlockEntity
 import com.itszuvalex.femtocraft.arts.PieceKind
 import com.itszuvalex.femtocraft.arts.PitAction
 import com.itszuvalex.femtocraft.arts.PitHands
-import com.itszuvalex.femtocraft.arts.LatticeState
-import com.itszuvalex.femtocraft.arts.Lattices
-import com.itszuvalex.femtocraft.arts.Strain
 import com.itszuvalex.femtocraft.arts.Microstructures
 import com.itszuvalex.femtocraft.arts.DismantlingPlateBlockEntity
 import com.itszuvalex.femtocraft.arts.SelfMendingWeave
 import com.itszuvalex.femtocraft.arts.TableStatus
 import com.itszuvalex.femtocraft.arts.VesselBlockEntity
-import com.itszuvalex.femtocraft.arts.BenchAction
-import com.itszuvalex.femtocraft.arts.BenchHands
-import com.itszuvalex.femtocraft.arts.BenchPayload
 import com.itszuvalex.femtocraft.arts.DrawersBlock
 import com.itszuvalex.femtocraft.arts.FragDrawers
 import com.itszuvalex.femtocraft.logistics.LogisticsContent
@@ -89,7 +80,6 @@ import java.util.UUID
 /** Game tests for the nanite arts (DECISIONS D30): their data, touch conversions, the plate, vessels, the integration table and what it makes. Stepped by hand. */
 object ArtsGameTests {
     private val AT = BlockPos(4, 1, 4)
-    private val BENCH = BlockPos(4, 1, 3)
     private fun id(path: String) = Identifier.fromNamespaceAndPath(Femtocraft.ID, path)
     private val ARTS = id("nanite_arts")
 
@@ -129,12 +119,7 @@ object ArtsGameTests {
         DevGameTests.test("lattice_pit_head", body = ::pitHead)
         DevGameTests.test("lattice_pit_again", body = ::pitAgain)
         DevGameTests.test("lattice_pit_gamble", body = ::pitGamble)
-        DevGameTests.test("integration_bench_holds_an_item", body = ::benchHolds)
-        DevGameTests.test("pickaxe_is_opened_worked_on_and_closed", body = ::lattice)
-        DevGameTests.test("rushing_a_lattice_leaves_flaws_then_shatters_it", body = ::rushes)
-        DevGameTests.test("bench_draws_on_ports", body = ::benchDraws)
-        DevGameTests.test("holding_an_item_open_takes_nanites", body = ::benchHoldsOpen)
-        DevGameTests.test("bench_is_worked_by_hand_in_reach", body = ::benchByHand)
+        DevGameTests.test("pickaxe_from_the_retired_bench_still_loads", body = ::retiredPickaxe)
         DevGameTests.test("self_mending_item_repairs_itself", body = ::mends)
         DevGameTests.test("capillary_bucket_fills_and_pours", body = ::bucket)
         DevGameTests.test("wary_lantern_warns_of_monsters", body = ::lantern)
@@ -183,7 +168,7 @@ object ArtsGameTests {
             if (id !in used) problems += "$id: nothing is made of it"
             if (m.displayName(id).string == com.itszuvalex.femtocraft.arts.Microstructure.translationKey(id)) problems += "$id: no name"
         }
-        for (weave in Weaves.ids()) if (Integrations.REGISTRY.of(access).all.values.none { it.weave.orElse(null) == weave } && Lattices.PICKAXE.nodes.values.none { it.weave == weave } && weave !in Grids.weaves) problems += "$weave: nothing weaves it"
+        for (weave in Weaves.ids()) if (Integrations.REGISTRY.of(access).all.values.none { it.weave.orElse(null) == weave } && weave !in Grids.weaves) problems += "$weave: nothing weaves it"
         helper.assertValueEqual(problems, emptyList<String>(), "problems")
         helper.succeed()
     }
@@ -766,26 +751,6 @@ object ArtsGameTests {
         helper.succeed()
     }
 
-    private fun bench(helper: GameTestHelper, stack: ItemStack): IntegrationBenchBlockEntity {
-        FrameMultiblocks.INTEGRATION_BENCH.formAt(helper.level, helper.absolutePos(BENCH))
-        // Not the home block: every block of it is the bench.
-        return helper.getBlockEntity(BENCH.offset(2, 0, 1), IntegrationBenchBlockEntity::class.java).also { it.set(stack) }
-    }
-
-    /** Drawers with [each] of everything and nanites of three kinds, behind ports a bench reaches. */
-    private fun stockBench(helper: GameTestHelper, each: Int = 64): Pair<List<DrawersBlockEntity>, List<NaniteRepositoryBlockEntity>> {
-        val kinds = Microstructures.REGISTRY.of(helper.level.registryAccess()).all.keys.toList()
-        val drawers = (1..3).map { helper.place<DrawersBlockEntity>(BlockPos(1, 1, 5 + it), ArtsContent.DRAWERS.get()) }
-        kinds.forEachIndexed { i, kind -> drawers[i / 4].tanks[i % 4].fill(kind, each) }
-        helper.setBlock(BlockPos(1, 2, 8), ArtsContent.DRAWER_PORT.get())
-        val port = BlockPos(6, 1, 7)
-        helper.setBlock(port, ArtsContent.NANITE_PORT.get())
-        val tanks = mapOf("Industry" to port.above(), "Growth" to port.east(), "Energy" to port.south()).map { (archetype, at) ->
-            helper.place<NaniteRepositoryBlockEntity>(at, LogisticsContent.NANITE_REPOSITORY.get()).also { it.naniteTank.fill(NaniteStack(archetype, 50), true) }
-        }
-        return drawers to tanks
-    }
-
     private val PIT = BlockPos(3, 1, 0)
 
     private val HEAD = PIT.offset(2, 3, 2)
@@ -881,7 +846,7 @@ object ArtsGameTests {
         val pick = items(helper).single()
         helper.assertValueEqual(Weaves.of(pick).toSet(), Grids.CUTTING_EDGE.nodes.values.mapNotNull { it.weave }.toSet(), "what it gives")
         val plain = ItemStack(Items.IRON_PICKAXE)
-        helper.assertTrue(pick.`is`(ArtsContent.CUTTING_EDGE.get()) && pick.`is`(net.minecraft.tags.ItemTags.PICKAXES) && pick.maxDamage == 2 * plain.maxDamage && Lattices.digSpeed(pick) == 1.5f, "a cutting edge, which lasts longer and digs faster")
+        helper.assertTrue(pick.`is`(ArtsContent.CUTTING_EDGE.get()) && pick.`is`(net.minecraft.tags.ItemTags.PICKAXES) && pick.maxDamage == 2 * plain.maxDamage && Weaves.digSpeed(pick) == 1.5f, "a cutting edge, which lasts longer and digs faster")
         for ((block, mines) in listOf(Blocks.OBSIDIAN to true, Blocks.STONE to true, Blocks.DIAMOND_ORE to true, Blocks.OAK_LOG to false)) {
             helper.assertValueEqual(pick.isCorrectToolForDrops(block.defaultBlockState()), mines, "mines $block")
             helper.assertValueEqual(pick.getDestroySpeed(block.defaultBlockState()), plain.getDestroySpeed(block.defaultBlockState()), "its own speed on $block")
@@ -1094,228 +1059,22 @@ object ArtsGameTests {
         helper.succeed()
     }
 
-    /** What clicks in the world ask for, which the server checks again. */
-    private fun benchByHand(helper: GameTestHelper) {
-        val (player, team) = host(helper)
-        TechTree.unlock(helper.level.server, team, ARTS)
-        val bench = bench(helper, ItemStack(Items.IRON_PICKAXE))
-        stockBench(helper)
-        val home = helper.absolutePos(BENCH)
-        val veins = id("copper_veins")
-        fun act(action: BenchAction, node: Identifier = BenchPayload.NO_NODE) = BenchHands.act(player, home, action, node)
-        helper.assertFalse(act(BenchAction.ADD, veins), "not while it is closed")
-        val near = player.position()
-        player.snapTo(near.add(0.0, 0.0, 12.0))
-        helper.assertFalse(act(BenchAction.OPEN), "out of reach")
-        player.snapTo(near)
-        helper.assertTrue(act(BenchAction.OPEN) && Lattices.state(bench.stack()).open, "it opens")
-        helper.assertValueEqual(bench.home()!!.available.nanites["Industry"] ?: 0, 50, "what clients are told there is")
-        helper.assertFalse(act(BenchAction.ADD, id("nonsense")), "unknown node")
-        helper.assertTrue(act(BenchAction.ADD, veins), "a node goes in")
-        infuse(bench)
-        helper.assertTrue(act(BenchAction.CLOSE), "it closes")
-        helper.assertTrue(bench.stack().isEmpty && Lattices.state(player.mainHandItem).nodes == listOf(veins), "into the hand")
-        helper.assertFalse(act(BenchAction.TAKE), "nothing left")
-        leave(helper, player)
-        helper.succeed()
-    }
-
-    private fun benchDraws(helper: GameTestHelper) {
-        val (player, team) = host(helper)
-        TechTree.unlock(helper.level.server, team, ARTS)
-        val bench = bench(helper, ItemStack(Items.IRON_PICKAXE))
-        bench.open(player)
-        give(player, "Industry", 10)
-        val veins = id("copper_veins")
-        val own = NaniteHost.archiveNanites(player)
-        helper.assertValueEqual(bench.add(player, veins), Added.NOT_POSSIBLE, "with nothing around, whatever the host carries")
-        val (drawers, tanks) = stockBench(helper, 10)
-        val industry = tanks[0].naniteTank
-        industry.drain(NaniteStack("Industry", 49), true)
-        helper.assertValueEqual(bench.add(player, veins), Added.NOT_POSSIBLE, "a nanite short")
-        helper.assertValueEqual(DrawersBlockEntity.contents(drawers)[id("conductive_filaments")]!!, 10, "nothing is taken then")
-        helper.assertValueEqual(NaniteHost.archiveNanites(player), own, "nor from the host")
-        industry.fill(NaniteStack("Industry", 4), true)
-        val cost = Lattices.PICKAXE.nodes.getValue(veins).cost
-        helper.assertValueEqual(bench.add(player, veins), Added.STEADY, "with all of it")
-        val filaments = id("conductive_filaments")
-        fun left() = industry.amount to (DrawersBlockEntity.contents(drawers)[filaments] ?: 0)
-        fun got() = Lattices.state(bench.stack()).infusing.single().got.total
-        helper.assertValueEqual(left(), 5 to 10, "picking it takes nothing yet")
-        helper.assertTrue(bench.infuse() && bench.infuse(), "it comes bit by bit")
-        helper.assertValueEqual(left().first + left().second to got(), 13 to 2, "one at a time")
-        helper.assertTrue(Lattices.state(bench.stack()).nodes.isEmpty(), "not in before all of it is")
-        // Runs dry and goes on.
-        val rest = industry.drain(NaniteStack("Industry", 50), true).amount
-        infuse(bench)
-        helper.assertTrue(Lattices.state(bench.stack()).nodes.isEmpty() && got() < cost.total && !bench.infuse(), "it waits for what is missing")
-        industry.fill(NaniteStack("Industry", rest), true)
-        infuse(bench)
-        helper.assertTrue(Lattices.state(bench.stack()).let { it.nodes == listOf(veins) && it.infusing.isEmpty() }, "then it locks in")
-        helper.assertValueEqual(industry.amount, 5 - cost.nanites.getValue("Industry"), "nanites left")
-        helper.assertValueEqual(DrawersBlockEntity.contents(drawers)[id("conductive_filaments")]!!, 10 - cost.microstructures.getValue(id("conductive_filaments")), "filaments left")
-        infuse(bench)
-        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack(Items.STICK))
-        helper.assertTrue(com.itszuvalex.femtocraft.arts.LatticeMenu(1, player.inventory, bench).handleAction(player, com.itszuvalex.femtocraft.arts.LatticeMenu.ACTION_CLOSE, 0), "it closes")
-        helper.assertTrue(bench.stack().isEmpty && player.inventory.contains { it.`is`(Items.IRON_PICKAXE) && Lattices.state(it).nodes == listOf(veins) && !Lattices.state(it).open }, "closing hands it over")
-        leave(helper, player)
-        helper.succeed()
-    }
-
-    /** Looking is free; from the first node on it takes nanites, then heats up and closes itself. */
-    private fun benchHoldsOpen(helper: GameTestHelper) {
-        val (player, team) = host(helper)
-        TechTree.unlock(helper.level.server, team, ARTS)
-        val bench = bench(helper, ItemStack(Items.IRON_PICKAXE))
-        val tanks = stockBench(helper).second.map { it.naniteTank }
-        fun held() = tanks.sumOf { it.amount }
-        fun state() = Lattices.state(bench.stack())
-        bench.open(player)
-        val all = held()
-        helper.assertTrue(!bench.hold() && held() == all, "looking is free")
-        val veins = id("copper_veins")
-        bench.add(player, veins)
-        infuse(bench)
-        val before = held()
-        bench.hold()
-        helper.assertValueEqual(held(), before - 1, "one nanite holds it")
-        helper.assertValueEqual(tanks[0].amount, 48, "of the kind there is most of")
-        helper.assertValueEqual(state().rushed, 0, "heat while it is held")
-        val steady = BlockPos(0, 1, 5)
-        repeat(2) { helper.setBlock(steady.above(it), Blocks.AMETHYST_CLUSTER) }
-        bench.hold()
-        helper.assertValueEqual(held(), before - 1, "crystals nearby hold it alone")
-        repeat(2) { helper.setBlock(steady.above(it), Blocks.AIR) }
-        for (tank in tanks) for (stack in tank.contents().toList()) tank.drain(stack, true)
-        helper.assertTrue(bench.hold() && state().open && state().rushed == 1, "heat without nanites")
-        tanks[1].fill(NaniteStack("Growth", 1), true)
-        bench.hold()
-        helper.assertTrue(state().rushed == 1 && state().holding?.starved == 0, "saved in time")
-        // Leaving the bench is no way to pause for free.
-        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY)
-        bench.take(player)
-        helper.assertValueEqual(Lattices.state(player.mainHandItem).rushed, 2, "heat after letting go")
-        bench.set(player.mainHandItem.copy())
-        repeat(Lattice.STARVES_AT) { helper.assertTrue(bench.hold(), "it starves") }
-        helper.assertTrue(!state().open && state().nodes == listOf(veins) && !bench.hold(), "it closed itself")
-        helper.assertValueEqual(Lattices.flaw(bench.stack(), Strain.HEAT), 2 + Lattice.STARVES_AT - 2, "flaw left")
-        bench.open(player)
-        helper.assertTrue(!bench.hold() && state().rushed == 2 + Lattice.STARVES_AT, "looking into it again is free")
-        leave(helper, player)
-        helper.succeed()
-    }
-
-    /** Draws in all that has been picked for the item on [bench], as far as it comes. */
-    private fun infuse(bench: IntegrationBenchBlockEntity) {
-        repeat(200) { if (!bench.infuse()) return }
-    }
-
-    private fun use(helper: GameTestHelper, player: ServerPlayer, at: BlockPos): InteractionResult {
-        val pos = helper.absolutePos(at)
-        val hit = BlockHitResult(pos.center, Direction.UP, pos, false)
-        val state = helper.level.getBlockState(pos)
-        val result = state.useItemOn(player.mainHandItem, helper.level, player, InteractionHand.MAIN_HAND, hit)
-        return if (result === InteractionResult.TRY_WITH_EMPTY_HAND) state.useWithoutItem(helper.level, player, hit) else result
-    }
-
-    private fun benchHolds(helper: GameTestHelper) {
-        val (player, _) = host(helper)
-        val bench = bench(helper, ItemStack.EMPTY)
-        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack(Items.IRON_SHOVEL))
-        use(helper, player, BENCH)
-        helper.assertTrue(bench.stack().isEmpty && player.mainHandItem.`is`(Items.IRON_SHOVEL), "a shovel has no lattice yet")
-        val pick = ItemStack(Items.IRON_PICKAXE).also { it.damageValue = 5 }
-        player.setItemInHand(InteractionHand.MAIN_HAND, pick.copy())
-        use(helper, player, BENCH.offset(1, 0, 2))
-        helper.assertTrue(player.mainHandItem.isEmpty && ItemStack.matches(bench.stack(), pick), "the pickaxe lies on it")
-        player.isShiftKeyDown = true
-        use(helper, player, BENCH)
-        helper.assertTrue(bench.stack().isEmpty && ItemStack.matches(player.mainHandItem, pick), "and comes back")
-        bench.set(pick.copy())
-        helper.level.destroyBlock(helper.absolutePos(BENCH.offset(1, 0, 1)), false)
-        helper.assertBlockPresent(Blocks.AIR, BENCH)
-        val dropped = helper.level.getEntitiesOfClass(ItemEntity::class.java, net.minecraft.world.phys.AABB(helper.absolutePos(BENCH)).inflate(4.0)).map { it.item }
-        helper.assertTrue(dropped.count { ItemStack.matches(it, pick) } == 1, "breaking it drops the pickaxe: $dropped")
-        leave(helper, player)
-        helper.succeed()
-    }
-
-    private fun lattice(helper: GameTestHelper) {
-        val (player, team) = host(helper)
-        val bench = bench(helper, ItemStack(Items.IRON_PICKAXE))
-        stockBench(helper)
-        helper.assertFalse(bench.open(player), "nobody opens one without the technology")
-        TechTree.unlock(helper.level.server, team, ARTS)
-        helper.assertTrue(bench.open(player), "the pickaxe opens")
-        helper.assertValueEqual(Lattices.digSpeed(bench.stack()), 0f, "speed while open")
-        val nanites = NaniteHost.archiveNanites(player)
-        helper.assertValueEqual(bench.add(player, id("swift_edge")), Added.NOT_POSSIBLE, "without what it needs")
-        val path = listOf("copper_veins", "aligned_grain", "cooling_fins", "swift_edge")
-        for (node in path) {
-            helper.assertValueEqual(bench.add(player, id(node)), Added.STEADY, node)
-            infuse(bench)
-        }
-        helper.assertValueEqual(NaniteHost.archiveNanites(player), nanites - path.size, "nanites left")
-        helper.assertFalse(Weaves.has(bench.stack(), id("swift_edge")), "nothing works before it is closed")
-        helper.assertTrue(bench.close(player), "it closes")
-        val pick = bench.stack().copy()
-        helper.assertTrue(Weaves.has(pick, id("swift_edge")), "it has its ability")
-        helper.assertValueEqual(Lattices.digSpeed(pick), 1.5f, "speed")
-        helper.assertValueEqual(Lattices.flaw(pick, Strain.HEAT) + Lattices.flaw(pick, Strain.TENSION) + pick.damageValue, 0, "flaws and damage")
-        helper.assertValueEqual(Lattices.state(pick).nodes, path.map(::id), "the way it was made")
+    /** What the retired integration bench made, open or closed, is a pickaxe that works, with the weaves there still are. */
+    private fun retiredPickaxe(helper: GameTestHelper) {
+        val saved = """{id:"minecraft:iron_pickaxe",count:1,components:{"minecraft:damage":5,"femtocraft:weaves":["femtocraft:swift_edge","femtocraft:keen_edge"],
+            "femtocraft:lattice":{nodes:["femtocraft:copper_veins"],open:1b,rushed:2,infusing:[{node:"femtocraft:swift_edge",got:{microstructures:{},nanites:{}}}],holding:{starved:1}}}}"""
+        val ops = helper.level.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE)
+        val stack = ItemStack.CODEC.parse(ops, net.minecraft.nbt.TagParser.parseCompoundFully(saved)).getOrThrow()
+        helper.assertTrue(stack.`is`(Items.IRON_PICKAXE) && stack.damageValue == 5, "the pickaxe is there")
+        helper.assertValueEqual(Weaves.digSpeed(stack), 1.5f, "digging speed")
+        helper.assertTrue(ItemStack.matches(ItemStack.CODEC.parse(ops, ItemStack.CODEC.encodeStart(ops, stack).getOrThrow()).getOrThrow(), stack), "it can be saved again")
+        helper.assertTrue(Grids.of(stack) === Grids.CUTTING_EDGE, "the pit takes it")
+        val player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL)
         val stone = Blocks.STONE.defaultBlockState()
-        val at = helper.absolutePos(AT)
-        player.setItemInHand(InteractionHand.MAIN_HAND, pick)
-        val fast = player.getDestroySpeed(stone, at)
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack(Items.IRON_PICKAXE))
-        helper.assertValueEqual(fast, player.getDestroySpeed(stone, at) * 1.5f, "digging speed in play")
-        leave(helper, player)
-        helper.succeed()
-    }
-
-    private fun rushes(helper: GameTestHelper) {
-        val (player, team) = host(helper)
-        TechTree.unlock(helper.level.server, team, ARTS)
-        val bench = bench(helper, ItemStack(Items.IRON_PICKAXE))
-        stockBench(helper)
-        bench.open(player)
-        for (node in listOf("aligned_grain", "self_mending")) {
-            bench.add(player, id(node))
-            infuse(bench)
-        }
-        bench.close(player)
-        helper.assertValueEqual(Lattices.flaw(bench.stack(), Strain.TENSION), 1, "unheld tension")
-        val damage = (bench.stack().maxDamage * Lattices.CLOSING_DAMAGE).toInt()
-        helper.assertValueEqual(bench.stack().damageValue, damage, "it comes out damaged")
-        bench.open(player)
-        bench.close(player)
-        helper.assertValueEqual(bench.stack().damageValue, damage, "only once")
-        val used = bench.stack().copy()
-        player.setItemInHand(InteractionHand.MAIN_HAND, used)
-        // Both come by chance: dig until both have, far longer than either can reasonably take.
-        for (dig in 1..2000) {
-            if (used.damageValue > damage && player.isOnFire) break
-            Lattices.dug(player, used)
-        }
-        helper.assertTrue(used.damageValue > damage && player.isOnFire, "it wears, and burns")
-
-        bench.open(player)
-        bench.add(player, id("braced_lattice"))
-        infuse(bench)
-        bench.close(player)
-        helper.assertValueEqual(Lattices.flaw(bench.stack(), Strain.TENSION), 0, "a flaw can be mended later")
-
-        bench.set(ItemStack(Items.DIAMOND_PICKAXE))
-        give(player, "Archive", 10)
-        bench.open(player)
-        for (node in listOf("copper_veins", "aligned_grain")) {
-            bench.add(player, id(node))
-            infuse(bench)
-        }
-        val order = listOf("cooling_fins", "swift_edge", "braced_lattice", "self_mending")
-        helper.assertValueEqual(order.map { bench.add(player, id(it)) }, listOf(Added.STEADY, Added.RUSHED, Added.RUSHED, Added.SHATTERED), "rushing")
-        helper.assertTrue(bench.stack().isEmpty, "the pickaxe is gone")
-        leave(helper, player)
+        val plain = player.getDestroySpeed(stone, helper.absolutePos(AT))
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack)
+        helper.assertValueEqual(player.getDestroySpeed(stone, helper.absolutePos(AT)), plain * 1.5f, "digging speed in play")
         helper.succeed()
     }
 }
