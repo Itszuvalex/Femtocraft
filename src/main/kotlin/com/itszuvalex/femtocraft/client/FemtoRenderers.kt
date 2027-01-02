@@ -327,7 +327,7 @@ object FemtoRenderers {
     }
 
     /**
-     * Each crystal bobs on its own phase and the first one turns; each is tinted the cluster's color plus a small
+     * Each crystal bobs on its own phase (v3 turned the first one too, DECISIONS D34); each is tinted the cluster's color plus a small
      * offset of its own (v3 kept random offsets per cluster; here they come from the position, so they need no sync).
      */
     class CrystalClusterRenderer : BlockEntityRenderer<CrystalClusterBlockEntity, CrystalClusterState> {
@@ -352,7 +352,6 @@ object FemtoRenderers {
                 val height = Mth.sin((state.time + offset + pos.x + pos.y + pos.z) * .1) * .04f * dir
                 poseStack.pushPose()
                 poseStack.translate(0f, height, 0f)
-                if (i == 1) rotateAbout(poseStack, Vector3f(.5f, 0f, .5f), Vector3f(0f, 1f, 0f), state.time)
                 draw(poseStack, collector, ObjParts.clusterCrystal(i), shifted(state.color, state.seed * 31 + i), state.lightCoords)
                 poseStack.popPose()
             }
