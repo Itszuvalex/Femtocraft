@@ -1,5 +1,6 @@
 package com.itszuvalex.femtocraft.client
 
+import com.itszuvalex.femtocraft.industry.CrystallizerBlockEntity
 import com.itszuvalex.femtocraft.industry.Autocrafter
 import com.itszuvalex.femtocraft.industry.AutocrafterMenu
 import com.itszuvalex.itszulib.client.screen.ButtonAccents
@@ -20,8 +21,6 @@ import com.itszuvalex.itszulib.client.screen.SelectorList
 import com.itszuvalex.itszulib.client.screen.ThemedButton
 import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.player.Inventory
-import net.minecraft.world.level.material.Fluids
-import net.neoforged.neoforge.fluids.FluidStack
 
 class MachineScreen(menu: MachineMenu, inventory: Inventory, title: Component) : FemtoScreen<MachineMenu>(menu, inventory, title) {
     override fun addComponents() {
@@ -30,6 +29,8 @@ class MachineScreen(menu: MachineMenu, inventory: Inventory, title: Component) :
 
     override fun extractContents(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
         progress(graphics, 79, 40, 24, 6, menu.progress)
+        menu.water?.let { waterTank(graphics, it, CrystallizerBlockEntity.TANK_SIZE, mouseX, mouseY) }
+        waiting(graphics, menu.waiting, 22, 60, mouseX, mouseY)
     }
 }
 
@@ -40,10 +41,7 @@ class GerminationChamberScreen(menu: GerminationChamberMenu, inventory: Inventor
 
     override fun extractContents(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
         progress(graphics, 66, 40, 24, 6, menu.progress)
-        val water = FluidStack(Fluids.WATER, menu.water)
-        inset(graphics, 151, 17, 18, 54)
-        ScreenHelpers.fluidTank(graphics, leftPos + 152, topPos + 18, 16, 52, water, GerminationState.TANK_SIZE)
-        ScreenHelpers.tooltipIfHovered(graphics, mouseX, mouseY, leftPos + 152, topPos + 18, 16, 52, ScreenHelpers.fluidTooltip(water, GerminationState.TANK_SIZE))
+        waterTank(graphics, menu.water, GerminationState.TANK_SIZE, mouseX, mouseY)
     }
 }
 

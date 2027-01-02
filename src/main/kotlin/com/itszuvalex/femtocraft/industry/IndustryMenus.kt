@@ -1,11 +1,21 @@
 package com.itszuvalex.femtocraft.industry
 
+import net.minecraft.network.codec.StreamCodec
+import net.minecraft.network.codec.ByteBufCodecs
+import net.minecraft.network.chat.ComponentSerialization
+import net.minecraft.network.chat.Component
+import net.minecraft.network.RegistryFriendlyByteBuf
+import com.itszuvalex.itszulib.menu.MenuSync
 import com.itszuvalex.femtocraft.core.FemtoMenu
 import com.itszuvalex.femtocraft.hive.HiveMachine
 import com.itszuvalex.femtocraft.hive.MachineHives
 import com.itszuvalex.itszulib.api.storage.IItemStorage
 import com.itszuvalex.itszulib.menu.MenuSyncs
 import net.minecraft.world.entity.player.Inventory
+
+/** For [ProcessingMachineBlockEntity.waitingFor]. */
+@JvmField
+val WAITING: StreamCodec<RegistryFriendlyByteBuf, List<Component>> = ComponentSerialization.STREAM_CODEC.apply(ByteBufCodecs.list())
 
 /**
  * Single-block machines: input and output slots, progress and battery. Port of v3's `ContainerNanoFurnace` and
@@ -17,6 +27,12 @@ class MachineMenu(containerId: Int, inventory: Inventory, be: ProcessingMachineB
     var battery = com.itszuvalex.itszulib.menu.EnergyView()
 
     var progress = 0.0
+
+    /** What the next job waits for, and how to give it that ([ProcessingMachineBlockEntity.waitingFor]). */
+    var waiting: List<Component> = listOf()
+
+    /** The water in a crystallizer; null for other machines. */
+    var water: Int? = if (be is CrystallizerBlockEntity) 0 else null
 
     override val hives: MachineHives? = (be as? HiveMachine)?.let { MachineHives(this, it) }
 
@@ -30,6 +46,8 @@ class MachineMenu(containerId: Int, inventory: Inventory, be: ProcessingMachineB
         if (be != null) {
             battery = syncEnergy { be.battery }
             addSync(MenuSyncs.double(be::progressFraction) { progress = it })
+            addSync(MenuSync(be::waitingFor, { waiting = it }, WAITING))
+            if (be is CrystallizerBlockEntity) addSync(MenuSyncs.int({ be.tank.get(0).amount() }, { water = it }))
         }
     }
 }

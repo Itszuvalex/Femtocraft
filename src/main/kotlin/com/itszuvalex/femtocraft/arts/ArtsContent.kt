@@ -17,11 +17,11 @@ import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent
 import net.neoforged.neoforge.transfer.fluid.ItemAccessFluidHandler
 import java.util.function.UnaryOperator
 
-/** The nanite arts' registrations (DECISIONS D30): their data, the basin, vessels, stands and the integration table, and what they make. */
+/** The nanite arts' registrations (DECISIONS D30): their data, the plate, vessels, stands and the integration table, and what they make. */
 object ArtsContent {
     private val R = FemtoRegistries
 
-    @JvmField val BASIN = R.BLOCKS.registerBlock("nanite_basin", ::NaniteBasinBlock, UnaryOperator { it.strength(2f).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion().lightLevel { 6 } })
+    @JvmField val PLATE = R.BLOCKS.registerBlock("dismantling_plate", ::DismantlingPlateBlock, UnaryOperator { it.strength(2f).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion().lightLevel { 6 } })
     @JvmField val VESSEL = R.BLOCKS.registerBlock("microstructure_vessel", ::VesselBlock, UnaryOperator { it.strength(.3f).sound(SoundType.GLASS).noOcclusion() })
     @JvmField val DRAWERS = R.BLOCKS.registerBlock("microstructure_drawers", ::DrawersBlock, UnaryOperator { it.strength(1.5f).sound(SoundType.METAL).noOcclusion() })
     @JvmField val DRAWER_PORT = R.BLOCKS.registerBlock("drawer_port", ::DrawerPortBlock, UnaryOperator { it.strength(1.5f).sound(SoundType.METAL).noOcclusion() })
@@ -40,7 +40,7 @@ object ArtsContent {
             .lightLevel { if (it.getValue(WaryLanternBlock.ALARMED)) 10 else 15 }
     })
 
-    @JvmField val BASIN_ITEM = R.ITEMS.registerSimpleBlockItem("nanite_basin", BASIN)
+    @JvmField val PLATE_ITEM = R.ITEMS.registerSimpleBlockItem("dismantling_plate", PLATE)
     @JvmField val VESSEL_ITEM = R.ITEMS.registerItem("microstructure_vessel", { ContentBlockItem(VESSEL.get(), it.useBlockDescriptionPrefix()) })
     @JvmField val DRAWERS_ITEM = R.ITEMS.registerItem("microstructure_drawers", { ContentBlockItem(DRAWERS.get(), it.useBlockDescriptionPrefix()) })
     @JvmField val DRAWER_PORT_ITEM = R.ITEMS.registerSimpleBlockItem("drawer_port", DRAWER_PORT)
@@ -61,7 +61,7 @@ object ArtsContent {
     /** The pieces a lattice pit is filled with. */
     @JvmField val PIECES = PieceKind.entries.associateWith { kind -> R.ITEMS.registerItem(kind.itemName) { PieceItem(kind, it) } }
 
-    @JvmField val BASIN_BE = R.blockEntity("nanite_basin", ::NaniteBasinBlockEntity, BASIN::get)
+    @JvmField val PLATE_BE = R.blockEntity("dismantling_plate", ::DismantlingPlateBlockEntity, PLATE::get)
     @JvmField val VESSEL_BE = R.blockEntity("microstructure_vessel", ::VesselBlockEntity, VESSEL::get)
     @JvmField val DRAWERS_BE = R.blockEntity("microstructure_drawers", ::DrawersBlockEntity, DRAWERS::get)
     @JvmField val STAND_BE = R.blockEntity("catalyst_stand", ::CatalystStandBlockEntity, STAND::get)
@@ -78,6 +78,9 @@ object ArtsContent {
     @JvmField val STEADIES: TagKey<Block> = TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(Femtocraft.ID, "steadies_integration"))
 
     fun init(modBus: IEventBus) {
+        // What worlds from before D38 call the plate.
+        val basin = Identifier.fromNamespaceAndPath(Femtocraft.ID, "nanite_basin")
+        for (registry in listOf(R.BLOCKS, R.ITEMS, R.BLOCK_ENTITY_TYPES)) registry.addAlias(basin, PLATE.id)
         Microstructures.init()
         Microstructures.REGISTRY.register(modBus, "Microstructures")
         Dissolutions.REGISTRY.register(modBus, "Dissolutions")

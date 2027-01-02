@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "femtocraft:block/crystallizer"
+    },
+    "facing=east": {
+      "model": "femtocraft:block/crystallizer",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "femtocraft:block/crystallizer",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "femtocraft:block/crystallizer",
+      "y": 270
+    }
+  }
+}

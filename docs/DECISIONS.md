@@ -873,7 +873,7 @@ Implementation plan: [PLAN-HIVES-ARTS](PLAN-HIVES-ARTS.md).
 
 Decided (maintainer, 2026-12-31):
 
-- The pool is a basin block. It does not affect things it does not know about.
+- The pool is a basin block (a plate since D38). It does not affect things it does not know about.
 - Creatures count too: a discovered one that falls in dissolves, never players or tamed pets.
 - A failed integration uses up the catalysts; a monumental failure destroys the item being upgraded.
 - Results are magical items: armour, tools, and easier ways to make some other things (such as nanite cores).
@@ -882,7 +882,7 @@ Built (plan milestones A1 to A3; numbers, names and items are placeholders, AI-D
 
 - **Touch**: a host who has researched Nanite Arts sneak-clicks a block with an empty hand, or a glass bottle in hand
   (`Conversions`). Nanites are drawn as it goes on, and the change is given up if the host leaves.
-- **Basin** (`NaniteBasinBlockEntity`): takes apart what floats in it one at a time, using nanites of its own or a host's or
+- **Basin** (since D38 the Dismantling Plate, `DismantlingPlateBlockEntity`): takes apart what floats in it one at a time, using nanites of its own or a host's or
   hive's nearby, and pours into vessels within 3 blocks.
 - **Vessels** hold one kind and keep it when broken; an item clicked onto an empty one labels it.
 - **Integration table**: takes catalysts from stands within 3 blocks, microstructures from vessels within 4, wireless power, and
@@ -1244,3 +1244,52 @@ and none of the three had a crafting recipe. Placed ones disappear from older wo
 - Crystals still go by hand into the crystal mount, charging and storage arrays, heat exchanger and focusing chamber, which are about power.
 - Gritty slurry stays registered, so tanks that hold some keep it, but nothing makes it.
 - v3's picture for the liquifier is kept in `art/retired`.
+
+## D37. Industry and magic make each other's parts — PROOF OF CONCEPT (maintainer, 2027-01-02: "let's start Proof of concepting the industry/magic progression")
+
+The first slice of the progression plan: two machines that each need something only the other side makes. Decided by the maintainer:
+activated riftiron takes Industry nanites and mineral mesh, activated phasemetal Energy nanites and conductive filaments; ore beyond 2x is a
+longer chain of materials, not a better machine (ore, 3 crystals, 3 dust, 3 ingots). Everything else here is proposed.
+
+| Step | Side | Needs |
+|---|---|---|
+| Dismantling Plate makes mineral mesh and filaments, Industry and Energy hives breed nanites | magic | iron, gold, ores to study, power for the Energy hive |
+| Nanite Infuser activates metal (1 nanite, 2 microstructures) | both | the two above, power |
+| Crystallizer grows 3 crystals from an ore (1 Industry nanite, 250 mB water) | industry | activated riftiron to build, nanites to run |
+| Demolisher, then furnace: 3 ingots | industry | power |
+| The crystallizer leaves 1 mineral mesh in a vessel nearby | back to magic | |
+
+- Machines take microstructures from vessels and drawer ports within 3 blocks (`arts/NearbyStores.kt`), as the plate fills them. They
+  look when a job starts, and once a second while there is too little.
+- The infuser's tank holds 16 of each kind some infusion uses, so a hive of one kind cannot fill it up. The crystallizer uses the same
+  Industry tank as the other machines: seeds first, and the rest makes it faster (D29).
+- Both say on screen what they wait for. An infuser needs Molecular Manipulation to be put down, a crystallizer Advanced Chemistry
+  (`ResearchBlockItem`, as the arcing horn did); what stands keeps working.
+- Other mods' ores join with the tag `femtocraft:ore_crystals/<name>` (docs/COMPAT.md).
+- Raw ore goes in too, at two thirds of an ore block's yield, as in Mekanism, because Fortune multiplies it (maintainer, 2027-01-02): 2 crystals, or
+  1 dust and a 1 in 3 chance of another.
+- Open: cores made in the lattice pit, and the 4x chain with slurry, come later.
+
+## D38. Basin and vessels redrawn — DECIDED (maintainer, 2027-01-02; details proposed)
+
+"if we're relying on microstructures more, I really want to revisit the look of the nanite cauldron and the jars", and "The cauldron might need a
+different name/approach/way of interaciton". From drafts seen moving in game, the maintainer picked the Dismantling Plate (over a swarm held
+between claws, and a well) and the lattice for vessels.
+
+- **Dismantling Plate** (`arts/DismantlingPlate.kt`), instead of the Nanite Basin: a low plate. A thing put on it by hand, dropped there or piped in
+  hovers over it while nanites eat it from below. It holds "only a single item at a time, so you can't queue a whole bunch", and using it
+  "shouldn't remove its contents, since it's actively being destroyed" (maintainer, 2027-01-02): neither do pipes, and breaking the plate loses what
+  was begun on. What is dropped on a busy plate slides off. It takes only what the team has discovered.
+  Creatures that step on it are taken apart, or are put there on a lead; players and anyone's animals are safe, as before.
+- What is drawn (`client/Dismantling.kt`) is the real thing: a block as 8 x 8 x 8 cubes with their bits of its texture, an item as the pixels of its
+  picture. Things with a model of another shape show as a cube of their texture; nothing that can be taken apart has one yet. All of it follows
+  from the job's progress, which clients count themselves, so it costs the server one sync per thing. Sides that face away are left out, and from
+  16 blocks on the cubes are larger. On the slow cloud machine of D35, without a graphics card, 100 plates at work add 7 ms to a frame, 200
+  half-full vessels 5 ms (8 ms before those two), and 100 plates 0.02 ms to a tick.
+- **Microstructure Vessel**: an open frame with one cube for each microstructure in it (`client/NaniteCubes.kt`), still with its screens.
+- **Microstructure Drawers**: each slot is a shelf with a cube for each one on it, over the screen that names them, like the vessel, instead of a
+  liquid behind the text. A wall holds thousands, so whole rows are one piece with a picture of cubes (`NaniteCubes.shelf`): a wall of 200 close by
+  costs what the liquid did (17 ms on that machine, nearly all of it icons and numbers, which now show from 14 blocks instead of 24); single
+  cubes cost twice that.
+- Basins in older worlds become plates (registry aliases). The recipe no longer takes a cauldron; the touch conversion still does.
+- Kept for later: the cartridge draft, a sealed vessel that stacks, as what logistics conduits could plug into (proposed).

@@ -36,7 +36,7 @@ import net.minecraft.world.phys.Vec3
 /** One place for one kind of microstructure, in the block [owner]. */
 class StoreSlot(val owner: BlockEntity, val tank: VesselTank)
 
-/** What basins fill and tables drink from at [pos] (DECISIONS D30): a vessel, or a drawer port with every drawer of its wall. */
+/** What plates fill and tables drink from at [pos] (DECISIONS D30): a vessel, or a drawer port with every drawer of its wall. */
 class MicrostructureStore(val pos: BlockPos, val slots: List<StoreSlot>) {
     companion object {
         /** The store at [pos], which is loaded and is [state]; null if there is none. */
@@ -92,7 +92,7 @@ class FragDrawers(val tanks: List<VesselTank>) : InternalBlockEntityFragment(), 
 
 /**
  * Four slots, two by two, each for one kind of microstructure like a [VesselBlockEntity] (DECISIONS D30). Drawers that touch
- * make a wall ([DrawerWalls]); a port in it is what basins and tables reach.
+ * make a wall ([DrawerWalls]); a port in it is what plates and tables reach.
  */
 class DrawersBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(ArtsContent.DRAWERS_BE.get(), pos, state) {
     /** By row from the top, each from the left as seen from the front. */
@@ -195,7 +195,7 @@ class DrawersBlock(properties: BlockBehaviour.Properties) : FemtoHorizontalEntit
     }
 }
 
-/** The part of a wall of drawers that basins and integration tables reach, for all of it (DECISIONS D30). A click says what the wall holds. */
+/** The part of a wall of drawers that plates and integration tables reach, for all of it (DECISIONS D30). A click says what the wall holds. */
 class DrawerPortBlock(properties: BlockBehaviour.Properties) : Block(properties) {
     override fun useWithoutItem(state: BlockState, level: Level, pos: BlockPos, player: Player, hitResult: BlockHitResult): InteractionResult {
         if (level !is ServerLevel) return InteractionResult.SUCCESS

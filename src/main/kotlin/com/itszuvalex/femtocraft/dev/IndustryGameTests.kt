@@ -7,6 +7,9 @@ import com.itszuvalex.femtocraft.industry.FrameMultiblock
 import com.itszuvalex.femtocraft.industry.CrystalFocusingChamberBlockEntity
 import com.itszuvalex.femtocraft.industry.DemolisherBlockEntity
 import com.itszuvalex.femtocraft.industry.DustRecipes
+import com.itszuvalex.femtocraft.industry.CrystallizerBlockEntity
+import com.itszuvalex.femtocraft.industry.OreCrystals
+import com.itszuvalex.femtocraft.industry.Smelting
 import com.itszuvalex.femtocraft.industry.FrameBlockEntity
 import com.itszuvalex.femtocraft.industry.FrameItem
 import com.itszuvalex.femtocraft.industry.FrameMultiblocks
@@ -66,6 +69,10 @@ object IndustryGameTests {
         DevGameTests.test("nano_furnace_smelts", 400, ::nanoFurnaceSmelts)
         DevGameTests.test("machine_lights_follow_the_crystal_and_the_color_tab", body = ::machineLights)
         DevGameTests.test("demolisher_grinds_cobblestone", 400, ::demolisherGrinds)
+        DevGameTests.test("crystallizer_grows_three_crystals_from_an_ore", 400, ::crystallizer)
+        DevGameTests.test("crystallizer_takes_water_from_a_bucket", body = ::crystallizerBucket)
+        DevGameTests.test("ores_of_both_sides_make_three_ingots", body = ::tripleOre)
+        DevGameTests.test("raw_ore_makes_two_thirds_of_an_ore", body = ::rawOre)
         DevGameTests.test("dust_recipes_use_ore_and_dust_tags", body = ::dustRecipeTags)
         DevGameTests.test("dust_recipes_list_for_recipe_viewers", body = ::dustRecipeList)
         DevGameTests.test("wired_conduit_charges_machine", body = ::wiredPower)
@@ -101,6 +108,73 @@ object IndustryGameTests {
             helper.assertTrue(stack(be, 1).`is`(Items.IRON_INGOT), "iron smelted")
             helper.assertValueEqual(stack(be, 1).count, 1, "one so far")
         }
+    }
+
+    private fun crystallizer(helper: GameTestHelper) {
+        val be = helper.place<CrystallizerBlockEntity>(CENTER, IndustryContent.CRYSTALLIZER.get())
+        be.battery.setStorage(5000.0)
+        be.inventory.setSlot(0, IItemStack.of(ItemStack(Items.IRON_ORE, 2)))
+        be.serverTick()
+        helper.assertValueEqual(be.waitingFor().first().string, "No Water", "waits for water")
+        be.tank.fill(com.itszuvalex.itszulib.api.adapters.IFluidStack.of(net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 300)), true)
+        be.serverTick()
+        helper.assertValueEqual(be.waitingFor().first().string, "No Industry nanites", "waits for nanites")
+        be.boost.tank.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Industry", 1), true)
+        val vessel = helper.place<com.itszuvalex.femtocraft.arts.VesselBlockEntity>(BlockPos(4, 1, 6), com.itszuvalex.femtocraft.arts.ArtsContent.VESSEL.get())
+        helper.succeedWhen {
+            val out = be.inventory.get(1).toMinecraft()
+            helper.assertTrue(out.`is`(IndustryContent.IRON_ORE_CRYSTAL.get()) && out.count == 3, "three crystals, got $out")
+            helper.assertValueEqual(be.inventory.get(0).stackSize(), 1, "one ore used, the next waits for water")
+            helper.assertValueEqual(be.tank.get(0).amount(), 50, "water left")
+            helper.assertValueEqual(be.boost.tank.amount, 0, "nanites left")
+            helper.assertValueEqual(vessel.tank[CrystallizerBlockEntity.TAILINGS], 1, "mineral mesh left over")
+        }
+    }
+
+    private fun crystallizerBucket(helper: GameTestHelper) {
+        val be = helper.place<CrystallizerBlockEntity>(CENTER, IndustryContent.CRYSTALLIZER.get())
+        val player = helper.makeMockServerPlayerInLevel()
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL)
+        val at = helper.absolutePos(CENTER)
+        fun use(item: net.minecraft.world.item.Item) {
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack(item))
+            helper.level.getBlockState(at).useItemOn(player.mainHandItem, helper.level, player, net.minecraft.world.InteractionHand.MAIN_HAND,
+                net.minecraft.world.phys.BlockHitResult(at.center, Direction.UP, at, false))
+        }
+        use(Items.LAVA_BUCKET)
+        helper.assertValueEqual(be.tank.get(0).amount(), 0, "no lava")
+        use(Items.WATER_BUCKET)
+        helper.assertValueEqual(be.tank.get(0).amount(), 1000, "a bucket of water")
+        helper.assertTrue(player.mainHandItem.`is`(Items.BUCKET), "the bucket is empty")
+        helper.succeed()
+    }
+
+    /** Ore to crystals to dust to ingots, by the machines' own rules. */
+    private fun tripleOre(helper: GameTestHelper) {
+        for ((ore, ingot) in listOf(Items.IRON_ORE to Items.IRON_INGOT, Items.DEEPSLATE_GOLD_ORE to Items.GOLD_INGOT,
+            com.itszuvalex.femtocraft.cyber.CyberContent.RIFTIRON.get().asItem() to IndustryContent.RIFTIRON_INGOT_DEVOID.get(),
+            com.itszuvalex.femtocraft.cyber.CyberContent.PHASEMETAL.get().asItem() to IndustryContent.PHASEMETAL_INGOT_DEVOID.get())) {
+            val crystals = OreCrystals.result(ItemStack(ore))
+            val dust = DustRecipes.result(crystals)
+            val ingots = Smelting.result(helper.level, dust)
+            helper.assertTrue(ingots.`is`(ingot), "$ore becomes $ingots")
+            helper.assertValueEqual(crystals.count * dust.count * ingots.count, 3, "ingots of $ore")
+        }
+        helper.assertTrue(OreCrystals.result(ItemStack(Items.COBBLESTONE)).isEmpty, "cobblestone has none")
+        helper.succeed()
+    }
+
+    private fun rawOre(helper: GameTestHelper) {
+        for (raw in listOf(Items.RAW_IRON, Items.RAW_GOLD)) {
+            helper.assertValueEqual(OreCrystals.result(ItemStack(raw)).count, 2, "crystals from $raw")
+            helper.assertValueEqual(DustRecipes.result(ItemStack(raw)).count, 1, "dust from $raw")
+            helper.assertValueEqual(DustRecipes.bonusChance(ItemStack(raw)), DustRecipes.RAW_BONUS, "chance of another from $raw")
+        }
+        for (other in listOf(Items.IRON_ORE, IndustryContent.IRON_ORE_CRYSTAL.get(), Items.RAW_COPPER)) helper.assertValueEqual(DustRecipes.bonusChance(ItemStack(other)), 0f, "no bonus from $other")
+        val be = helper.place<DemolisherBlockEntity>(CENTER, IndustryContent.DEMOLISHER.get())
+        val counts = (1..300).map { be.resultFor(ItemStack(Items.RAW_IRON)).count }
+        helper.assertTrue(counts.toSet() == setOf(1, 2) && counts.sum() in 350..450, "about 400 dust from 300 raw iron, got ${counts.sum()}")
+        helper.succeed()
     }
 
     private fun demolisherGrinds(helper: GameTestHelper) {

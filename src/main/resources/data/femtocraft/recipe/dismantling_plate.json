@@ -2,15 +2,15 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    " A ",
-    "ACA"
+    "A A",
+    "III"
   ],
   "key": {
     "A": "minecraft:amethyst_shard",
-    "C": "minecraft:cauldron"
+    "I": "minecraft:iron_ingot"
   },
   "result": {
-    "id": "femtocraft:nanite_basin",
+    "id": "femtocraft:dismantling_plate",
     "count": 1
   }
 }

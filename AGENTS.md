@@ -128,7 +128,7 @@ src/main/kotlin/com/itszuvalex/femtocraft/
 ├── hive/                  Nanite hives (DECISIONS D29): the hive (Hive.kt: block, menu), its core (HiveCore), the rules for what
 │                          to study (Hives) and for swarming (Swarms; both pure), pushed-out cores (SwarmCluster), what hives eat (HiveFoods), every claimed hive (HiveRegistry), machines linked to hives (HiveLinks) and their optional nanites (NaniteBoost, MachineHives); their data: Aspects, HiveSubjects,
 │                          Discoveries (a team's discovered subjects and the aspects they give)
-├── arts/                  Nanite arts (DECISIONS D30): microstructures and their tanks, dissolution and the basin, vessels and
+├── arts/                  Nanite arts (DECISIONS D30): microstructures and their tanks, dissolution and the plate, vessels and
 │                          catalyst stands, touch conversions, the integration table (Integrations: pure rules), weaves, items
 ├── computation/           Computation (DECISIONS D19): ComputationConduit network (ItszuLib distribution), leaves
 │                          (FragComputationLeaf), mainframe + processors + heat, Archive Interface (FLOPS to research)
@@ -185,6 +185,10 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
 - **Machines**: `ProcessingMachineBlockEntity` holds an `ItemStorageArray` behind ItszuLib sided configuration, item
   auto IO, a battery and a `Task`; subclasses supply the recipe and the start cost (power, crystal power, nanites).
   Recipes are Kotlin tables (DECISIONS D12); ore dictionary lookups are `c:ores/*`/`c:dusts/*` tags.
+- **Infusion and crystallizing** (DECISIONS D37): the Nanite Infuser takes trained nanites and microstructures (`NaniteInfusionRecipes`), the
+  Crystallizer (`industry/Crystallizer.kt`, `OreCrystals`) turns an ore into three crystals with water and Industry nanites, which the demolisher
+  grinds. Machines reach vessels and drawers through `arts/NearbyStores` (at the start or end of a job, never every tick) and name what they
+  lack in `waitingFor()`. Lock a block behind a technology with `core/ResearchBlockItem`.
 - **Frames**: the frame item places frame blocks; when the frame's inventory holds a multiblock's materials it
   builds the multiblock (`FrameMultiblocks`). Each `FrameMultiblock` registers two ItszuLib multiblock shapes (ItszuLib
   DECISIONS D11): `frame_<id>` for the frames and `<id>` for the machine, both 2-3 block boxes anchored at the lowest
@@ -267,9 +271,9 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   nanites, the Germination Chamber Growth ones.
 - **Nanite arts** (DECISIONS D30, docs/COMPAT.md): four synced datapack registries, generated from `MICROSTRUCTURES`, `DISSOLUTIONS`,
   `CONVERSIONS` and `INTEGRATIONS` in gen_assets. `Conversions` turns blocks and held items into others by a host's
-  sneaking touch. The basin dissolves what `Dissolutions` matches and the team has discovered (`Dissolution.isKnown`), never what
-  `Dissolutions.isSpared`; keep that check for anything that takes creatures. `IntegrationTableBlockEntity.look` finds stands,
-  vessels and the risk (`Integrations.instability`), `step` runs a tick and `roll` is its luck (set it in tests). Basins and tables reach microstructures through `MicrostructureStore`: a vessel, or a drawer port with every drawer of its wall (`DrawerWalls`). Catalysts go
+  sneaking touch. The plate dissolves what `Dissolutions` matches and the team has discovered (`Dissolution.isKnown`), never what
+  `Dissolutions.isSpared`; keep that check for anything that takes creatures. `client/Dismantling` draws what is on it from the job's progress alone (D38). `IntegrationTableBlockEntity.look` finds stands,
+  vessels and the risk (`Integrations.instability`), `step` runs a tick and `roll` is its luck (set it in tests). Plates and tables reach microstructures through `MicrostructureStore`: a vessel, or a drawer port with every drawer of its wall (`DrawerWalls`). Catalysts go
   at the end or on a slip. Lasting abilities on items are `Weave`s (`Weaves.register`, component `femtocraft:weaves`), ticked
   on the player. `Lattices` is the first draft of the integration table's replacement: a host opens a pickaxe on an integration bench
   (`IntegrationBenchBlockEntity`, a 3x3x1 frame multiblock), adds nodes and closes it, in `LatticeScreen` or by looking and clicking in the world (`client/WorldLattice` draws and picks, `BenchHands` checks and acts on the server; setting `FemtoClientConfig`). A picked node is an `Infusion`: the bench draws its microstructures and nanites one by one from ports nearby (`Supply`, every `Lattice.INFUSE_TICKS`) and locks it in once all are there. From then on the item is held open (`Holding`): nanites every `Lattice.HOLD_TICKS` (`Supply.hold`), else heat, and in the end it closes itself. `Lattice` holds the pure rules (strain, holds, room, infusing, haste); the item keeps a `LatticeState`

@@ -94,6 +94,16 @@ CHIP_NODES = {"item": "itemlogisticsitemchipbasic", "fluid": "itemlogisticsfluid
 CHIP_BODY = (4, 5, 12, 11)  # x0, y0, x1, y1 of the chip in its item texture
 
 
+def packed_cubes():
+    """Eight by eight small cubes in grey, side by side with dark gaps: what drawers' slots show, tinted (client/NaniteCubes.shelf)."""
+    def pixel(x, y):
+        if x % 8 == 7 or y % 8 == 7:
+            return (40, 40, 40, 255)
+        shade = 180 + (x // 8 * 37 + y // 8 * 61 + x // 8 * (y // 8) * 23) % 60 + (15 if y % 8 == 0 else 0)
+        return (shade, shade, shade, 255)
+    write_png(os.path.join(ASSETS, "textures", "block", "microstructure_cubes.png"), [[pixel(x, y) for x in range(64)] for y in range(64)])
+
+
 def chip_nodes():
     for kind, item in CHIP_NODES.items():
         src = read_png(os.path.join(ASSETS, "textures", "item", f"{item}.png"))
@@ -105,6 +115,26 @@ def chip_nodes():
         face.append([dark] * 8)
         doubled = [[p for p in row for _ in (0, 1)] for row in face for _ in (0, 1)]
         write_png(os.path.join(ASSETS, "textures", "block", f"chip_node_{kind}.png"), doubled, derived=True)
+
+
+# The ore crystals, mechanically from the maintainer's alpha art (art/ItemCrystallite.png, a white cluster with a green rim):
+# the cluster in the metal's colour with the rim darkened; the rift metals are speckled like their dusts.
+ORE_CRYSTALS = {"iron": ((222, 170, 140), False), "gold": ((255, 222, 60), False), "riftiron": ((178, 122, 100), True), "phasemetal": ((232, 170, 30), True)}
+
+
+def ore_crystal_textures():
+    src = read_png(os.path.join(ROOT, "..", "..", "..", "art", "ItemCrystallite.png"))
+    for name, (color, speckled) in ORE_CRYSTALS.items():
+        def pixel(x, y):
+            p = src[y][x]
+            if not p[3]:
+                return (0, 0, 0, 0)
+            if max(p[:3]) - min(p[:3]) > 60:
+                return tuple(c // 4 for c in color) + (255,)
+            if speckled and (x * 5 + y * 3) % 11 == 0:
+                return (70, 70, 74, 255)
+            return tuple(min(255, c * p[0] // 235) for c in color) + (255,)
+        write_png(os.path.join(ASSETS, "textures", "item", f"{name}_ore_crystal.png"), [[pixel(x, y) for x in range(16)] for y in range(16)], derived=True)
 
 
 # The machine lights' textures (machine_lights_model): the colour layer's ring grown by one texel. The renderer draws
@@ -275,6 +305,13 @@ def drop_count(name, item, lo, hi):
 #   ("windowed", side, top, bottom, particle)   cube_bottom_top with see-through (cutout) windows; [particle] also names
 #                                     the opaque texture a renderer draws behind the windows
 # drops: "self", "none", or a loot table dict
+def around(box):
+    """The box, and turned to the other three sides of its block."""
+    x0, y0, z0, x1, y1, z1 = box
+    return [[x0, y0, z0, x1, y1, z1], [16 - z1, y0, x0, 16 - z0, y1, x1], [16 - x1, y0, 16 - z1, 16 - x0, y1, 16 - z0], [z0, y0, 16 - x1, z1, y1, 16 - x0]]
+
+
+
 BLOCKS = {
     # name: (display name, model, drops, tool)
     # --- power ---
@@ -304,28 +341,29 @@ BLOCKS = {
     "autocrafter": ("Autocrafter", ("machine", "autocrafter_front"), "self", "pickaxe"),
     # --- nanite ---
     "nanite_extractor": ("Nanite Extractor", ("machine", "naniteextractor_front"), "self", "pickaxe"),
+    "crystallizer": ("Crystallizer", ("machine", "crystallizer_front"), "self", "pickaxe"),
     "nanite_infuser": ("Nanite Infuser", ("machine", "naniteinfuser_front"), "self", "pickaxe"),
     # --- hive --- (the frame and textures of v3's model for a small nanite hive, which v3 never used, around a blocky core: D34)
     "hive": ("Nanite Hive", ("obj", "nanite_hive", {"texture": "nanite_hive", "color": "nanite_hive_color"}), "self", "pickaxe"),
     # The core a swarm pushed out, as the same model at half size; hives place it.
     "swarm_cluster": ("Nanite Swarm", ("obj", "swarm_cluster", {"texture": "nanite_hive", "color": "nanite_hive_color"}), "none", None, False),
     # --- arts --- (built from vanilla's and v3's textures)
-    "nanite_basin": ("Nanite Basin", ("boxes", {"side": tex("blocknanoweave"), "rim": tex("substrate"), "inside": tex("refinedsubstrate")}, [
-        *[(box, {"up": "rim", "*": "side"}) for box in ([0, 3, 0, 16, 16, 2], [0, 3, 14, 16, 16, 16], [0, 3, 2, 2, 16, 14], [14, 3, 2, 16, 16, 14])],
-        ([2, 3, 2, 14, 4, 14], {"*": "inside"}),
-        *[([x, 0, z, x + 4, 3, z + 4], {"*": "side"}) for x in (0, 12) for z in (0, 12)]]), "self", "pickaxe"),
-    "microstructure_vessel": ("Microstructure Vessel", ("boxes", {"side": "minecraft:block/glass", "lid": tex("blocknanoweave"), "screen": "minecraft:block/black_concrete"}, [
-        ([4, 0, 4, 12, 12, 12], {"*": "side"}), ([5, 12, 5, 11, 14, 11], {"*": "lid"}),
+    # A plate (client/Dismantling draws what hovers over it), and a frame with a screen on each side (client/NaniteCubes fills it): D38.
+    "dismantling_plate": ("Dismantling Plate", ("boxes", {"side": tex("refinedsubstrate"), "base": tex("substrate"), "rim": tex("standin_frame"), "top": tex("blocknaniterepository_top"), "light": "minecraft:block/sea_lantern"}, [
+        ([0, 0, 0, 16, 3, 16], {"up": "rim", "*": "base"}), ([2, 3, 2, 14, 4, 14], {"up": "top", "*": "side"}),
+        *[(box, {"*": slot}) for slot, part in (("side", [0, 3, 0, 2, 5.5, 2]), ("light", [.5, 5.5, .5, 1.5, 6, 1.5])) for box in around(part)]]), "self", "pickaxe"),
+    "microstructure_vessel": ("Microstructure Vessel", ("boxes", {"side": tex("refinedsubstrate"), "base": tex("substrate"), "top": tex("standin_frame"), "screen": "minecraft:block/black_concrete"}, [
+        ([2, 0, 2, 14, 4, 14], {"up": "top", "*": "base"}), *[(box, {"*": "side"}) for part in ([2, 4, 2, 3, 15.6, 3], [3, 14.6, 2, 13, 15.6, 3]) for box in around(part)],
         # A screen on each side (ArtsRenderers.VesselRenderer writes on them).
-        ([4.5, 1.5, 3.6, 11.5, 5, 4], {"*": "screen"}), ([4.5, 1.5, 12, 11.5, 5, 12.4], {"*": "screen"}),
-        ([3.6, 1.5, 4.5, 4, 5, 11.5], {"*": "screen"}), ([12, 1.5, 4.5, 12.4, 5, 11.5], {"*": "screen"})]), "self", None),
-    # Front to the north: rails around four dark slots (ArtsRenderers.DrawersRenderer fills them). An edge has a trim, or half a
+        *[(box, {"*": "screen"}) for box in around([4.5, .3, 1.9, 11.5, 3.7, 2])]]), "self", None),
+    # Front to the north: rails around four dark slots, each a screen with a shelf over it (ArtsRenderers.DrawersRenderer fills them). An edge has a trim, or half a
     # rail where it runs on into other drawers (blockstate joined_<edge>; left and right as seen from the front).
     "microstructure_drawers": ("Microstructure Drawers", ("drawers", {"side": tex("blocknanoweave"), "trim": tex("substrate"), "screen": "minecraft:block/black_concrete"}, {
-        "body": [([0, 0, 2, 16, 16, 16], {"*": "side"}), ([.5, .5, 1.9, 15.5, 15.5, 2], {"*": "screen"}),
-                 ([7.5, .5, 0, 8.5, 15.5, 2], {"*": "side"}), *[([x, 7.5, 0, x + 7, 8.5, 2], {"*": "side"}) for x in (.5, 8.5)]],
+        "body": [([0, 0, 4, 16, 16, 16], {"*": "side"}), ([.5, .5, 3.9, 15.5, 15.5, 4], {"*": "screen"}),
+                 *[([x, y, .9, x + 7, top, 4], {"*": "screen", "up": "side"}) for x in (.5, 8.5) for y, top in ((.5, 3.8), (8.5, 11.3))],
+                 ([7.5, .5, 0, 8.5, 15.5, 4], {"*": "side"}), *[([x, 7.5, 0, x + 7, 8.5, 4], {"*": "side"}) for x in (.5, 8.5)]],
         **{f"{edge}{part}": [(box, {"*": slot})] for part, slot, w, z in (("", "trim", 1, -.4), ("_joined", "side", .5, 0)) for edge, box in {
-            "up": [0, 16 - w, z, 16, 16, 2], "down": [0, 0, z, 16, w, 2], "left": [16 - w, 0, z, 16, 16, 2], "right": [0, 0, z, w, 16, 2]}.items()}}), "self", "pickaxe"),
+            "up": [0, 16 - w, z, 16, 16, 4], "down": [0, 0, z, 16, w, 4], "left": [16 - w, 0, z, 16, 16, 4], "right": [0, 0, z, w, 16, 4]}.items()}}), "self", "pickaxe"),
     "drawer_port": ("Drawer Port", ("boxes", {"side": tex("blocknanoweave"), "trim": tex("substrate"), "gem": "minecraft:block/amethyst_block"}, [
         ([0, 0, 0, 16, 16, 16], {"*": "side"}),
         ([4, 4, -.4, 12, 12, 16.4], {"*": "trim"}), ([-.4, 4, 4, 16.4, 12, 12], {"*": "trim"}), ([4, -.4, 4, 12, 16.4, 12], {"*": "trim"}),
@@ -420,6 +458,7 @@ ITEMS = {
     "iron_dust": ("Iron Dust", "dust_iron"),
     "gold_dust": ("Gold Dust", "dust_gold"),
     "diamond_dust": ("Diamond Dust", "dust_diamond"),
+    **{f"{x}_ore_crystal": (f"{x.capitalize()} Ore Crystal", f"{x}_ore_crystal") for x in ("iron", "gold", "riftiron", "phasemetal")},
     "redstonereplacement_dust": ("Redstone Replacement Dust", "dust_redstonereplacement"),
     "lapisreplacement_dust": ("Lapis Replacement Dust", "dust_lapisreplacement"),
     "diamondreplacement_dust": ("Diamond Replacement Dust", "dust_diamondreplacement"),
@@ -470,6 +509,19 @@ PLACEHOLDERS = {
 # it ("."), so the machine base and its tinted colour layer show through.
 FRONT_DARK = (37, 38, 38, 255)
 FRONT_GLYPHS = {
+    # A cluster of crystals growing from the floor of a tank.
+    "crystallizer_front": [
+        "##########",
+        "#........#",
+        "#...##...#",
+        "#...##...#",
+        "#.#.##...#",
+        "#.#.##.#.#",
+        "#.#.##.#.#",
+        "#.######.#",
+        "##########",
+        "##########",
+    ],
     # A server rack: three drive bays, each with its light, over a vent grille.
     "mainframe_front": [
         "##########",
@@ -609,22 +661,23 @@ def item_glyphs():
 
 LANG = {
     # --- arts ---
-    "message.femtocraft.basin.unknown": "Your hives have not studied this yet: %s",
-    "message.femtocraft.basin.no_nanites": "The nanites are spent. Stand near it as a host, or let a hive fill it",
-    "message.femtocraft.basin.full": "No room for more: put microstructure vessels or a drawer port within 3 blocks",
-    "message.femtocraft.basin.empty": "Nanites wait in it. Throw something in that your hives have studied",
-    "message.femtocraft.basin.holds": "Holds %s (of %s)",
+    "message.femtocraft.plate.unknown": "Your hives have not studied this yet: %s",
+    "message.femtocraft.plate.no_nanites": "The nanites are spent. Stand near it as a host, or let a hive fill it",
+    "message.femtocraft.plate.full": "No room for more: put microstructure vessels or a drawer port within 3 blocks",
+    "message.femtocraft.plate.empty": "Put something on it that your hives have studied, or lead a creature here",
+    "message.femtocraft.plate.busy": "The nanites are still busy with %s",
+    "message.femtocraft.plate.holds": "Holds %s (of %s)",
     "message.femtocraft.vessel.labelled": "This vessel is for %s",
     "message.femtocraft.vessel.holds": "%s: %s / %s",
     "message.femtocraft.vessel.cleared": "This vessel takes anything again",
     "message.femtocraft.vessel.for": "Empty, for %s. Sneak and use it to clear that",
-    "message.femtocraft.drawers.empty": "Empty. A drawer port in the same wall lets basins and tables reach it",
+    "message.femtocraft.drawers.empty": "Empty. A drawer port in the same wall lets plates and tables reach it",
     "message.femtocraft.drawer_port.alone": "No drawers touch this port",
     "message.femtocraft.drawer_port.empty": "Drawer blocks connected: %s, all empty",
     "message.femtocraft.drawer_port.holds": "Drawer blocks connected: %s. %s",
     "message.femtocraft.nanite_port.alone": "No nanite tank or hive touches this port",
     "message.femtocraft.nanite_port.empty": "Nanite tanks connected: %s, all empty",
-    "message.femtocraft.vessel.empty": "Empty. A basin nearby fills it; use something dissolvable on it to say with what",
+    "message.femtocraft.vessel.empty": "Empty. A plate nearby fills it; use something dissolvable on it to say with what",
     # AI-DESIGN: arts-lattice
     "gui.femtocraft.lattice.title": "Open lattice",
     "gui.femtocraft.lattice.room": "Room %s/%s",
@@ -783,13 +836,15 @@ LANG = {
     "gui.femtocraft.table.risk.explain": "A failure uses up the catalysts. A bad one destroys the item too",
     "jei.femtocraft.conversion": "Nanite Touch",
     "jei.femtocraft.conversion.hint": "Sneak and touch: %s Archive nanites",
-    "jei.femtocraft.dissolution": "Nanite Basin",
+    "jei.femtocraft.dissolution": "Dismantling Plate",
     "jei.femtocraft.dissolution.creature": "The creature itself, once it falls in",
     "jei.femtocraft.integration": "Integration",
     "jei.femtocraft.integration.cost": "%s power, %s",
     "jei.femtocraft.integration.risk": "Instability %s%%",
     "itemGroup.femtocraft": "Femtocraft",
     "jei.femtocraft.crushing": "Crushing",
+    "jei.femtocraft.bonus": "%s%% chance of one more",
+    "jei.femtocraft.crystallizing": "Crystallizing",
     "jei.femtocraft.germination": "Germination",
     "jei.femtocraft.nanite_infusion": "Nanite Infusion",
     "jei.femtocraft.nanite_extraction": "Nanite Extraction",
@@ -995,9 +1050,14 @@ LANG = {
     # AI-DESIGN: flavour-text
     "gui.femtocraft.atmospheric.horned": "Horned, poles in reach: %s",
     "gui.femtocraft.atmospheric.strikes_arcs": "Strikes: %s, arcs: %s",
-    "message.femtocraft.arcing_horn.locked": "Your team has not researched %s",
+    "message.femtocraft.needs_research": "Your team has not researched %s",
     "tooltip.femtocraft.arcing_horn.use": "On a capacitor: arcs with another horn within %s blocks",
-    "tooltip.femtocraft.arcing_horn.research": "Needs research: %s",
+    "tooltip.femtocraft.needs_research": "Needs research: %s",
+    "gui.femtocraft.machine.no": "No %s",
+    "gui.femtocraft.machine.nanites": "%s nanites",
+    "gui.femtocraft.machine.no_nanites": "A hive beside it can push them in, or carry some from a hive yourself",
+    "gui.femtocraft.machine.no_microstructures": "Keep some in a vessel, or in drawers with a port, within %s blocks",
+    "gui.femtocraft.machine.no_water": "%s mB for each ore: pipe it in, or use a bucket on the machine",
     "gui.femtocraft.cryo.generation": "Generating %s DE/t",
     "tooltip.femtocraft.hive_core_shell": "Archive nanites: %s / %s",
     "tooltip.femtocraft.hive_core_shell.use": "Put it in a hive: it draws on a nanite host nearby",
@@ -1154,6 +1214,8 @@ TAGS = {
     ("item", "c", "dusts/lapisreplacement"): [f"{NS}:lapisreplacement_dust"],
     ("item", "c", "dusts/diamondreplacement"): [f"{NS}:diamondreplacement_dust"],
     ("item", "c", "dusts"): [f"#c:dusts/{x}" for x in ["riftiron", "phasemetal", "redstonereplacement", "lapisreplacement", "diamondreplacement"]],
+    # What the crystallizer grows from c:ores/<x>, three of them, and the demolisher grinds into a dust each.
+    **{("item", NS, f"ore_crystals/{x}"): [f"{NS}:{x}_ore_crystal"] for x in ("iron", "gold", "riftiron", "phasemetal")},
     ("item", "c", "ingots/riftiron_devoid"): [f"{NS}:riftiron_ingot_devoid"],
     ("item", "c", "ingots/riftiron_activated"): [f"{NS}:riftiron_ingot_activated"],
     ("item", "c", "ingots/phasemetal_devoid"): [f"{NS}:phasemetal_ingot_devoid"],
@@ -1208,7 +1270,7 @@ RECIPES = {
     "smelting/phasemetal_ingot_from_ore": smelting(f"{NS}:phasemetal", f"{NS}:phasemetal_ingot_devoid"),
     # v3 crafting recipes
     # AI-DESIGN: arts-content
-    "nanite_basin": shaped([" A ", "ACA"], {"A": "minecraft:amethyst_shard", "C": "minecraft:cauldron"}, f"{NS}:nanite_basin"),
+    "dismantling_plate": shaped(["A A", "III"], {"A": "minecraft:amethyst_shard", "I": "minecraft:iron_ingot"}, f"{NS}:dismantling_plate"),
     "microstructure_vessel": shapeless(["minecraft:glass_bottle", "minecraft:amethyst_shard"], f"{NS}:microstructure_vessel"),
     "microstructure_drawers": shaped(["IBI", "BAB", "IBI"], {"I": "minecraft:iron_ingot", "B": "minecraft:glass_bottle", "A": "minecraft:amethyst_shard"}, f"{NS}:microstructure_drawers"),
     "drawer_port": shaped([" A ", "IHI", " A "], {"I": "minecraft:iron_ingot", "H": "minecraft:hopper", "A": "minecraft:amethyst_shard"}, f"{NS}:drawer_port"),
@@ -1232,6 +1294,9 @@ RECIPES = {
     "crystal_storage_array": shaped(["BMB", "CFC", "BMB"], {"B": f"{NS}:crystal_battery", "C": f"{NS}:basic_circuit", "M": f"{NS}:nanoweave_sheet", "F": f"{NS}:frame"}, f"{NS}:crystal_storage_array"),
     "demolisher": shaped(["SSS", "CMC", "RPR"], {"S": f"{NS}:nanoweave_sheet", "C": f"{NS}:basic_circuit", "P": "minecraft:piston", "R": f"{NS}:riftiron_ingot_devoid", "M": f"{NS}:frame"}, f"{NS}:demolisher"),
     "nano_furnace": shaped(["SSS", "CMC", "RFR"], {"S": f"{NS}:nanoweave_sheet", "C": f"{NS}:basic_circuit", "F": "minecraft:furnace", "R": f"{NS}:riftiron_ingot_devoid", "M": f"{NS}:frame"}, f"{NS}:nano_furnace"),
+    # AI-DESIGN: recipes
+    "nanite_infuser": shaped(["SVS", "CMC", "RNR"], {"S": f"{NS}:nanoweave_sheet", "V": f"{NS}:microstructure_vessel", "C": f"{NS}:basic_circuit", "M": f"{NS}:frame", "R": f"{NS}:riftiron_ingot_devoid", "N": f"{NS}:nano_channel"}, f"{NS}:nanite_infuser"),
+    "crystallizer": shaped(["SWS", "CMC", "RER"], {"S": f"{NS}:nanoweave_sheet", "W": "minecraft:cauldron", "C": f"{NS}:basic_circuit", "M": f"{NS}:frame", "R": f"{NS}:riftiron_ingot_activated", "E": f"{NS}:energy_regulator"}, f"{NS}:crystallizer"),
     "basic_circuit": shaped(["NRN", "SIS"], {"N": f"{NS}:nanoweave_thread", "R": "minecraft:redstone", "S": f"{NS}:substrate", "I": "minecraft:iron_ingot"}, f"{NS}:basic_circuit"),
     "crystal_battery": shaped([" R ", "ICI", "DCD"], {"R": f"{NS}:cyberleaf", "I": "minecraft:iron_ingot", "C": f"{NS}:crackling_dust", "D": f"{NS}:riftiron_ingot_devoid"}, f"{NS}:crystal_battery"),
     "energy_regulator": shaped(["LIL", "ICI", "LIL"], {"L": f"{NS}:cyberleaf", "I": "minecraft:iron_ingot", "C": f"{NS}:crackling_dust"}, f"{NS}:energy_regulator"),
@@ -1372,7 +1437,7 @@ ITEM_MODELS = {"crystal_cluster": "crystal_cluster_full", "frame": "frame_full",
 
 # Machines with lights (DECISIONS D32): a colour effect drawn by their block entity renderer
 # (client/FemtoRenderers.MachineLightsRenderer), so the block model leaves the colour layer out and the item has its own.
-LIT_MACHINES = ["nano_furnace", "demolisher", "autocrafter",
+LIT_MACHINES = ["nano_furnace", "demolisher", "crystallizer", "autocrafter",
                 "crystal_charging_array", "crystal_storage_array", "crystal_heat_exchanger", "nanite_extractor",
                 "nanite_infuser", "mainframe"]
 ITEM_MODELS.update({name: f"{name}_item" for name in LIT_MACHINES})
@@ -1768,7 +1833,8 @@ def configurator_item():
 # Femtocraft's tech tree, `femtocraft:archive`. Placeholder content: the 1.7.10 alpha's technologies
 # (tools/technologies.json: names, short descriptions, levels, prerequisites), costed and drawn by level. The
 # hive technologies (<archetype>_hives) let Archive cores found that archetype (host/NaniteArchetypes.kt),
-# guided_swarms and climbing_arcs (power/Arcing.kt) gate what they name; the rest gate nothing yet, and their unlocks are to be re-pointed at v3 machines.
+# guided_swarms and climbing_arcs (power/Arcing.kt) gate what they name, molecular_manipulation the Nanite Infuser and
+# advanced_chemistry the Crystallizer (core/ResearchBlockItem.kt); the rest gate nothing yet, and their unlocks are to be re-pointed at v3 machines.
 TECH_TREE = f"{NS}:archive"
 # AI-DESIGN: technology-costs
 TECH_LEVELS = {
@@ -2087,7 +2153,7 @@ def _of(kind, *names):
     return [f"{kind}/{n}" for n in names]
 
 
-# What a nanite basin makes of things (.../dissolution/<id>.json, arts/Dissolution.kt): what they match, the microstructures
+# What a dismantling plate makes of things (.../dissolution/<id>.json, arts/Dissolution.kt): what they match, the microstructures
 # one of them leaves, and the hive subjects any one of which makes it known; ticks if not the default.
 # AI-DESIGN: arts-content
 DISSOLUTIONS = {
@@ -2138,7 +2204,7 @@ DISSOLUTIONS = {
 # What a sneaking nanite host turns into something else by touch (.../conversion/<id>.json, arts/Conversions.kt).
 # AI-DESIGN: arts-content
 CONVERSIONS = {
-    "nanite_basin": {"from": {"blocks": mc("cauldron")}, "to": f"{NS}:nanite_basin", "nanites": 6, "ticks": 80},
+    "dismantling_plate": {"from": {"blocks": mc("cauldron")}, "to": f"{NS}:dismantling_plate", "nanites": 6, "ticks": 80},
     "microstructure_vessel": {"from": {"items": mc("glass_bottle")}, "to": f"{NS}:microstructure_vessel", "nanites": 1},
     "catalyst_stand": {"from": {"blocks": mc("flower_pot")}, "to": f"{NS}:catalyst_stand", "nanites": 2, "ticks": 40},
     "integration_table": {"from": {"blocks": mc("crafting_table")}, "above": {"blocks": mc("amethyst_cluster")}, "to": f"{NS}:integration_table", "nanites": 10, "ticks": 120},
@@ -2283,7 +2349,9 @@ def main():
     hives(lang)
     arts(lang)
     chip_nodes()
+    packed_cubes()
     item_glyphs()
+    ore_crystal_textures()
     machine_lights_textures()
     power_cube_textures()
     front_glyphs()

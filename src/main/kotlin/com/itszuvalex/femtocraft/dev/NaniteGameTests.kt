@@ -13,11 +13,18 @@ import com.itszuvalex.femtocraft.nanite.NaniteInfuserBlockEntity
 import com.itszuvalex.femtocraft.nanite.NaniteMachineMenu
 import com.itszuvalex.femtocraft.nanite.NaniteModules
 import com.itszuvalex.femtocraft.nanite.NaniteRegistry
+import com.itszuvalex.femtocraft.nanite.NaniteStack
+import com.itszuvalex.femtocraft.nanite.InfuserTank
 import com.itszuvalex.femtocraft.nanite.NaniteTank
 import com.itszuvalex.femtocraft.nanite.NanoLashEntity
 import com.itszuvalex.femtocraft.nanite.PlayerNanites
 import com.itszuvalex.itszulib.api.adapters.IItemStack
+import com.itszuvalex.femtocraft.Femtocraft
+import com.itszuvalex.femtocraft.arts.ArtsContent
+import com.itszuvalex.femtocraft.arts.VesselBlockEntity
+import com.itszuvalex.femtocraft.industry.CrystallizerBlockEntity
 import com.itszuvalex.itszulib.core.EnumAutomaticIO
+import net.minecraft.resources.Identifier
 import io.netty.buffer.Unpooled
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
@@ -42,6 +49,9 @@ object NaniteGameTests {
         DevGameTests.test("nanite_extractor_extracts_cybermaterial", 400, ::extractor)
         DevGameTests.test("cybermaterial_nanites_list_for_recipe_viewers", body = ::cybermaterialList)
         DevGameTests.test("nanite_infuser_activates_riftiron", 600, ::infuser)
+        DevGameTests.test("nanite_infuser_waits_for_microstructures_and_says_so", body = ::infuserNeedsMicrostructures)
+        DevGameTests.test("nanite_infuser_keeps_room_for_each_kind", body = ::infuserTank)
+        DevGameTests.test("infuser_and_crystallizer_need_research", body = ::researchLock)
         DevGameTests.test("nanite_infuser_waits_for_nanites", 200, ::infuserNeedsNanites)
         DevGameTests.test("nanite_auto_io_moves_between_machines", body = ::autoIO)
         DevGameTests.test("player_nanites_fill_and_drain_machine", body = ::playerTransfer)
@@ -83,12 +93,69 @@ object NaniteGameTests {
     private fun infuser(helper: GameTestHelper) {
         val be = helper.place<NaniteInfuserBlockEntity>(CENTER, NaniteContent.NANITE_INFUSER.get())
         be.battery.setStorage(4000.0)
-        be.naniteTank.fill(NaniteRegistry.dumb(1), true)
+        be.naniteTank.fill(NaniteStack("Industry", 1), true)
         be.inventory.setSlot(0, IItemStack.of(ItemStack(IndustryContent.RIFTIRON_INGOT_DEVOID.get())))
+        val vessel = vessel(helper, BlockPos(6, 1, 4), 3)
         helper.succeedWhen {
             helper.assertTrue(be.inventory.get(1).toMinecraft().`is`(IndustryContent.RIFTIRON_INGOT_ACTIVATED.get()), "activated")
             helper.assertValueEqual(be.naniteTank.amount, 0, "one nanite used")
+            helper.assertValueEqual(vessel.tank[MESH], 1, "two mineral mesh used")
         }
+    }
+
+    private val MESH = Identifier.fromNamespaceAndPath(Femtocraft.ID, "mineral_mesh")
+
+    private fun vessel(helper: GameTestHelper, at: BlockPos, mesh: Int): VesselBlockEntity =
+        helper.place<VesselBlockEntity>(at, ArtsContent.VESSEL.get()).also { it.tank.fill(MESH, mesh) }
+
+    /** What it is short of shows, costs nothing, and ends as soon as there is enough. */
+    private fun infuserNeedsMicrostructures(helper: GameTestHelper) {
+        val be = helper.place<NaniteInfuserBlockEntity>(CENTER, NaniteContent.NANITE_INFUSER.get())
+        val vessel = vessel(helper, BlockPos(4, 1, 6), 1)
+        be.inventory.setSlot(0, IItemStack.of(ItemStack(IndustryContent.RIFTIRON_INGOT_DEVOID.get())))
+        be.serverTick()
+        helper.assertValueEqual(be.waitingFor().first().string, "No Industry nanites", "waits for nanites")
+        be.naniteTank.fill(NaniteStack("Industry", 2), true)
+        be.serverTick()
+        helper.assertValueEqual(be.waitingFor().first().string, "No Mineral Mesh", "waits for a microstructure")
+        helper.assertTrue(be.processing.isEmpty && be.naniteTank.amount == 2 && vessel.tank[MESH] == 1, "nothing was taken")
+        vessel.tank.fill(MESH, 1)
+        helper.runAfterDelay(NaniteInfuserBlockEntity.LOOK_TICKS + 2L) {
+            helper.assertFalse(be.processing.isEmpty, "started once there was enough")
+            helper.assertValueEqual(vessel.tank.amount, 0, "the vessel is empty")
+            helper.assertTrue(be.waitingFor().isEmpty(), "waits for nothing")
+            helper.succeed()
+        }
+    }
+
+    private fun infuserTank(helper: GameTestHelper) {
+        val tank = InfuserTank {}
+        helper.assertValueEqual(tank.fill(NaniteStack("Industry", 40), true).amount, 40 - InfuserTank.EACH, "one kind has a limit")
+        helper.assertValueEqual(tank.fill(NaniteStack("Energy", 10), true).amount, 0, "room for another")
+        helper.assertValueEqual(tank.fill(NaniteStack("Growth", 1), true).amount, 1, "no infusion uses these")
+        helper.assertValueEqual(tank.amount, InfuserTank.EACH + 10, "held")
+        helper.succeed()
+    }
+
+    private fun researchLock(helper: GameTestHelper) {
+        val player = helper.makeMockServerPlayerInLevel()
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL)
+        val team = com.itszuvalex.itszulib.ItszuLib.TEAMS.state.teamOf(player.uuid)!!.id
+        helper.setBlock(CENTER.below(), net.minecraft.world.level.block.Blocks.STONE)
+        for ((block, technology) in listOf(NaniteContent.NANITE_INFUSER.get() to NaniteContent.INFUSER_TECHNOLOGY, IndustryContent.CRYSTALLIZER.get() to CrystallizerBlockEntity.TECHNOLOGY)) {
+            val stack = ItemStack(block)
+            val at = helper.absolutePos(CENTER)
+            fun place() = (stack.item as net.minecraft.world.item.BlockItem).place(net.minecraft.world.item.context.BlockPlaceContext(helper.level, player, InteractionHand.MAIN_HAND, stack,
+                net.minecraft.world.phys.BlockHitResult(at.center, Direction.UP, at.below(), false)))
+            helper.assertTrue(com.itszuvalex.itszulib.research.TechTree.of(helper.level.registryAccess())[technology] != null, "$technology exists")
+            place()
+            helper.assertBlockNotPresent(block, CENTER)
+            com.itszuvalex.itszulib.research.TechTree.unlock(helper.level.server, team, technology)
+            place()
+            helper.assertBlockPresent(block, CENTER)
+            helper.setBlock(CENTER, net.minecraft.world.level.block.Blocks.AIR)
+        }
+        helper.succeed()
     }
 
     private fun infuserNeedsNanites(helper: GameTestHelper) {

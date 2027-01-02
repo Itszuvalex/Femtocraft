@@ -1,6 +1,7 @@
 package com.itszuvalex.femtocraft.industry
 
 import com.itszuvalex.femtocraft.FemtoRegistries
+import com.itszuvalex.femtocraft.core.ResearchBlockItem
 import net.minecraft.world.item.Item
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.SoundType
@@ -36,6 +37,10 @@ object IndustryContent {
     @JvmField val REDSTONEREPLACEMENT_DUST = material("redstonereplacement_dust")
     @JvmField val LAPISREPLACEMENT_DUST = material("lapisreplacement_dust")
     @JvmField val DIAMONDREPLACEMENT_DUST = material("diamondreplacement_dust")
+    @JvmField val IRON_ORE_CRYSTAL = material("iron_ore_crystal")
+    @JvmField val GOLD_ORE_CRYSTAL = material("gold_ore_crystal")
+    @JvmField val RIFTIRON_ORE_CRYSTAL = material("riftiron_ore_crystal")
+    @JvmField val PHASEMETAL_ORE_CRYSTAL = material("phasemetal_ore_crystal")
     @JvmField val RIFTIRON_INGOT_DEVOID = material("riftiron_ingot_devoid")
     @JvmField val RIFTIRON_INGOT_ACTIVATED = material("riftiron_ingot_activated")
     @JvmField val PHASEMETAL_INGOT_DEVOID = material("phasemetal_ingot_devoid")
@@ -57,6 +62,8 @@ object IndustryContent {
     // Machines
     @JvmField val NANO_FURNACE = block("nano_furnace", true, ::NanoFurnaceBlock, ::machine)
     @JvmField val DEMOLISHER = block("demolisher", true, ::DemolisherBlock, ::machine)
+    @JvmField val CRYSTALLIZER = block("crystallizer", false, ::CrystallizerBlock, ::machine)
+    @JvmField val CRYSTALLIZER_ITEM = R.ITEMS.registerItem("crystallizer") { ResearchBlockItem(CRYSTALLIZER.get(), it.useBlockDescriptionPrefix(), CrystallizerBlockEntity.TECHNOLOGY) }
     @JvmField val AUTOCRAFTER = block("autocrafter", true, ::AutocrafterBlock, ::machine)
 
     // Frames and frame-built multiblocks (placed by the frame item; no block items, DECISIONS D8)
@@ -66,6 +73,7 @@ object IndustryContent {
 
     @JvmField val NANO_FURNACE_BE = R.blockEntity("nano_furnace", ::NanoFurnaceBlockEntity, NANO_FURNACE::get)
     @JvmField val DEMOLISHER_BE = R.blockEntity("demolisher", ::DemolisherBlockEntity, DEMOLISHER::get)
+    @JvmField val CRYSTALLIZER_BE = R.blockEntity("crystallizer", ::CrystallizerBlockEntity, CRYSTALLIZER::get)
     @JvmField val AUTOCRAFTER_BE = R.blockEntity("autocrafter", ::AutocrafterBlockEntity, AUTOCRAFTER::get)
     @JvmField val FRAME_BE = R.blockEntity("frame", ::FrameBlockEntity, FRAME::get)
     @JvmField val GERMINATION_CHAMBER_BE = R.blockEntity("germination_chamber", ::GerminationChamberBlockEntity, GERMINATION_CHAMBER::get)

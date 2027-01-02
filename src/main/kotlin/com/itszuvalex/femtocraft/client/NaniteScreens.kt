@@ -1,6 +1,8 @@
 package com.itszuvalex.femtocraft.client
 
+import com.itszuvalex.femtocraft.host.NaniteArchetypes
 import com.itszuvalex.femtocraft.nanite.NaniteExtractorBlockEntity
+import com.itszuvalex.itszulib.client.ScreenHelpers
 import com.itszuvalex.femtocraft.nanite.NaniteMachineMenu
 import com.itszuvalex.femtocraft.nanite.NaniteStack
 import com.itszuvalex.itszulib.menu.MenuActionPayload
@@ -27,6 +29,10 @@ class NaniteMachineScreen(menu: NaniteMachineMenu, inventory: Inventory, title: 
     override fun extractContents(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
         progress(graphics, 79, 40, 24, 6, menu.progress)
         text(graphics, Component.translatable("gui.femtocraft.nanite.tank", total(menu.tank), NaniteExtractorBlockEntity.TANK_SIZE), 22, 18)
+        if (menu.tank.isNotEmpty()) ScreenHelpers.tooltipIfHovered(graphics, mouseX, mouseY, leftPos + 22, topPos + 18, 100, 9, menu.tank.map { stack ->
+            Component.translatable("gui.femtocraft.nanite_vault.nanites", NaniteArchetypes.byId(stack.archetype)?.displayName ?: Component.literal(stack.archetype), stack.amount)
+        })
+        waiting(graphics, menu.waiting, 22, 27, mouseX, mouseY)
         text(graphics, Component.translatable("gui.femtocraft.nanite.player", total(menu.playerTank)), 22, 60)
     }
 

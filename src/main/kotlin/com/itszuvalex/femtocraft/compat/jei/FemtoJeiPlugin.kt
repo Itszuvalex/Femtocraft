@@ -1,10 +1,14 @@
 package com.itszuvalex.femtocraft.compat.jei
 
 import com.itszuvalex.femtocraft.Femtocraft
+import com.itszuvalex.femtocraft.arts.Microstructures
+import com.itszuvalex.femtocraft.host.NaniteArchetypes
+import com.itszuvalex.femtocraft.industry.CrystallizerBlockEntity
 import com.itszuvalex.femtocraft.industry.DustRecipes
 import com.itszuvalex.femtocraft.industry.GerminationRecipe
 import com.itszuvalex.femtocraft.industry.GerminationRecipes
 import com.itszuvalex.femtocraft.industry.IndustryContent
+import com.itszuvalex.femtocraft.industry.OreCrystals
 import com.itszuvalex.femtocraft.nanite.CybermaterialNanites
 import com.itszuvalex.femtocraft.nanite.NaniteContent
 import com.itszuvalex.femtocraft.nanite.NaniteInfusionRecipes
@@ -21,11 +25,13 @@ import mezz.jei.api.recipe.types.IRecipeType
 import mezz.jei.api.registration.IRecipeCatalystRegistration
 import mezz.jei.api.registration.IRecipeCategoryRegistration
 import mezz.jei.api.registration.IRecipeRegistration
+import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.ItemLike
+import net.minecraft.world.level.material.Fluids
 
 /**
  * JEI integration: a category per Femtocraft machine recipe table, and the furnaces as catalysts for vanilla smelting.
@@ -39,6 +45,7 @@ class FemtoJeiPlugin : IModPlugin {
         val gui = registration.jeiHelpers.guiHelper
         registration.addRecipeCategories(
             CrushingCategory(gui),
+            CrystallizingCategory(gui),
             GerminationCategory(gui),
             NaniteInfusionCategory(gui),
             NaniteExtractionCategory(gui),
@@ -48,6 +55,7 @@ class FemtoJeiPlugin : IModPlugin {
 
     override fun registerRecipes(registration: IRecipeRegistration) {
         registration.addRecipes(CRUSHING, DustRecipes.all().map { (input, output) -> Crushing(input, output) })
+        registration.addRecipes(CRYSTALLIZING, OreCrystals.all().map { (input, output) -> Crystallizing(input, output) })
         registration.addRecipes(GERMINATION, GerminationRecipes.all())
         registration.addRecipes(NANITE_INFUSION, NaniteInfusionRecipes.all())
         registration.addRecipes(NANITE_EXTRACTION, CybermaterialNanites.all().map { (item, nanites) -> Extraction(item, nanites) })
@@ -57,6 +65,7 @@ class FemtoJeiPlugin : IModPlugin {
     override fun registerRecipeCatalysts(registration: IRecipeCatalystRegistration) {
         registration.addCraftingStation(RecipeTypes.SMELTING, IndustryContent.NANO_FURNACE.get())
         registration.addCraftingStation(CRUSHING, IndustryContent.DEMOLISHER.get())
+        registration.addCraftingStation(CRYSTALLIZING, IndustryContent.CRYSTALLIZER.get())
         // The germination chamber is a frame multiblock with no item of its own; the frame item builds it.
         registration.addCraftingStation(GERMINATION, IndustryContent.FRAME_ITEM.get())
         registration.addCraftingStation(NANITE_INFUSION, NaniteContent.NANITE_INFUSER.get())
@@ -66,10 +75,13 @@ class FemtoJeiPlugin : IModPlugin {
 
     data class Crushing(val input: ItemStack, val output: ItemStack)
 
+    data class Crystallizing(val input: ItemStack, val output: ItemStack)
+
     data class Extraction(val input: Item, val nanites: NaniteStack)
 
     companion object {
         val CRUSHING: IRecipeType<Crushing> = IRecipeType.create(id("crushing"), Crushing::class.java)
+        val CRYSTALLIZING: IRecipeType<Crystallizing> = IRecipeType.create(id("crystallizing"), Crystallizing::class.java)
         val GERMINATION: IRecipeType<GerminationRecipe> = IRecipeType.create(id("germination"), GerminationRecipe::class.java)
         val NANITE_INFUSION: IRecipeType<NaniteInfusionRecipes.Recipe> = IRecipeType.create(id("nanite_infusion"), NaniteInfusionRecipes.Recipe::class.java)
         val NANITE_EXTRACTION: IRecipeType<Extraction> = IRecipeType.create(id("nanite_extraction"), Extraction::class.java)
@@ -109,13 +121,26 @@ private abstract class SimpleCategory<T : Any>(
 }
 
 private class CrushingCategory(gui: IGuiHelper) :
-    SimpleCategory<FemtoJeiPlugin.Crushing>(FemtoJeiPlugin.CRUSHING, "jei.femtocraft.crushing", gui, IndustryContent.DEMOLISHER.get(), 24) {
+    SimpleCategory<FemtoJeiPlugin.Crushing>(FemtoJeiPlugin.CRUSHING, "jei.femtocraft.crushing", gui, IndustryContent.DEMOLISHER.get(), 34) {
     override fun setRecipe(builder: IRecipeLayoutBuilder, recipe: FemtoJeiPlugin.Crushing, focuses: IFocusGroup) {
         builder.addInputSlot(INPUT_X, SLOT_Y).setStandardSlotBackground().add(recipe.input)
         builder.addOutputSlot(OUTPUT_X, SLOT_Y).setOutputSlotBackground().add(recipe.output)
     }
 
-    override fun text(recipe: FemtoJeiPlugin.Crushing): List<Component> = emptyList()
+    override fun text(recipe: FemtoJeiPlugin.Crushing): List<Component> =
+        DustRecipes.bonusChance(recipe.input).takeIf { it > 0 }?.let { listOf(Component.translatable("jei.femtocraft.bonus", Math.round(it * 100))) }.orEmpty()
+}
+
+private class CrystallizingCategory(gui: IGuiHelper) :
+    SimpleCategory<FemtoJeiPlugin.Crystallizing>(FemtoJeiPlugin.CRYSTALLIZING, "jei.femtocraft.crystallizing", gui, IndustryContent.CRYSTALLIZER.get()) {
+    override fun setRecipe(builder: IRecipeLayoutBuilder, recipe: FemtoJeiPlugin.Crystallizing, focuses: IFocusGroup) {
+        builder.addInputSlot(2, SLOT_Y).setStandardSlotBackground().add(Fluids.WATER, CrystallizerBlockEntity.WATER_EACH.toLong())
+        builder.addInputSlot(INPUT_X + 2, SLOT_Y).setStandardSlotBackground().add(recipe.input)
+        builder.addOutputSlot(OUTPUT_X, SLOT_Y).setOutputSlotBackground().add(recipe.output)
+    }
+
+    override fun text(recipe: FemtoJeiPlugin.Crystallizing): List<Component> =
+        listOf(naniteText("jei.femtocraft.nanites_consumed", NaniteStack(NaniteArchetypes.INDUSTRY.id, CrystallizerBlockEntity.SEED_NANITES)))
 }
 
 private class GerminationCategory(gui: IGuiHelper) :
@@ -138,13 +163,16 @@ private class GerminationCategory(gui: IGuiHelper) :
 }
 
 private class NaniteInfusionCategory(gui: IGuiHelper) :
-    SimpleCategory<NaniteInfusionRecipes.Recipe>(FemtoJeiPlugin.NANITE_INFUSION, "jei.femtocraft.nanite_infusion", gui, NaniteContent.NANITE_INFUSER.get()) {
+    SimpleCategory<NaniteInfusionRecipes.Recipe>(FemtoJeiPlugin.NANITE_INFUSION, "jei.femtocraft.nanite_infusion", gui, NaniteContent.NANITE_INFUSER.get(), 50) {
     override fun setRecipe(builder: IRecipeLayoutBuilder, recipe: NaniteInfusionRecipes.Recipe, focuses: IFocusGroup) {
         builder.addInputSlot(INPUT_X, SLOT_Y).setStandardSlotBackground().add(recipe.input())
         builder.addOutputSlot(OUTPUT_X, SLOT_Y).setOutputSlotBackground().add(recipe.output())
     }
 
-    override fun text(recipe: NaniteInfusionRecipes.Recipe): List<Component> = listOf(naniteText("jei.femtocraft.nanites_consumed", recipe.nanites))
+    override fun text(recipe: NaniteInfusionRecipes.Recipe): List<Component> = listOfNotNull(
+        naniteText("jei.femtocraft.nanites_consumed", recipe.nanites),
+        recipe.microstructures.takeIf { it.isNotEmpty() }?.let { m -> Minecraft.getInstance().level?.let { Microstructures.REGISTRY.of(it.registryAccess()).describe(m) } },
+    )
 }
 
 private class NaniteExtractionCategory(gui: IGuiHelper) :

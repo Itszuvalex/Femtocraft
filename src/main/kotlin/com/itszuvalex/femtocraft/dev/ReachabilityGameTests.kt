@@ -11,6 +11,9 @@ import com.itszuvalex.femtocraft.hive.HiveContent
 import com.itszuvalex.femtocraft.industry.DustRecipes
 import com.itszuvalex.femtocraft.industry.FrameMultiblocks
 import com.itszuvalex.femtocraft.industry.GerminationRecipes
+import com.itszuvalex.femtocraft.industry.IndustryContent
+import com.itszuvalex.femtocraft.industry.OreCrystals
+import com.itszuvalex.femtocraft.nanite.NaniteContent
 import com.itszuvalex.femtocraft.nanite.NaniteInfusionRecipes
 import com.itszuvalex.femtocraft.worldgen.CrystalClusterBlockEntity
 import net.minecraft.util.RandomSource
@@ -41,13 +44,13 @@ object ReachabilityGameTests {
      * Femtocraft items nothing makes yet, as of the first run of this test. Remove an item when it gains a source (the
      * test insists); do not add one without deciding it is meant to be unobtainable.
      *
-     * - No crafting recipe, so only breaking a placed one gives it: the fluid, item and nanite repositories, the nanite extractor and infuser, refined
+     * - No crafting recipe, so only breaking a placed one gives it: the fluid, item and nanite repositories, the nanite extractor, refined
      *   substrate and the glow stick.
      * - Nothing at all: dumb dust, the configurator, nano lash, nano pack, solar panel, and `shift_test`.
      */
     private val KNOWN_UNOBTAINABLE: Set<String> = setOf(
         "femtocraft:fluid_repository", "femtocraft:item_repository", "femtocraft:nanite_repository",
-        "femtocraft:nanite_extractor", "femtocraft:nanite_infuser",
+        "femtocraft:nanite_extractor",
         "femtocraft:refined_substrate", "femtocraft:glow_stick",
         "femtocraft:dumb_dust", "femtocraft:configurator", "femtocraft:nano_lash", "femtocraft:nano_pack",
         "femtocraft:solar_panel", "femtocraft:shift_test",
@@ -79,9 +82,10 @@ object ReachabilityGameTests {
 
     private fun producers(helper: GameTestHelper): List<Producer<Item>> {
         val producers = ArrayList<Producer<Item>>(Reachability.recipeProducers(helper.level))
-        for ((input, output) in DustRecipes.all()) producers += Producer("dust of ${input.item}", listOf(setOf(input.item)), setOf(output.item))
+        for ((input, output) in DustRecipes.all()) producers += Producer("dust of ${input.item}", listOf(setOf(input.item), setOf(IndustryContent.DEMOLISHER.get().asItem())), setOf(output.item))
+        for ((input, output) in OreCrystals.all()) producers += Producer("crystals of ${input.item}", listOf(setOf(input.item), setOf(IndustryContent.CRYSTALLIZER.get().asItem())), setOf(output.item))
         for (r in GerminationRecipes.all()) producers += Producer("germinating ${r.input}", listOf(setOf(r.input)), r.results.map { it.first }.toSet())
-        for (r in NaniteInfusionRecipes.all()) producers += Producer("infusing ${r.input()}", listOf(setOf(r.input())), setOf(r.output()))
+        for (r in NaniteInfusionRecipes.all()) producers += Producer("infusing ${r.input()}", listOf(setOf(r.input()), setOf(NaniteContent.NANITE_INFUSER.get().asItem())) + (if (r.microstructures.isEmpty()) emptyList() else listOf(setOf(ArtsContent.PLATE.get().asItem()), setOf(HiveContent.HIVE.get().asItem()))), setOf(r.output()))
         for (mb in FrameMultiblocks.all()) {
             producers += Producer("building ${mb.id}", mb.required().map { setOf(it.item) }, setOf(mb.packedItem?.invoke() ?: mb.block.asItem()))
         }
