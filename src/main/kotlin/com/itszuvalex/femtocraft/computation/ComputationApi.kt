@@ -121,7 +121,7 @@ class ComputationConduit : LeafConduit<ComputationConduit, ComputationNetwork, I
 
     override fun detach(leaf: IComputationLeaf, face: Direction) = leaf.disconnectComputation(face)
 
-    override fun distributionParticipants(): Sequence<DistributionParticipant> = attachedLeaves().asSequence().mapNotNull { (key, leaf) ->
+    override fun distributionParticipants(): Sequence<DistributionParticipant> = if (leafFaces.isEmpty()) emptySequence() else attachedLeaves().asSequence().mapNotNull { (key, leaf) ->
         leaf.computation()?.let { DistributionParticipant(key, it.role, it.resource) }
     }
 }

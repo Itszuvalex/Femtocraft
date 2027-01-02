@@ -49,20 +49,27 @@ class LogisticsNetwork(id: Int) : TileNetwork<LogisticsConduit, LogisticsNetwork
 
     override fun create(): LogisticsNetwork = LogisticsNetwork(WirelessPowerNetwork.nextId())
 
-    fun connections(): List<Connection<*>> = getNodes().flatMap { it.connections() }.toList()
+    fun connections(): List<Connection<*>> {
+        val all = ArrayList<Connection<*>>()
+        getNodes().forEach { all += it.connections() }
+        return all
+    }
 
     override fun onTickEnd() {
         val connections = connections()
-        connections.filter { it.active }.forEach { it.contributeFlops(it.passiveFlopGen) }
+        if (connections.isEmpty()) return
+        connections.forEach { if (it.active) it.contributeFlops(it.passiveFlopGen) }
         Chips.KINDS.forEach { route(it, connections) }
     }
 
     private fun <B : Any> route(kind: ChipKind<B>, all: List<Connection<*>>) {
         @Suppress("UNCHECKED_CAST")
         val connections = all.filter { it.kind === kind } as List<Connection<B>>
+        val inputs = connections.filter { it.direction == ConnectionDirection.INPUT && !kind.isEmpty(it.buffer) }
+        if (inputs.isEmpty()) return
         val outputs = connections.filter { it.direction == ConnectionDirection.OUTPUT }
             .sortedWith(compareBy<Connection<B>> { kind.isEmpty(it.buffer) }.thenBy { kind.sortKey(it.buffer) })
-        for (input in connections.filter { it.direction == ConnectionDirection.INPUT && !kind.isEmpty(it.buffer) }) {
+        for (input in inputs) {
             for (output in outputs) {
                 if (kind.isEmpty(input.buffer)) break
                 if (output.channel != input.channel || !output.canInsert(input.buffer)) continue
@@ -99,6 +106,7 @@ class LogisticsConduit : FragNetworkedWire<LogisticsConduit, LogisticsNetwork>({
 
     /** A chip slot changed: save, and sync if the chips shown in the world changed. */
     private fun chipsChanged() {
+        connected = null
         val layout = computeLayout()
         if (layout == chipLayout) markDirty()
         else {
@@ -130,11 +138,13 @@ class LogisticsConduit : FragNetworkedWire<LogisticsConduit, LogisticsNetwork>({
 
         override fun setSlot(index: Int, stack: IItemStack) {
             flops[index] = null
+            connected = null
             super.setSlot(index, stack)
         }
 
         override fun setSlotQuietly(index: Int, stack: IItemStack) {
             flops[index] = null
+            connected = null
             super.setSlotQuietly(index, stack)
         }
 
@@ -178,13 +188,17 @@ class LogisticsConduit : FragNetworkedWire<LogisticsConduit, LogisticsNetwork>({
         override fun remove(amount: Double): Double = 0.0
     }
 
-    fun connections(): List<Connection<*>> {
+    /** [connections], until a chip or the level is another: networks ask for them every tick. */
+    private var connected: List<Connection<*>>? = null
+
+    /** A connection for each chip in the conduit. */
+    fun connections(): List<Connection<*>> = connected ?: run {
         val level = lvl ?: return listOf()
         val pos = host?.blockEntity()?.getBlockPos() ?: return listOf()
-        return Direction.entries.flatMap { face ->
+        Direction.entries.flatMap { face ->
             val storage = chips[face.get3DDataValue()]
             (0 until storage.size()).mapNotNull { Chips.connection(storage.chip(it), level, pos, face, storage.counter(it)) { markDirty() } }
-        }
+        }.also { connected = it }
     }
 
     private fun refreshInventories() {
@@ -210,6 +224,7 @@ class LogisticsConduit : FragNetworkedWire<LogisticsConduit, LogisticsNetwork>({
 
     override fun onLoad(level: ILevel, pos: BlockPos) {
         lvl = level.toMinecraft()
+        connected = null
         super.onLoad(level, pos)
         refreshInventories()
     }
@@ -270,7 +285,9 @@ class ConduitBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(Lo
     /**
      * Arms towards connected conduits and inventories (the model's, see [ConduitArms]).
      */
-    override fun serverTick() = ConduitArms.sync(this) { conduit.isConnected(it) || conduit.inventoryFaces[it] }
+    override fun serverTick() = arms.sync(conduit.connections.bits or conduit.inventoryFaces.bits)
+
+    private val arms = ConduitArms.Sync(this)
 
     /** Whether [state] (this block's) shows an arm on [face]. */
     fun hasArm(state: BlockState, face: Direction): Boolean = ConduitArms.PROPERTIES.getValue(face).let { it in state.properties && state.getValue(it) }

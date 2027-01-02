@@ -93,7 +93,11 @@ object PowerCrystals {
 
     fun set(stack: ItemStack, data: PowerCrystalData) {
         stack.set(COMPONENT.get(), data)
-        stack.set(DataComponents.CUSTOM_MODEL_DATA, CustomModelData(listOf(), listOf(), listOf(data.type), listOf(data.color)))
+        // A crystal's charge changes every tick, its looks hardly ever.
+        val looks = stack.get(DataComponents.CUSTOM_MODEL_DATA)
+        if (looks?.strings()?.singleOrNull() != data.type || looks.colors().singleOrNull() != data.color) {
+            stack.set(DataComponents.CUSTOM_MODEL_DATA, CustomModelData(listOf(), listOf(), listOf(data.type), listOf(data.color)))
+        }
     }
 
     /**

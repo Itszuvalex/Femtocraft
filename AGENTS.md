@@ -31,6 +31,7 @@ tools/dev.sh [-b <branch>] [gradle args]  # clone ItszuLib if missing, switch bo
 ./gradlew runServer             # dev dedicated server (run/eula.txt must say eula=true)
 python3 tools/gen_obj.py        # convert art/obj_models into normalized OBJ models + textures (run before gen_assets)
 tools/itszulib-ref.sh <ref> runClient  # build/run against an ItszuLib branch, tag or commit (see Dependencies)
+tools/bench.sh [client]         # what a large base costs: tick time and traffic, or frame time of the effects (DECISIONS D35)
 python3 tools/gen_assets.py     # regenerate models, blockstates, loot tables, tags, lang, recipes, worldgen JSON
 ./gradlew runClient -Pshowcase  # dev client in run/saves/showcase with every OBJ block on display (dev/DevShowcase.kt);
                                 # -Pshowcase=<n> starts at view n
@@ -341,6 +342,11 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   sound an AI makes in [docs/AI-ART.md](docs/AI-ART.md), and mark PNGs with `tools/ai_art.py --mark` (`gen_assets.py`
   marks what it draws; `derived=True` is only for textures made mechanically from original art). `AiArtTest` compares the
   list with the marks.
+
+- **Performance** (maintainer, DECISIONS D35): light on the server tick, the network, login and the client's frames. Run
+  `tools/bench.sh` (`dev/DevBenchmark.kt`) before and after anything that ticks, syncs or draws, and give a new machine or effect
+  a place in its sections or scenes. Work out what a tick needs once and keep it until what it came from changes; sync changes, not
+  state; draw moving parts with `FemtoRenderers.draw`, which keeps them in one draw call.
 
 ## Kotlin conventions
 

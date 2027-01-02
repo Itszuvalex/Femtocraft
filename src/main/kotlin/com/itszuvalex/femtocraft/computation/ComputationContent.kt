@@ -56,7 +56,9 @@ class ComputationConduitBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlo
     }
 
     /** Arms towards connected conduits and attached leaves (the model's, see [ConduitArms]). */
-    override fun serverTick() = ConduitArms.sync(this) { conduit.isConnected(it) || conduit.leafFaces[it] }
+    override fun serverTick() = arms.sync(conduit.connections.bits or conduit.leafFaces.bits)
+
+    private val arms = ConduitArms.Sync(this)
 
     override fun clientTick() = updateBlend()
 
