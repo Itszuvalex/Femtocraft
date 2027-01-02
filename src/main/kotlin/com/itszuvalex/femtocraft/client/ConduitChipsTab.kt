@@ -40,7 +40,7 @@ object ConduitChipsTab {
     fun panel(menu: ConduitMenu): SidePanel {
         val selection = Selection(menu.containerId) { i -> menu.slots.getOrNull(i)?.item ?: ItemStack.EMPTY }
         val title = Component.translatable("gui.femtocraft.conduit.chips.title")
-        val content = Column(listOf<ScreenComponent>(ChipPicker(selection)) + controls(selection), gap = 5)
+        val content = Column(listOf<ScreenComponent>(ChipPicker(selection, menu.blockEntity)) + controls(selection), gap = 5)
         return SidePanel(Component.translatable("gui.femtocraft.conduit.chips.tab"), title, TitledPanel(title, content),
             icon = ItemStack(LogisticsContent.ITEM_CHIP.get()), accent = ButtonAccents.IO)
     }
@@ -104,13 +104,15 @@ object ConduitChipsTab {
 
     /**
      * The conduit's chips laid out as on the main page (two faces a row, four chips a face); clicking a chip selects
-     * it, nothing more.
+     * it, nothing more. Faces that touch nothing a chip could use are faded, and a face's letter tells what it touches.
      */
-    class ChipPicker(private val selection: Selection) : ScreenComponent(WIDTH, 3 * ROW) {
+    class ChipPicker(private val selection: Selection, private val conduit: com.itszuvalex.femtocraft.logistics.ConduitBlockEntity?) : ScreenComponent(WIDTH, 3 * ROW) {
         private fun cellX(slot: Int): Int {
             val face = slot / LogisticsConduit.CHIPS_PER_FACE
             return x + (face % 2) * (FACE_W + GAP) + LETTER_W + (slot % LogisticsConduit.CHIPS_PER_FACE) * CELL
         }
+
+        private fun isConnected(face: Int): Boolean = conduit?.conduit?.inventoryFaces?.get(Direction.from3DDataValue(face)) ?: true
 
         private fun cellY(slot: Int): Int = y + (slot / LogisticsConduit.CHIPS_PER_FACE / 2) * ROW
 
@@ -123,13 +125,16 @@ object ConduitChipsTab {
             for (face in Direction.entries) {
                 val i = face.get3DDataValue()
                 val first = i * LogisticsConduit.CHIPS_PER_FACE
-                graphics.text(font, Component.literal(face.serializedName.substring(0, 1).uppercase()), cellX(first) - LETTER_W + 1, cellY(first) + 5, ScreenStyle.TEXT, false)
+                graphics.text(font, Component.literal(face.serializedName.substring(0, 1).uppercase()), cellX(first) - LETTER_W + 1, cellY(first) + 5,
+                    if (isConnected(i)) ScreenStyle.TEXT else ScreenStyle.TEXT_MUTED, false)
+                if (conduit != null) com.itszuvalex.itszulib.client.ScreenHelpers.tooltipIfHovered(graphics, mouseX, mouseY, cellX(first) - LETTER_W, cellY(first), LETTER_W, CELL, ConduitFaces.tooltip(conduit, face))
             }
             val hovered = slotAt(mouseX.toDouble(), mouseY.toDouble())
             for (slot in 0 until SLOTS) {
                 val cx = cellX(slot)
                 val cy = cellY(slot)
                 ScreenStyle.slot(graphics, cx + 1, cy + 1)
+                if (!isConnected(slot / LogisticsConduit.CHIPS_PER_FACE)) graphics.fill(cx + 1, cy + 1, cx + 17, cy + 17, ConduitFaces.SHADE)
                 val chip = selection.chipAt(slot)
                 if (!chip.isEmpty) graphics.item(chip, cx + 1, cy + 1)
                 if (slot == selection.index && !chip.isEmpty) outline(graphics, cx, cy)

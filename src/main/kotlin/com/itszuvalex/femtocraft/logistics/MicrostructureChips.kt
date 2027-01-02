@@ -51,6 +51,8 @@ object MicrostructureChipKind : ChipKind<MicrostructureStack>("microstructure", 
     override val filterKind: FilterKind<MicrostructureStack> get() = MicrostructureFilterKind
     override val filterable: Boolean get() = true
 
+    override fun isStore(level: Level, pos: BlockPos, side: Direction): Boolean = MicrostructureAccess.isStore(level, pos, side)
+
     override fun canAccept(level: Level, pos: BlockPos, side: Direction, offer: MicrostructureStack): Boolean =
         MicrostructureAccess.canAccept(level, pos, side, offer.kind)
 

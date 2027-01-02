@@ -22,7 +22,10 @@ import com.itszuvalex.itszulib.client.ScreenHelpers
 import com.itszuvalex.itszulib.menu.MenuActionPayload
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import com.itszuvalex.itszulib.client.screen.ButtonAccents
+import com.itszuvalex.itszulib.client.screen.ScreenStyle
 import com.itszuvalex.itszulib.client.screen.ThemedButton
+import com.itszuvalex.femtocraft.logistics.Chips
+import com.itszuvalex.femtocraft.logistics.LogisticsConduit
 import net.minecraft.core.Direction
 import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.player.Inventory
@@ -54,7 +57,9 @@ class NaniteRepositoryScreen(menu: NaniteRepositoryMenu, inventory: Inventory, t
 }
 
 /**
- * The logistics conduit: four chip slots on each face, for putting chips in and taking them out. Chips are configured
+ * The logistics conduit: a row for each face with the block it touches ([ConduitFaces]) and its four chip slots, for putting chips
+ * in and taking them out. A bar over a chip is blue if it takes from the block, orange if
+ * it puts into it. Slots of a face with nothing for any chip are dark, and a chip in one is ringed red. Chips are configured
  * in the chips tab ([ConduitChipsTab]), where clicking a chip only selects it.
  */
 class ConduitScreen(menu: ConduitMenu, inventory: Inventory, title: Component) : FemtoScreen<ConduitMenu>(menu, inventory, title, 176, ConduitMenu.HEIGHT) {
@@ -67,9 +72,30 @@ class ConduitScreen(menu: ConduitMenu, inventory: Inventory, title: Component) :
     }
 
     override fun extractContents(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
+        val be = menu.blockEntity ?: return
         for (face in Direction.entries) {
-            val i = face.get3DDataValue()
-            text(graphics, Component.literal(face.serializedName.substring(0, 1).uppercase()), 16 + (i % 2) * 76, 22 + (i / 2) * 20)
+            val x = leftPos + 7
+            val y = topPos + ConduitMenu.rowY(face.get3DDataValue())
+            val connected = be.conduit.inventoryFaces[face]
+            val width = ConduitMenu.SLOTS_X - 7 - 4
+            if (connected) graphics.fill(x, y, x + 2, y + 16, ConduitFaces.CONNECTED)
+            val icon = ConduitFaces.icon(be, face)
+            if (!icon.isEmpty) graphics.fakeItem(icon, x + 4, y)
+            val color = if (connected) ScreenStyle.TEXT else ScreenStyle.TEXT_MUTED
+            graphics.text(font, ConduitFaces.side(face), x + 22, y, color, false)
+            graphics.text(font, ConduitFaces.fit(font, ConduitFaces.block(be, face), width - 22), x + 22, y + 9, color, false)
+            for (i in 0 until LogisticsConduit.CHIPS_PER_FACE) {
+                val slot = menu.slots[face.get3DDataValue() * LogisticsConduit.CHIPS_PER_FACE + i]
+                val sx = leftPos + slot.x
+                val sy = topPos + slot.y
+                if (connected) {
+                    ConduitFaces.directionColor(Chips.settingsOf(slot.item)?.direction)?.let { graphics.fill(sx, sy, sx + 16, sy + 2, it) }
+                    continue
+                }
+                if (slot.hasItem()) graphics.fill(sx - 1, sy - 1, sx + 17, sy + 17, ConduitFaces.USELESS)
+                graphics.fill(sx, sy, sx + 16, sy + 16, ConduitFaces.SHADE)
+            }
+            ScreenHelpers.tooltipIfHovered(graphics, mouseX, mouseY, x, y, width, 18, ConduitFaces.tooltip(be, face))
         }
     }
 }
@@ -90,7 +116,9 @@ class ChipScreen(menu: ChipMenu, inventory: Inventory, title: Component) : Femto
     }
 
     override fun extractContents(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
-        text(graphics, Component.translatable("gui.femtocraft.chip.face", menu.face.serializedName), ChipMenu.CHIP_X + 22, ChipMenu.CHIP_Y + 5)
+        val be = menu.blockEntity ?: return
+        val line = Component.empty().append(ConduitFaces.side(menu.face)).append(": ").append(ConduitFaces.block(be, menu.face))
+        text(graphics, Component.literal(ConduitFaces.fit(font, line, 138)), ChipMenu.CHIP_X + 22, ChipMenu.CHIP_Y + 5)
     }
 
     companion object {

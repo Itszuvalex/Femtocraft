@@ -4,9 +4,7 @@ import com.itszuvalex.femtocraft.Femtocraft
 import com.itszuvalex.femtocraft.core.ConduitArms
 import com.itszuvalex.femtocraft.core.FemtoBlockEntity
 import com.itszuvalex.femtocraft.core.FemtoEntityBlock
-import com.itszuvalex.femtocraft.nanite.NaniteModules
 import com.itszuvalex.femtocraft.power.WirelessPowerNetwork
-import com.itszuvalex.itszulib.api.adapters.IBlockEntity
 import com.itszuvalex.itszulib.api.adapters.IItemStack
 import com.itszuvalex.itszulib.api.adapters.ILevel
 import com.itszuvalex.itszulib.api.adapters.IModule
@@ -36,7 +34,6 @@ import net.minecraft.world.phys.shapes.CollisionContext
 import net.minecraft.world.phys.shapes.Shapes
 import net.minecraft.world.phys.shapes.VoxelShape
 import net.neoforged.fml.LogicalSide
-import net.neoforged.neoforge.capabilities.Capabilities
 
 /**
  * Network of logistics conduits. Each tick every chip earns its passive flops, then, for each chip kind, input chips'
@@ -87,6 +84,13 @@ class LogisticsNetwork(id: Int) : TileNetwork<LogisticsConduit, LogisticsNetwork
 class LogisticsConduit : FragNetworkedWire<LogisticsConduit, LogisticsNetwork>({ LogisticsNetwork(WirelessPowerNetwork.nextId()) }) {
     @JvmField
     val inventoryFaces = FaceBitSet()
+
+    /** Which faces have something for which kind of chip: bit kind * 6 + face, kinds as in [Chips.KINDS] (synced, key `Reach`). */
+    var reach: Int = 0
+        private set
+
+    /** Whether the block on [face] has something a chip of [kind] moves. */
+    fun reaches(kind: ChipKind<*>, face: Direction): Boolean = reach shr (Chips.KINDS.indexOf(kind) * 6 + face.get3DDataValue()) and 1 != 0
 
     private var lvl: Level? = null
 
@@ -209,11 +213,17 @@ class LogisticsConduit : FragNetworkedWire<LogisticsConduit, LogisticsNetwork>({
         for (face in Direction.entries) {
             val at = pos.relative(face)
             if (!level.isLoaded(at)) continue
-            val be = level.getBlockEntity(at)
-            val inventory = com.itszuvalex.femtocraft.arts.MicrostructureAccess.isStore(level, at, face.opposite) || be != null && (level.getCapability(Capabilities.Item.BLOCK, at, face.opposite) != null ||
-                level.getCapability(Capabilities.Fluid.BLOCK, at, face.opposite) != null ||
-                (be as? IBlockEntity)?.getModule(NaniteModules.NANITE_TANK, face.opposite) != null)
-            val connect = inventory && !isBlocked(face)
+            val blocked = isBlocked(face)
+            var connect = false
+            Chips.KINDS.forEachIndexed { i, kind ->
+                val bit = 1 shl (i * 6 + face.get3DDataValue())
+                val reached = !blocked && kind.isStore(level, at, face.opposite)
+                connect = connect || reached
+                if ((reach and bit != 0) != reached) {
+                    reach = reach xor bit
+                    changed = true
+                }
+            }
             if (inventoryFaces[face] != connect) {
                 inventoryFaces[face] = connect
                 changed = true
@@ -238,6 +248,7 @@ class LogisticsConduit : FragNetworkedWire<LogisticsConduit, LogisticsNetwork>({
     override fun serializeTo(scope: NBTSerializationScope, output: ValueOutput) {
         super.serializeTo(scope, output)
         output.putInt(INV_KEY, inventoryFaces.bits)
+        output.putInt(REACH_KEY, reach)
         if (scope == NBTSerializationScope.DESCRIPTION) output.putLong(CHIPS_KEY, chipLayout)
         if (scope == NBTSerializationScope.LEVEL) {
             val storage = output.child(STORAGE_KEY)
@@ -248,6 +259,7 @@ class LogisticsConduit : FragNetworkedWire<LogisticsConduit, LogisticsNetwork>({
     override fun deserialize(input: ValueInput, scope: NBTSerializationScope) {
         super.deserialize(input, scope)
         inventoryFaces.load(input.getIntOr(INV_KEY, 0))
+        reach = input.getIntOr(REACH_KEY, 0)
         if (scope == NBTSerializationScope.LEVEL) {
             input.child(STORAGE_KEY).ifPresent { storage -> Direction.entries.forEach { d -> storage.child(d.serializedName).ifPresent(chips[d.get3DDataValue()]::deserialize) } }
             chipLayout = computeLayout()
@@ -258,6 +270,7 @@ class LogisticsConduit : FragNetworkedWire<LogisticsConduit, LogisticsNetwork>({
     companion object {
         const val CHIPS_PER_FACE = 4
         const val INV_KEY = "Inv"
+        const val REACH_KEY = "Reach"
         const val STORAGE_KEY = "storage"
         const val CHIPS_KEY = "Chips"
 
@@ -327,15 +340,35 @@ class ConduitBlock(properties: BlockBehaviour.Properties) : FemtoEntityBlock<Con
     override fun createBlockStateDefinition(builder: StateDefinition.Builder<Block, BlockState>) = ConduitArms.addProperties(builder)
 
     override fun getShape(state: BlockState, level: BlockGetter, pos: BlockPos, context: CollisionContext): VoxelShape =
-        (level.getBlockEntity(pos) as? ConduitBlockEntity)?.shape(state) ?: ConduitArms.shape(state)
+        (level.getBlockEntity(pos) as? ConduitBlockEntity)?.let { be ->
+            val held = HELD.firstOrNull { context.isHoldingItem(it.get()) }
+            if (held == null) be.shape(state) else Shapes.or(be.shape(state), ChipPlacement.sockets(be, held.get().kind))
+        } ?: ConduitArms.shape(state)
 
-    /** Using one of the chips shown on the conduit opens that chip's menu; anywhere else, the conduit's. */
+    /** A held chip goes into the conduit ([ChipPlacement]). */
+    override fun useItemOn(
+        itemStack: ItemStack, state: BlockState, level: Level, pos: BlockPos, player: net.minecraft.world.entity.player.Player,
+        hand: net.minecraft.world.InteractionHand, hitResult: net.minecraft.world.phys.BlockHitResult,
+    ): net.minecraft.world.InteractionResult {
+        val be = level.getBlockEntity(pos) as? ConduitBlockEntity
+        if (be == null || !Chips.isChip(itemStack)) return super.useItemOn(itemStack, state, level, pos, player, hand, hitResult)
+        return ChipPlacement.use(be, itemStack, player, hitResult.location, hitResult.direction)
+    }
+
+    /** Using one of the chips shown on the conduit opens that chip's menu, or takes it out when sneaking; anywhere else, the conduit's. */
     override fun useWithoutItem(state: BlockState, level: Level, pos: BlockPos, player: net.minecraft.world.entity.player.Player, hitResult: net.minecraft.world.phys.BlockHitResult): net.minecraft.world.InteractionResult {
         val be = level.getBlockEntity(pos) as? ConduitBlockEntity ?: return super.useWithoutItem(state, level, pos, player, hitResult)
         val slot = be.chipSlotAt(hitResult.location)
         if (slot < 0) return super.useWithoutItem(state, level, pos, player, hitResult)
-        if (player is net.minecraft.server.level.ServerPlayer) be.openChipMenu(player, slot)
+        if (player is net.minecraft.server.level.ServerPlayer) {
+            if (player.isShiftKeyDown && player.mainHandItem.isEmpty) ChipPlacement.takeOut(be, slot, player) else be.openChipMenu(player, slot)
+        }
         return net.minecraft.world.InteractionResult.SUCCESS
+    }
+
+    private companion object {
+        /** The chips that widen the shape while held. */
+        val HELD by lazy { listOf(LogisticsContent.ITEM_CHIP, LogisticsContent.FLUID_CHIP, LogisticsContent.NANITE_CHIP, LogisticsContent.MICROSTRUCTURE_CHIP) }
     }
 }
 

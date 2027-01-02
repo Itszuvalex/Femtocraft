@@ -4,6 +4,11 @@ import com.itszuvalex.femtocraft.Femtocraft
 import com.itszuvalex.femtocraft.industry.FrameItem
 import com.itszuvalex.femtocraft.industry.MultiblockPlacement
 import com.itszuvalex.femtocraft.industry.ShiftItem
+import com.itszuvalex.femtocraft.logistics.ChipNodes
+import com.itszuvalex.femtocraft.logistics.ChipPlacement
+import com.itszuvalex.femtocraft.logistics.Chips
+import com.itszuvalex.femtocraft.logistics.ConduitBlockEntity
+import com.itszuvalex.femtocraft.logistics.LogisticsConduit
 import com.mojang.blaze3d.pipeline.RenderPipeline
 import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.RenderPipelines
@@ -85,10 +90,27 @@ object Previews {
             return
         }
 
+        chip(event, camera, player, level)?.let { return }
+
         held.firstOrNull { it.item is ShiftItem }?.let {
             val dest = shiftDestination(player, level) ?: return@let
             lines(event, camera, listOf(player.boundingBox.move(dest.subtract(player.position())) to SHIFT), SEE_THROUGH_LINES)
         }
+    }
+
+    /** Where the chip in [player]'s hand would go into the conduit looked at: blue takes from the block, orange puts into it, red is full. */
+    private fun chip(event: SubmitCustomGeometryEvent, camera: Vec3, player: net.minecraft.world.entity.player.Player, level: net.minecraft.world.level.Level): Unit? {
+        val kind = Chips.kindOf(player.mainHandItem) ?: return null
+        val hit = (Minecraft.getInstance().hitResult as? BlockHitResult)?.takeIf { it.type == HitResult.Type.BLOCK } ?: return null
+        val be = level.getBlockEntity(hit.blockPos) as? ConduitBlockEntity ?: return null
+        val plan = ChipPlacement.plan(be, kind, hit.location, hit.direction, player.isShiftKeyDown) ?: return null
+        val arm = be.hasArm(be.blockState, plan.face)
+        val first = plan.face.get3DDataValue() * LogisticsConduit.CHIPS_PER_FACE
+        val slots = if (plan.isFull) first until first + LogisticsConduit.CHIPS_PER_FACE else plan.slot..plan.slot
+        val color = if (plan.isFull) BLOCKED else ConduitFaces.directionColor(plan.direction) ?: FITS
+        // Over the conduit, so that it shows from every side.
+        lines(event, camera, slots.map { ChipNodes.box(it, arm).inflate(.005).move(be.blockPos) to color }, SEE_THROUGH_LINES)
+        return Unit
     }
 
     private var shiftKey: Triple<Long, Vec3, Vec3>? = null

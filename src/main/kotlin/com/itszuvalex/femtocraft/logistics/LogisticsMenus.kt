@@ -64,7 +64,8 @@ class NaniteRepositoryMenu(containerId: Int, inventory: Inventory, be: NaniteRep
 }
 
 /**
- * Logistics conduit: one row of four chip slots per face (down, up, north, south, west, east), and actions that cycle a
+ * Logistics conduit: one row of four chip slots per face (down, up, north, south, west, east; shift-click puts one chip into a
+ * face that has something for it), and actions that cycle a
  * chip's connection direction or interface face, or change its filter ([ACTION_FILTER]: an ItszuLib
  * [com.itszuvalex.itszulib.api.filter.FilterActions] action above the slot bits, applied with the carried stack: a cell
  * set to the held item or the fluid it holds, cleared by an empty hand, or the allow/deny mode or component matching
@@ -76,7 +77,7 @@ class ConduitMenu(containerId: Int, inventory: Inventory, be: ConduitBlockEntity
     FemtoMenu<ConduitBlockEntity>(LogisticsContent.CONDUIT_MENU.get(), containerId, inventory, be) {
     init {
         if (be != null) {
-            for (face in 0 until 6) addStorageSlots(be.conduit.chips[face], 26 + (face % 2) * 76, 18 + (face / 2) * 20, columns = 4)
+            for (face in 0 until 6) addStorageSlots(be.conduit.chips[face], SLOTS_X, rowY(face), columns = 4)
         }
         addPlayerInventorySlots(inventory, 8, INVENTORY_Y)
     }
@@ -86,7 +87,29 @@ class ConduitMenu(containerId: Int, inventory: Inventory, be: ConduitBlockEntity
         return applyChipAction(be, carried, action, data)
     }
 
+    /**
+     * A chip from the player's inventory goes, one at a time, into the face that has something for it with the fewest chips (the
+     * first of these); nowhere if there is none.
+     */
+    override fun quickMoveStack(player: Player, index: Int): net.minecraft.world.item.ItemStack {
+        val slot = slots.getOrNull(index)
+        val kind = slot?.takeIf { index >= ChipNodes.SLOTS }?.let { Chips.kindOf(it.item) } ?: return super.quickMoveStack(player, index)
+        val conduit = blockEntity?.conduit ?: return net.minecraft.world.item.ItemStack.EMPTY
+        fun row(face: Direction) = (0 until LogisticsConduit.CHIPS_PER_FACE).map { slots[face.get3DDataValue() * LogisticsConduit.CHIPS_PER_FACE + it] }
+        val target = Direction.entries.filter { face -> conduit.reaches(kind, face) && row(face).any { !it.hasItem() } }
+            .minByOrNull { face -> row(face).count { it.hasItem() } }?.let { face -> row(face).first { !it.hasItem() } }
+        target?.set(slot.remove(1))
+        // One chip a click: a stack returned here would be moved again until nothing fits.
+        return net.minecraft.world.item.ItemStack.EMPTY
+    }
+
     companion object {
+        /** The faces' rows of slots: each beside what the face touches. */
+        const val SLOTS_X = 97
+        const val ROW_H = 19
+
+        fun rowY(face: Int): Int = 18 + face * ROW_H
+
         /**
          * Applies a chip action ([ACTION_MODE], [ACTION_INTERFACE] or [ACTION_FILTER], with its [data]) to the chip in
          * [be] it names, with [carried] in hand. @return False if the action or its chip does not exist.
@@ -112,7 +135,7 @@ class ConduitMenu(containerId: Int, inventory: Inventory, be: ConduitBlockEntity
         const val ACTION_MODE = 0
         const val ACTION_INTERFACE = 1
         const val ACTION_FILTER = 2
-        const val INVENTORY_Y = 94
+        const val INVENTORY_Y = 147
         const val HEIGHT = INVENTORY_Y + 58 + 18 + 6
 
         /** In [ACTION_FILTER]'s data: the filter action, above the slot bits. */

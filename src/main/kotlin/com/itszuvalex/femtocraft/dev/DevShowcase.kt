@@ -193,6 +193,7 @@ object DevShowcase {
     /** Also apart, well clear of the arts views. */
     private const val CORE_VIEW = 91
     const val PROGRESSION_VIEW = 110
+    const val CHIP_VIEW = 117
     private val PROGRESSION_VIEWS = listOf(
         // 110: the ore line (D37), left to right: plate, vessels, infuser, hive, crystallizer, demolisher, nano furnace; 111: the
         // infuser's screen, short of microstructures; 112: the crystallizer's; 113: the new items, in frames
@@ -205,6 +206,10 @@ object DevShowcase {
         // 115: microstructures on the move (D40): a vessel, conduits with chips, cartridges and a drawer wall's port; 116: a filtered chip's screen
         Vec3(23.0, 2.3, -60.0) to Vec3(23.0, 0.4, -63.0),
         Vec3(23.0, 2.3, -60.0) to Vec3(23.0, 0.4, -63.0),
+        // 117: a chip in hand, aimed at a conduit's arm to a chest (D41); 118: that conduit's screen; 119: its chips tab
+        Vec3(22.3, 1.4, -61.4) to Vec3(21.1, 0.55, -62.5),
+        Vec3(22.3, 1.4, -61.4) to Vec3(21.1, 0.55, -62.5),
+        Vec3(22.3, 1.4, -61.4) to Vec3(21.1, 0.55, -62.5),
     )
 
     private fun camera(view: Int): Pair<Vec3, Vec3>? = VIEWS.getOrNull(view) ?: ARTS_VIEWS.getOrNull(view - ARTS_VIEW) ?: PROGRESSION_VIEWS.getOrNull(view - PROGRESSION_VIEW)
@@ -1022,6 +1027,35 @@ object DevShowcase {
             }
             if (view == PROGRESSION_VIEW + 6 && t == MENU_DELAY)
                 (level.getBlockEntity(conduits[0]) as? com.itszuvalex.femtocraft.logistics.ConduitBlockEntity)?.openChipMenu(p, net.minecraft.core.Direction.WEST.get3DDataValue() * com.itszuvalex.femtocraft.logistics.LogisticsConduit.CHIPS_PER_FACE + 3)
+        }
+        if (view in CHIP_VIEW..CHIP_VIEW + 2) {
+            val conduit = BASE.offset(21, 0, -63)
+            val logistics = com.itszuvalex.femtocraft.logistics.LogisticsContent
+            if (t == 1) {
+                for (x in 12..34) for (z in -72..-56) for (y in -1..6) level.setBlockAndUpdate(BASE.offset(x, y, z), (if (y < 0) Blocks.SMOOTH_STONE else Blocks.AIR).defaultBlockState())
+                p.setGameMode(GameType.CREATIVE)
+                p.abilities.flying = true
+                p.onUpdateAbilities()
+                level.setBlockAndUpdate(conduit.west(), Blocks.CHEST.defaultBlockState())
+                level.setBlockAndUpdate(conduit.north(), logistics.FLUID_REPOSITORY.get().defaultBlockState())
+                level.setBlockAndUpdate(conduit, logistics.CONDUIT.get().defaultBlockState())
+                level.setBlockAndUpdate(conduit.east(), logistics.CONDUIT.get().defaultBlockState())
+                p.inventory.clearContent()
+                p.inventory.setItem(0, stack(logistics.ITEM_CHIP.get(), 16).toMinecraft())
+                p.inventory.setItem(1, stack(logistics.FLUID_CHIP.get(), 16).toMinecraft())
+                p.inventory.setSelectedSlot(0)
+            }
+            val be = level.getBlockEntity(conduit) as? com.itszuvalex.femtocraft.logistics.ConduitBlockEntity
+            fun chip(face: net.minecraft.core.Direction, index: Int, item: net.minecraft.world.level.ItemLike) = be?.conduit?.chips?.get(face.get3DDataValue())?.setSlot(index, stack(item))
+            if (t == 30) chip(net.minecraft.core.Direction.WEST, 0, logistics.ITEM_CHIP.get())
+            if (view > CHIP_VIEW && t == 31) {
+                chip(net.minecraft.core.Direction.NORTH, 1, logistics.FLUID_CHIP.get())
+                chip(net.minecraft.core.Direction.EAST, 0, logistics.ITEM_CHIP.get())
+                // One that puts into the chest, beside the one that takes from it.
+                be?.conduit?.chips?.get(net.minecraft.core.Direction.WEST.get3DDataValue())?.setSlot(1, IItemStack.of(com.itszuvalex.femtocraft.logistics.Chips.placed(
+                    net.minecraft.world.item.ItemStack(logistics.ITEM_CHIP.get()), net.minecraft.core.Direction.WEST, com.itszuvalex.femtocraft.logistics.ConnectionDirection.OUTPUT)))
+            }
+            if (view > CHIP_VIEW && t == MENU_DELAY) open(conduit)
         }
         if (view == PROGRESSION_VIEW + 3 && t == 1) framed(level, listOf(industry.IRON_ORE_CRYSTAL.get(), industry.RIFTIRON_ORE_CRYSTAL.get(), industry.PHASEMETAL_ORE_CRYSTAL.get()))
     }

@@ -34,9 +34,9 @@ class ConnectionSettingsTest {
     }
 
     @Test
-    fun Defaults_EvenFacesInputOddOutputFacingBackIn() {
+    fun Defaults_TakeFromTheBlockThroughTheSideTouched() {
         assertEquals(ConnectionDirection.INPUT, ConnectionSettings.defaults(Direction.DOWN, 1.0).direction)
-        assertEquals(ConnectionDirection.OUTPUT, ConnectionSettings.defaults(Direction.UP, 1.0).direction)
+        assertEquals(ConnectionDirection.INPUT, ConnectionSettings.defaults(Direction.UP, 1.0).direction)
         assertEquals(Direction.DOWN, ConnectionSettings.defaults(Direction.UP, 1.0).interfaceDirection)
         assertEquals(ConnectionDirection.DISABLED, ConnectionSettings.defaults(null, 1.0).direction)
     }

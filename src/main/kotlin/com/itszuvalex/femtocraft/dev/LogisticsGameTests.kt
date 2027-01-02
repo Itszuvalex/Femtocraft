@@ -78,6 +78,9 @@ object LogisticsGameTests {
         DevGameTests.test("conduit_menu_cycles_chip_mode_and_interface", body = ::conduitMenu)
         DevGameTests.test("conduit_shows_its_chips_in_the_world", body = ::chipsShown)
         DevGameTests.test("using_a_shown_chip_opens_its_own_menu", body = ::chipMenu)
+        DevGameTests.test("using_a_chip_on_a_conduit_puts_it_where_it_does_something", body = ::chipByHand)
+        DevGameTests.test("sneaking_empty_handed_takes_a_chip_out", body = ::chipTakenOut)
+        DevGameTests.test("shift_clicked_chips_go_one_by_one_to_faces_that_use_them", body = ::chipShiftClick)
         DevGameTests.test("chip_filter_limits_what_an_input_chip_pulls", body = ::filteredInput)
         DevGameTests.test("chip_filter_limits_what_an_output_chip_takes", body = ::filteredOutput)
         DevGameTests.test("chip_pulls_filtered_items_through_a_vault_index", body = ::filteredVault)
@@ -175,7 +178,9 @@ object LogisticsGameTests {
 
     private fun <B : Any> primed(kind: ChipKind<B>, stack: ItemStack, face: Direction, channel: String, flops: Double) {
         val d = kind.defaults(face)
-        stack.set(kind.component, d.with(settings = d.settings.copy(flops = flops, channel = channel)))
+        // Down, north and west take; up, south and east give.
+        val direction = if (face.axisDirection == Direction.AxisDirection.NEGATIVE) ConnectionDirection.INPUT else ConnectionDirection.OUTPUT
+        stack.set(kind.component, d.with(settings = d.settings.copy(flops = flops, channel = channel, direction = direction)))
     }
 
     private fun flopsOf(stack: ItemStack): Double = stack.get(ItemChipKind.component)!!.settings.flops
@@ -483,6 +488,100 @@ object LogisticsGameTests {
         helper.assertFalse(menu.handleAction(player, ConduitMenu.ACTION_MODE, ConduitMenu.data(Direction.EAST.get3DDataValue(), 0)), "another chip's action refused")
         helper.assertTrue(direction(0) == other, "the other chip is unchanged")
         helper.succeed()
+    }
+
+    private fun settings(be: ConduitBlockEntity, face: Direction, index: Int) = Chips.settingsOf(be.conduit.chips[face.get3DDataValue()].get(index).toMinecraft())
+    private fun count(be: ConduitBlockEntity, face: Direction) = (0 until LogisticsConduit.CHIPS_PER_FACE).count { !be.conduit.chips[face.get3DDataValue()].get(it).isEmpty() }
+
+    /** [player] uses what they hold on [be] at [x], [y], [z] (pixels in its block), on a surface facing [side]. */
+    private fun use(helper: GameTestHelper, player: net.minecraft.server.level.ServerPlayer, be: ConduitBlockEntity, x: Double, y: Double, z: Double, side: Direction) =
+        player.gameMode.useItemOn(player, helper.level, player.mainHandItem, InteractionHand.MAIN_HAND, net.minecraft.world.phys.BlockHitResult(
+            net.minecraft.world.phys.Vec3.atLowerCornerOf(be.blockPos).add(x / 16, y / 16, z / 16), side, be.blockPos, false))
+
+    private fun survivor(helper: GameTestHelper) = helper.makeMockServerPlayerInLevel().also {
+        it.setGameMode(net.minecraft.world.level.GameType.SURVIVAL)
+        it.snapTo(helper.absolutePos(CENTER.above(2)).center)
+    }
+
+    /** West a chest, east another conduit, north a fluid tank: item chips go west, fluid chips north, wherever they are aimed. */
+    private fun chipByHand(helper: GameTestHelper) {
+        helper.place<ChestBlockEntity>(CENTER.west(), Blocks.CHEST)
+        helper.place<FluidRepositoryBlockEntity>(CENTER.north(), LogisticsContent.FLUID_REPOSITORY.get())
+        helper.place<ConduitBlockEntity>(CENTER.east(), LogisticsContent.CONDUIT.get())
+        val be = helper.place<ConduitBlockEntity>(CENTER, LogisticsContent.CONDUIT.get())
+        val player = survivor(helper)
+        helper.runAfterDelay(2) {
+            helper.assertTrue(be.conduit.reaches(ItemChipKind, Direction.WEST) && !be.conduit.reaches(FluidChipKind, Direction.WEST), "the chest is for items")
+            helper.assertTrue(Direction.entries.none { be.conduit.reaches(ItemChipKind, it) && it != Direction.WEST }, "and nothing else is")
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack(LogisticsContent.ITEM_CHIP.get(), 8))
+            // At the chest's arm, near its high corner.
+            helper.assertTrue(use(helper, player, be, 2.0, 10.0, 9.5, Direction.UP).consumesAction(), "used")
+            helper.assertValueEqual(settings(be, Direction.WEST, 3)!!.direction, ConnectionDirection.INPUT, "in the nearest corner, taking from the chest")
+            // At the arm to the other conduit, then sneaking at the core's top.
+            use(helper, player, be, 14.0, 10.0, 8.0, Direction.UP)
+            helper.assertValueEqual(count(be, Direction.EAST), 0, "a chip towards a conduit would do nothing")
+            player.isShiftKeyDown = true
+            use(helper, player, be, 8.0, 10.0, 8.0, Direction.UP)
+            player.isShiftKeyDown = false
+            helper.assertValueEqual(count(be, Direction.WEST), 3, "all went to the chest")
+            val all = (0 until 4).mapNotNull { i -> settings(be, Direction.WEST, i)?.takeIf { !be.conduit.chips[Direction.WEST.get3DDataValue()].get(i).isEmpty() } }
+            helper.assertValueEqual(all.count { it.direction == ConnectionDirection.OUTPUT }, 1, "the sneaked one puts into the chest")
+            helper.assertTrue(all.all { it.interfaceDirection == Direction.EAST }, "through the side they touch")
+            use(helper, player, be, 2.0, 10.0, 8.0, Direction.UP)
+            use(helper, player, be, 2.0, 10.0, 8.0, Direction.UP)
+            helper.assertValueEqual(count(be, Direction.WEST), 4, "full")
+            helper.assertValueEqual(player.mainHandItem.count, 4, "one chip each, and none for the full face")
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack(LogisticsContent.FLUID_CHIP.get()))
+            use(helper, player, be, 2.0, 10.0, 8.0, Direction.UP)
+            helper.assertValueEqual(count(be, Direction.NORTH), 1, "the fluid chip went to the tank")
+            // Clients know as much as the preview needs.
+            val registries = helper.level.registryAccess()
+            val client = ConduitBlockEntity(be.blockPos, be.blockState)
+            client.handleUpdateTag(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, registries, be.getUpdateTag(registries)))
+            helper.assertValueEqual(client.conduit.reach, be.conduit.reach, "clients get what the faces reach")
+            helper.succeed()
+        }
+    }
+
+    private fun chipTakenOut(helper: GameTestHelper) {
+        val be = helper.place<ConduitBlockEntity>(CENTER, LogisticsContent.CONDUIT.get())
+        val up = be.conduit.chips[Direction.UP.get3DDataValue()]
+        up.setSlot(0, IItemStack.of(chip(Direction.UP)))
+        up.setSlot(3, IItemStack.of(filtered(ItemChipKind, Direction.UP, ConnectionDirection.INPUT, ItemStack(Items.DIAMOND))))
+        val player = survivor(helper)
+        player.isShiftKeyDown = true
+        fun take(index: Int): ItemStack {
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY)
+            val at = ChipNodes.box(Direction.UP.get3DDataValue() * LogisticsConduit.CHIPS_PER_FACE + index, false).center.scale(16.0)
+            use(helper, player, be, at.x, at.y, at.z, Direction.UP)
+            return player.inventory.nonEquipmentItems.first { Chips.isChip(it) }.also { helper.assertTrue(up.get(index).isEmpty(), "out of the conduit") }.copy().also { player.inventory.clearContent() }
+        }
+        helper.assertTrue(ItemStack.isSameItemSameComponents(take(0), ItemStack(LogisticsContent.ITEM_CHIP.get())), "a chip with nothing set is blank again")
+        helper.assertValueEqual(take(3).get(ItemChipKind.component)!!.filter.listed().size, 1, "a set one keeps its filter")
+        helper.succeed()
+    }
+
+    private fun chipShiftClick(helper: GameTestHelper) {
+        helper.place<ChestBlockEntity>(CENTER.west(), Blocks.CHEST)
+        helper.place<ChestBlockEntity>(CENTER.above(), Blocks.CHEST)
+        val be = helper.place<ConduitBlockEntity>(CENTER, LogisticsContent.CONDUIT.get())
+        helper.runAfterDelay(2) {
+            val player = survivor(helper)
+            player.inventory.setItem(9, ItemStack(LogisticsContent.ITEM_CHIP.get(), 20))
+            player.inventory.setItem(10, ItemStack(LogisticsContent.FLUID_CHIP.get(), 2))
+            val menu = ConduitMenu(1, player.inventory, be)
+            fun click(slot: Int) = menu.clicked(ChipNodes.SLOTS + slot, 0, net.minecraft.world.inventory.ContainerInput.QUICK_MOVE, player)
+            click(0)
+            helper.assertValueEqual(player.inventory.getItem(9).count, 19, "one chip a click")
+            click(0)
+            helper.assertTrue(count(be, Direction.UP) == 1 && count(be, Direction.WEST) == 1, "one to each chest")
+            repeat(10) { click(0) }
+            helper.assertValueEqual(Direction.entries.sumOf { count(be, it) }, 8, "no further than the chests' faces")
+            helper.assertValueEqual(player.inventory.getItem(9).count, 12, "the rest stays")
+            click(1)
+            helper.assertValueEqual(player.inventory.getItem(10).count, 2, "no tank, no fluid chip")
+            helper.succeed()
+        }
     }
 
     private fun nanoPack(helper: GameTestHelper) {

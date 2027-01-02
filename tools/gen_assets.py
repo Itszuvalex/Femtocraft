@@ -693,6 +693,23 @@ def item_glyphs():
 
 
 LANG = {
+    # --- chips put into conduits by hand ---
+    "message.femtocraft.chip.takes": "Takes from: %s (sneak while placing a chip to put into it)",
+    "message.femtocraft.chip.puts": "Puts into: %s",
+    "message.femtocraft.chip.full": "No room for another chip towards: %s",
+    "gui.femtocraft.conduit.side.up": "Above",
+    "gui.femtocraft.conduit.side.down": "Below",
+    "gui.femtocraft.conduit.side.ahead": "Ahead (%s)",
+    "gui.femtocraft.conduit.side.behind": "Behind (%s)",
+    "gui.femtocraft.conduit.side.left": "Left (%s)",
+    "gui.femtocraft.conduit.side.right": "Right (%s)",
+    "gui.femtocraft.conduit.side.nothing": "Nothing",
+    "gui.femtocraft.conduit.side.none": "Nothing here for any chip",
+    "gui.femtocraft.conduit.side.chips": "Chips that work here: %s",
+    "gui.femtocraft.conduit.side.kind.item": "item",
+    "gui.femtocraft.conduit.side.kind.fluid": "fluid",
+    "gui.femtocraft.conduit.side.kind.nanite": "nanite",
+    "gui.femtocraft.conduit.side.kind.microstructure": "microstructure",
     # --- arts ---
     "message.femtocraft.plate.unknown": "Your hives have not studied this yet: %s",
     "message.femtocraft.plate.no_nanites": "The nanites are spent. Stand near it as a host, or let a hive fill it",
@@ -1028,7 +1045,6 @@ LANG = {
     "gui.femtocraft.host.body.tank": "Tank capacity",
     "gui.femtocraft.host.body.research": "Research per nanite",
     "gui.femtocraft.host.body.research_rate": "Research speed",
-    "gui.femtocraft.chip.face": "In the conduit's %s face",
     "tooltip.femtocraft.chip.item": "Buffer: %s",
     "tooltip.femtocraft.chip.flops": "Flops: %s/%s",
     "tooltip.femtocraft.chip.channel": "Channel: %s",
