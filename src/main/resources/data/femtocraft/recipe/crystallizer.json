@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SWS",
+    "CMC",
+    "RER"
+  ],
+  "key": {
+    "S": "femtocraft:nanoweave_sheet",
+    "W": "minecraft:cauldron",
+    "C": "femtocraft:basic_circuit",
+    "M": "femtocraft:frame",
+    "R": "femtocraft:riftiron_ingot_activated",
+    "E": "femtocraft:energy_regulator"
+  },
+  "result": {
+    "id": "femtocraft:crystallizer",
+    "count": 1
+  }
+}

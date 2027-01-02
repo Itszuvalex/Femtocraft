@@ -1,5 +1,6 @@
 package com.itszuvalex.femtocraft.client
 
+import com.itszuvalex.itszulib.client.ScreenHelpers
 import com.itszuvalex.femtocraft.core.FemtoMenu
 import com.itszuvalex.itszulib.client.screen.ComponentScreen
 import com.itszuvalex.itszulib.client.screen.EnergyGauge
@@ -12,6 +13,8 @@ import com.itszuvalex.itszulib.client.screen.ScreenStyle
 import com.itszuvalex.femtocraft.Femtocraft
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.inventory.AbstractContainerMenu
+import net.minecraft.world.level.material.Fluids
+import net.neoforged.neoforge.fluids.FluidStack
 import java.util.Locale
 
 /**
@@ -68,7 +71,24 @@ abstract class FemtoScreen<M : AbstractContainerMenu>(menu: M, inventory: Invent
     protected fun text(graphics: GuiGraphicsExtractor, text: Component, x: Int, y: Int) =
         graphics.text(font, text, leftPos + x, topPos + y, TEXT, false)
 
+    /** A tank of [amount] water at the right of the image. */
+    protected fun waterTank(graphics: GuiGraphicsExtractor, amount: Int, capacity: Int, mouseX: Int, mouseY: Int) {
+        val water = FluidStack(Fluids.WATER, amount)
+        inset(graphics, 151, 17, 18, 54)
+        ScreenHelpers.fluidTank(graphics, leftPos + 152, topPos + 18, 16, 52, water, capacity)
+        ScreenHelpers.tooltipIfHovered(graphics, mouseX, mouseY, leftPos + 152, topPos + 18, 16, 52, ScreenHelpers.fluidTooltip(water, capacity))
+    }
+
+    /** What a machine's next job [waits] for, in red, with how to give it that on hover. */
+    protected fun waiting(graphics: GuiGraphicsExtractor, waits: List<Component>, x: Int, y: Int, mouseX: Int, mouseY: Int) {
+        val line = waits.firstOrNull() ?: return
+        graphics.text(font, line, leftPos + x, topPos + y, WAITING, false)
+        ScreenHelpers.tooltipIfHovered(graphics, mouseX, mouseY, leftPos + x, topPos + y, font.width(line), 9, waits.drop(1))
+    }
+
     companion object {
+        private const val WAITING = 0xFFFF6666.toInt()
+
         /** Femtocraft's screen theme (`assets/femtocraft/itszulib/themes/femtocraft.json`, on ItszuLib's dark one). */
         @JvmField
         val THEME: Identifier = Identifier.fromNamespaceAndPath(Femtocraft.ID, "femtocraft")

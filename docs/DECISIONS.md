@@ -1220,3 +1220,27 @@ and none of the three had a crafting recipe. Placed ones disappear from older wo
 - Crystals still go by hand into the crystal mount, charging and storage arrays, heat exchanger and focusing chamber, which are about power.
 - Gritty slurry stays registered, so tanks that hold some keep it, but nothing makes it.
 - v3's picture for the liquifier is kept in `art/retired`.
+
+## D37. Industry and magic make each other's parts — PROOF OF CONCEPT (maintainer, 2027-01-02: "let's start Proof of concepting the industry/magic progression")
+
+The first slice of the progression plan: two machines that each need something only the other side makes. Decided by the maintainer:
+activated riftiron takes Industry nanites and mineral mesh, activated phasemetal Energy nanites and conductive filaments; ore beyond 2x is a
+longer chain of materials, not a better machine (ore, 3 crystals, 3 dust, 3 ingots). Everything else here is proposed.
+
+| Step | Side | Needs |
+|---|---|---|
+| Nanite basin makes mineral mesh and filaments, Industry and Energy hives breed nanites | magic | iron, gold, ores to study, power for the Energy hive |
+| Nanite Infuser activates metal (1 nanite, 2 microstructures) | both | the two above, power |
+| Crystallizer grows 3 crystals from an ore (1 Industry nanite, 250 mB water) | industry | activated riftiron to build, nanites to run |
+| Demolisher, then furnace: 3 ingots | industry | power |
+| The crystallizer leaves 1 mineral mesh in a vessel nearby | back to magic | |
+
+- Machines take microstructures from vessels and drawer ports within 3 blocks (`arts/NearbyStores.kt`), as the basin fills them. They
+  look when a job starts, and once a second while there is too little.
+- The infuser's tank holds 16 of each kind some infusion uses, so a hive of one kind cannot fill it up. The crystallizer uses the same
+  Industry tank as the other machines: seeds first, and the rest makes it faster (D29).
+- Both say on screen what they wait for. An infuser needs Molecular Manipulation to be put down, a crystallizer Advanced Chemistry
+  (`ResearchBlockItem`, as the arcing horn did); what stands keeps working.
+- Other mods' ores join with the tag `femtocraft:ore_crystals/<name>` (docs/COMPAT.md).
+- Open: the demolisher and the crystallizer take ore blocks only, as in v3, so mining without Silk Touch (raw iron) gets nothing out of them. Cores
+  made in the lattice pit, and the 4x chain with slurry, come later.

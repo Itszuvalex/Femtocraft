@@ -13,6 +13,7 @@ files differ.
 | `block/archive_interface_front.png` | Archive Interface front | Glyph: rings around a core |
 | `block/autocrafter_front.png` | Autocrafter front | Glyph: a three by three grid |
 | `block/crystal_focusing_chamber.png` | Crystal Focusing Chamber (every face) | Flat purple square with a darker border |
+| `block/crystallizer_front.png` | Crystallizer front | Glyph: crystals in a tank |
 | `block/mainframe_front.png` | Mainframe front | Glyph: a server rack |
 | `item/capillary_bucket.png` | Capillary Bucket | Glyph: a bucket with red channels |
 | `item/cutting_edge.png` | Cutting Edge | Glyph: a dark pickaxe with a lit edge |
@@ -55,7 +56,7 @@ and with the 1.7.10 alpha's repository (`Itszuvalex/Femtocraft-alpha-1`):
   here. The charging bases, coils, capacitor, Micro Logic Core and Orpheus Processor are pixel for pixel the alpha's
   (some doubled in size).
 - **Made mechanically from original art**, so new art only needs the script run again: `block/chip_node_*.png` (cut from
-  the chip items), `block/machine_lights_*.png` (the machine colour layer grown by a pixel),
+  the chip items), `item/*_ore_crystal.png` (the alpha's crystallite, `art/ItemCrystallite.png`, in each metal's colour), `block/machine_lights_*.png` (the machine colour layer grown by a pixel),
   `block/obj/germination_chamber_glass.png` (v3's colour texture made transparent), `block/obj/germination_chamber*.png` (square
   pictures cut from v3's six-sided ones, by `tools/gen_obj.py`), `particle/*.png` (slices of v3's
   sheet) and `models/block/obj/*.obj` (v3's models, converted by `tools/gen_obj.py`; but the hive's core, the chamber and the mount above),

@@ -105,6 +105,7 @@ object DevBenchmark {
         Section("lattice pits: one filling, one waiting", ::pits),
         Section("multiblocks: 9 storage, 9 chambers", ::multiblocks),
         Section("light and crystals: 100 clusters, 4 poles", ::decoration),
+        Section("progression: 50 crystallizers, 50 infusers, 25 vessels", ::progression),
     )
 
     /** What was sent, by what it was. */
@@ -447,6 +448,34 @@ object DevBenchmark {
             val pos = at.offset((i % 10) * 4, 1, (i / 10) * 4 + 2)
             if (i % 4 == 0) level.place<CrystalMachineBlockEntity>(pos, PowerContent.CRYSTAL_CHARGING_ARRAY.get()).storage.setSlot(0, IItemStack.of(crystal()))
             else work(level.place(pos, IndustryContent.DEMOLISHER.get()))
+        }
+    }
+
+    /** Groups of four machines around a vessel; half of the infusers never get their microstructure and keep looking for it. */
+    private fun progression(level: ServerLevel, at: BlockPos) {
+        val mesh = com.itszuvalex.femtocraft.industry.CrystallizerBlockEntity.TAILINGS
+        for (i in 0 until 25) {
+            val center = at.offset(i % 5 * 9 + 2, 0, i / 5 * 9 + 2)
+            val vessel = level.place<com.itszuvalex.femtocraft.arts.VesselBlockEntity>(center, ArtsContent.VESSEL.get())
+            val crystallizers = listOf(center.west(), center.east()).map { level.place<com.itszuvalex.femtocraft.industry.CrystallizerBlockEntity>(it, IndustryContent.CRYSTALLIZER.get()) }
+            val infusers = listOf(center.north(), center.south()).map { level.place<com.itszuvalex.femtocraft.nanite.NaniteInfuserBlockEntity>(it, com.itszuvalex.femtocraft.nanite.NaniteContent.NANITE_INFUSER.get()) }
+            upkeep += {
+                vessel.tank.fill(mesh, 64)
+                for (be in crystallizers) {
+                    be.battery.setStorage(5000.0)
+                    be.tank.fill(com.itszuvalex.itszulib.api.adapters.IFluidStack.of(net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 4000)), true)
+                    be.boost.tank.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Industry", 50), true)
+                    be.inventory.setSlot(0, IItemStack.of(ItemStack(Items.IRON_ORE, 64)))
+                    be.inventory.setSlot(1, IItemStack.Empty)
+                }
+                infusers.forEachIndexed { n, be ->
+                    val ingot = if (n == 0) IndustryContent.RIFTIRON_INGOT_DEVOID else IndustryContent.PHASEMETAL_INGOT_DEVOID
+                    be.battery.setStorage(4000.0)
+                    for (kind in listOf("Industry", "Energy")) be.naniteTank.fill(com.itszuvalex.femtocraft.nanite.NaniteStack(kind, 16), true)
+                    be.inventory.setSlot(0, IItemStack.of(ItemStack(ingot.get(), 64)))
+                    be.inventory.setSlot(1, IItemStack.Empty)
+                }
+            }
         }
     }
 

@@ -185,6 +185,10 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
 - **Machines**: `ProcessingMachineBlockEntity` holds an `ItemStorageArray` behind ItszuLib sided configuration, item
   auto IO, a battery and a `Task`; subclasses supply the recipe and the start cost (power, crystal power, nanites).
   Recipes are Kotlin tables (DECISIONS D12); ore dictionary lookups are `c:ores/*`/`c:dusts/*` tags.
+- **Infusion and crystallizing** (DECISIONS D37): the Nanite Infuser takes trained nanites and microstructures (`NaniteInfusionRecipes`), the
+  Crystallizer (`industry/Crystallizer.kt`, `OreCrystals`) turns an ore into three crystals with water and Industry nanites, which the demolisher
+  grinds. Machines reach vessels and drawers through `arts/NearbyStores` (at the start or end of a job, never every tick) and name what they
+  lack in `waitingFor()`. Lock a block behind a technology with `core/ResearchBlockItem`.
 - **Frames**: the frame item places frame blocks; when the frame's inventory holds a multiblock's materials it
   builds the multiblock (`FrameMultiblocks`). Each `FrameMultiblock` registers two ItszuLib multiblock shapes (ItszuLib
   DECISIONS D11): `frame_<id>` for the frames and `<id>` for the machine, both 2-3 block boxes anchored at the lowest

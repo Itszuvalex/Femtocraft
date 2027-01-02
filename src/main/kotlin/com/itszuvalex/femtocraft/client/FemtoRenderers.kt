@@ -51,7 +51,7 @@ object FemtoRenderers {
 
     /** The machines whose lights [MachineLightsRenderer] draws (tools/gen_assets.py LIT_MACHINES). */
     fun litMachines(): List<net.minecraft.world.level.block.entity.BlockEntityType<out BlockEntity>> = listOf(
-        IndustryContent.NANO_FURNACE_BE.get(), IndustryContent.DEMOLISHER_BE.get(), IndustryContent.AUTOCRAFTER_BE.get(),
+        IndustryContent.NANO_FURNACE_BE.get(), IndustryContent.DEMOLISHER_BE.get(), IndustryContent.CRYSTALLIZER_BE.get(), IndustryContent.AUTOCRAFTER_BE.get(),
         PowerContent.CRYSTAL_CHARGING_ARRAY_BE.get(), PowerContent.CRYSTAL_STORAGE_ARRAY_BE.get(), PowerContent.CRYSTAL_HEAT_EXCHANGER_BE.get(),
         com.itszuvalex.femtocraft.nanite.NaniteContent.NANITE_EXTRACTOR_BE.get(), com.itszuvalex.femtocraft.nanite.NaniteContent.NANITE_INFUSER_BE.get(),
         com.itszuvalex.femtocraft.computation.ComputationContent.MAINFRAME_BE.get(),

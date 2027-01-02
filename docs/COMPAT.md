@@ -57,6 +57,11 @@ Nuggets, raw ores, ingots, seeds, crops, meat and the like count through shared 
 { "archetype": "Industry", "match": { "items": ["othermod:steel_plate"] }, "nanites": 6 }
 ```
 
+## Ores that make three ingots
+
+The demolisher grinds an item in `c:ores/<name>` into two of the first item in `c:dusts/<name>`. For three, register a crystal item and put it in
+the item tag `femtocraft:ore_crystals/<name>`: the crystallizer grows three of it from an ore, and the demolisher grinds each into one dust.
+
 ## Nanite arts
 
 Four more folders of JSON files, in the format of Femtocraft's own (`data/femtocraft/femtocraft/...`):

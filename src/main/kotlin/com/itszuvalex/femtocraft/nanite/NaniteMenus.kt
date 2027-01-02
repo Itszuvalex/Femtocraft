@@ -6,6 +6,8 @@ import com.itszuvalex.itszulib.api.storage.IItemStorage
 import com.itszuvalex.itszulib.menu.MenuSync
 import com.itszuvalex.itszulib.menu.MenuSyncs
 import net.minecraft.network.RegistryFriendlyByteBuf
+import com.itszuvalex.femtocraft.industry.WAITING
+import net.minecraft.network.chat.Component
 import net.minecraft.network.codec.ByteBufCodecs
 import net.minecraft.network.codec.StreamCodec
 import net.minecraft.world.entity.player.Inventory
@@ -26,6 +28,9 @@ class NaniteMachineMenu(containerId: Int, inventory: Inventory, be: ProcessingMa
     var tank: List<NaniteStack> = listOf()
     var playerTank: List<NaniteStack> = listOf()
 
+    /** What the next job waits for, and how to give it that ([ProcessingMachineBlockEntity.waitingFor]). */
+    var waiting: List<Component> = listOf()
+
     init {
         val storage = be?.inventory ?: IItemStorage.Empty
         when (be) {
@@ -40,6 +45,7 @@ class NaniteMachineMenu(containerId: Int, inventory: Inventory, be: ProcessingMa
         if (be != null) {
             battery = syncEnergy { be.battery }
             addSync(MenuSyncs.double(be::progressFraction) { progress = it })
+            addSync(MenuSync(be::waitingFor, { waiting = it }, WAITING))
             addSync(MenuSync({ (be as NaniteMachine).naniteTank.contents() }, { tank = it }, LIST))
         }
         addSync(MenuSync({ PlayerNanites.tank(inventory.player).contents() }, { playerTank = it }, LIST))

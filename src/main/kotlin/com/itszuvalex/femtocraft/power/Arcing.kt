@@ -1,19 +1,14 @@
 package com.itszuvalex.femtocraft.power
 
 import com.itszuvalex.femtocraft.Femtocraft
-import com.itszuvalex.itszulib.research.TechTree
+import com.itszuvalex.femtocraft.core.ResearchBlockItem
 import net.minecraft.ChatFormatting
 import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
-import net.minecraft.server.level.ServerPlayer
-import net.minecraft.world.InteractionResult
-import net.minecraft.world.entity.player.Player
-import net.minecraft.world.item.BlockItem
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.TooltipFlag
 import net.minecraft.world.item.component.TooltipDisplay
-import net.minecraft.world.item.context.BlockPlaceContext
 import net.minecraft.world.level.BlockGetter
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.Block
@@ -97,10 +92,6 @@ object Arcing {
             if (inPole(pos) || level.getBlockState(pos).getCollisionShape(level, pos).clip(tip(a), tip(b), pos) == null) null else false
         }, { true })
     }
-
-    /** Whether [player]'s team may put up horns. A technology that does not exist (a datapack took it out) locks nothing. */
-    fun canPlace(player: Player): Boolean =
-        player.abilities.instabuild || TechTree.of(player.level().registryAccess())[TECHNOLOGY] == null || TechTree.isResearched(player, TECHNOLOGY)
 }
 
 /** The arcing horn: stands on the capacitor of a charging pole and lets it arc with another ([Arcing]). */
@@ -110,21 +101,9 @@ class AtmosphericArcingHornBlock(properties: BlockBehaviour.Properties) : Atmosp
 }
 
 /** Places the horn, once the player's team has researched [Arcing.TECHNOLOGY]. */
-class ArcingHornItem(block: Block, properties: Properties) : BlockItem(block, properties) {
-    override fun place(context: BlockPlaceContext): InteractionResult {
-        val player = context.player
-        if (player != null && !Arcing.canPlace(player)) {
-            (player as? ServerPlayer)?.sendOverlayMessage(Component.translatable("message.femtocraft.arcing_horn.locked", technology()))
-            return InteractionResult.FAIL
-        }
-        return super.place(context)
-    }
-
+class ArcingHornItem(block: Block, properties: Properties) : ResearchBlockItem(block, properties, Arcing.TECHNOLOGY) {
     override fun appendHoverText(stack: ItemStack, context: TooltipContext, display: TooltipDisplay, builder: Consumer<Component>, flag: TooltipFlag) {
-        super.appendHoverText(stack, context, display, builder, flag)
         builder.accept(Component.translatable("tooltip.femtocraft.arcing_horn.use", Arcing.RANGE).withStyle(ChatFormatting.GRAY))
-        builder.accept(Component.translatable("tooltip.femtocraft.arcing_horn.research", technology()).withStyle(ChatFormatting.GRAY))
+        super.appendHoverText(stack, context, display, builder, flag)
     }
-
-    private fun technology() = Component.translatable("technology.femtocraft.${Arcing.TECHNOLOGY.path}")
 }

@@ -180,19 +180,11 @@ class NaniteBasinBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntit
         return NaniteSources.draw(level, blockPos, team, NaniteStack(NaniteArchetypes.ARCHIVE.id, 1)) > 0
     }
 
-    /** Pours what it holds into the stores nearby: slots that hold a kind already first, then those labelled for it, then empty ones, the nearest first. */
+    /** Pours what it holds into the stores nearby ([NearbyStores.put]). */
     fun decant(level: ServerLevel) {
         if (tank.amount <= 0) return
         val stores = MicrostructureStore.near(level, blockPos, VESSEL_RADIUS)
-        val slots = stores.flatMap { store -> store.slots.map { store to it.tank } }
-        for ((kind, _) in tank.contents()) {
-            for ((store, slot) in slots.filter { (_, t) -> t.accepts(kind) && t.room > 0 }.sortedBy { (_, t) -> if (t.amount > 0) 0 else if (t.label != null) 1 else 2 }) {
-                val moved = slot.fill(kind, tank[kind])
-                tank.drain(kind, moved)
-                if (moved > 0) FemtoParticles.naniteFlow(level, blockPos.center.add(0.0, .3, 0.0), store.pos.center, Microstructures.REGISTRY.of(level.registryAccess()).color(kind), 2 + moved / 4)
-                if (tank[kind] <= 0) break
-            }
-        }
+        for ((kind, n) in tank.contents()) tank.drain(kind, NearbyStores.put(level, blockPos.center.add(0.0, .3, 0.0), stores, kind, n))
     }
 
     override fun onUse(player: Player): InteractionResult {

@@ -107,6 +107,26 @@ def chip_nodes():
         write_png(os.path.join(ASSETS, "textures", "block", f"chip_node_{kind}.png"), doubled, derived=True)
 
 
+# The ore crystals, mechanically from the maintainer's alpha art (art/ItemCrystallite.png, a white cluster with a green rim):
+# the cluster in the metal's colour with the rim darkened; the rift metals are speckled like their dusts.
+ORE_CRYSTALS = {"iron": ((222, 170, 140), False), "gold": ((255, 222, 60), False), "riftiron": ((178, 122, 100), True), "phasemetal": ((232, 170, 30), True)}
+
+
+def ore_crystal_textures():
+    src = read_png(os.path.join(ROOT, "..", "..", "..", "art", "ItemCrystallite.png"))
+    for name, (color, speckled) in ORE_CRYSTALS.items():
+        def pixel(x, y):
+            p = src[y][x]
+            if not p[3]:
+                return (0, 0, 0, 0)
+            if max(p[:3]) - min(p[:3]) > 60:
+                return tuple(c // 4 for c in color) + (255,)
+            if speckled and (x * 5 + y * 3) % 11 == 0:
+                return (70, 70, 74, 255)
+            return tuple(min(255, c * p[0] // 235) for c in color) + (255,)
+        write_png(os.path.join(ASSETS, "textures", "item", f"{name}_ore_crystal.png"), [[pixel(x, y) for x in range(16)] for y in range(16)], derived=True)
+
+
 # The machine lights' textures (machine_lights_model): the colour layer's ring grown by one texel. The renderer draws
 # that layer a hair behind the baked base cube, whose holes match the ring exactly, and the two passes round the shared
 # edges differently, so an exact fit leaves one-pixel cracks. Grown, the ring reaches under the base around each hole.
@@ -304,6 +324,7 @@ BLOCKS = {
     "autocrafter": ("Autocrafter", ("machine", "autocrafter_front"), "self", "pickaxe"),
     # --- nanite ---
     "nanite_extractor": ("Nanite Extractor", ("machine", "naniteextractor_front"), "self", "pickaxe"),
+    "crystallizer": ("Crystallizer", ("machine", "crystallizer_front"), "self", "pickaxe"),
     "nanite_infuser": ("Nanite Infuser", ("machine", "naniteinfuser_front"), "self", "pickaxe"),
     # --- hive --- (the frame and textures of v3's model for a small nanite hive, which v3 never used, around a blocky core: D34)
     "hive": ("Nanite Hive", ("obj", "nanite_hive", {"texture": "nanite_hive", "color": "nanite_hive_color"}), "self", "pickaxe"),
@@ -415,6 +436,7 @@ ITEMS = {
     "iron_dust": ("Iron Dust", "dust_iron"),
     "gold_dust": ("Gold Dust", "dust_gold"),
     "diamond_dust": ("Diamond Dust", "dust_diamond"),
+    **{f"{x}_ore_crystal": (f"{x.capitalize()} Ore Crystal", f"{x}_ore_crystal") for x in ("iron", "gold", "riftiron", "phasemetal")},
     "redstonereplacement_dust": ("Redstone Replacement Dust", "dust_redstonereplacement"),
     "lapisreplacement_dust": ("Lapis Replacement Dust", "dust_lapisreplacement"),
     "diamondreplacement_dust": ("Diamond Replacement Dust", "dust_diamondreplacement"),
@@ -465,6 +487,19 @@ PLACEHOLDERS = {
 # it ("."), so the machine base and its tinted colour layer show through.
 FRONT_DARK = (37, 38, 38, 255)
 FRONT_GLYPHS = {
+    # A cluster of crystals growing from the floor of a tank.
+    "crystallizer_front": [
+        "##########",
+        "#........#",
+        "#...##...#",
+        "#...##...#",
+        "#.#.##...#",
+        "#.#.##.#.#",
+        "#.#.##.#.#",
+        "#.######.#",
+        "##########",
+        "##########",
+    ],
     # A server rack: three drive bays, each with its light, over a vent grille.
     "mainframe_front": [
         "##########",
@@ -770,6 +805,7 @@ LANG = {
     "jei.femtocraft.integration.risk": "Instability %s%%",
     "itemGroup.femtocraft": "Femtocraft",
     "jei.femtocraft.crushing": "Crushing",
+    "jei.femtocraft.crystallizing": "Crystallizing",
     "jei.femtocraft.germination": "Germination",
     "jei.femtocraft.nanite_infusion": "Nanite Infusion",
     "jei.femtocraft.nanite_extraction": "Nanite Extraction",
@@ -975,9 +1011,14 @@ LANG = {
     # AI-DESIGN: flavour-text
     "gui.femtocraft.atmospheric.horned": "Horned, poles in reach: %s",
     "gui.femtocraft.atmospheric.strikes_arcs": "Strikes: %s, arcs: %s",
-    "message.femtocraft.arcing_horn.locked": "Your team has not researched %s",
+    "message.femtocraft.needs_research": "Your team has not researched %s",
     "tooltip.femtocraft.arcing_horn.use": "On a capacitor: arcs with another horn within %s blocks",
-    "tooltip.femtocraft.arcing_horn.research": "Needs research: %s",
+    "tooltip.femtocraft.needs_research": "Needs research: %s",
+    "gui.femtocraft.machine.no": "No %s",
+    "gui.femtocraft.machine.nanites": "%s nanites",
+    "gui.femtocraft.machine.no_nanites": "A hive beside it can push them in, or carry some from a hive yourself",
+    "gui.femtocraft.machine.no_microstructures": "Keep some in a vessel, or in drawers with a port, within %s blocks",
+    "gui.femtocraft.machine.no_water": "%s mB for each ore: pipe it in, or use a bucket on the machine",
     "gui.femtocraft.cryo.generation": "Generating %s DE/t",
     "tooltip.femtocraft.hive_core_shell": "Archive nanites: %s / %s",
     "tooltip.femtocraft.hive_core_shell.use": "Put it in a hive: it draws on a nanite host nearby",
@@ -1134,6 +1175,8 @@ TAGS = {
     ("item", "c", "dusts/lapisreplacement"): [f"{NS}:lapisreplacement_dust"],
     ("item", "c", "dusts/diamondreplacement"): [f"{NS}:diamondreplacement_dust"],
     ("item", "c", "dusts"): [f"#c:dusts/{x}" for x in ["riftiron", "phasemetal", "redstonereplacement", "lapisreplacement", "diamondreplacement"]],
+    # What the crystallizer grows from c:ores/<x>, three of them, and the demolisher grinds into a dust each.
+    **{("item", NS, f"ore_crystals/{x}"): [f"{NS}:{x}_ore_crystal"] for x in ("iron", "gold", "riftiron", "phasemetal")},
     ("item", "c", "ingots/riftiron_devoid"): [f"{NS}:riftiron_ingot_devoid"],
     ("item", "c", "ingots/riftiron_activated"): [f"{NS}:riftiron_ingot_activated"],
     ("item", "c", "ingots/phasemetal_devoid"): [f"{NS}:phasemetal_ingot_devoid"],
@@ -1210,6 +1253,9 @@ RECIPES = {
     "crystal_storage_array": shaped(["BMB", "CFC", "BMB"], {"B": f"{NS}:crystal_battery", "C": f"{NS}:basic_circuit", "M": f"{NS}:nanoweave_sheet", "F": f"{NS}:frame"}, f"{NS}:crystal_storage_array"),
     "demolisher": shaped(["SSS", "CMC", "RPR"], {"S": f"{NS}:nanoweave_sheet", "C": f"{NS}:basic_circuit", "P": "minecraft:piston", "R": f"{NS}:riftiron_ingot_devoid", "M": f"{NS}:frame"}, f"{NS}:demolisher"),
     "nano_furnace": shaped(["SSS", "CMC", "RFR"], {"S": f"{NS}:nanoweave_sheet", "C": f"{NS}:basic_circuit", "F": "minecraft:furnace", "R": f"{NS}:riftiron_ingot_devoid", "M": f"{NS}:frame"}, f"{NS}:nano_furnace"),
+    # AI-DESIGN: recipes
+    "nanite_infuser": shaped(["SVS", "CMC", "RNR"], {"S": f"{NS}:nanoweave_sheet", "V": f"{NS}:microstructure_vessel", "C": f"{NS}:basic_circuit", "M": f"{NS}:frame", "R": f"{NS}:riftiron_ingot_devoid", "N": f"{NS}:nano_channel"}, f"{NS}:nanite_infuser"),
+    "crystallizer": shaped(["SWS", "CMC", "RER"], {"S": f"{NS}:nanoweave_sheet", "W": "minecraft:cauldron", "C": f"{NS}:basic_circuit", "M": f"{NS}:frame", "R": f"{NS}:riftiron_ingot_activated", "E": f"{NS}:energy_regulator"}, f"{NS}:crystallizer"),
     "basic_circuit": shaped(["NRN", "SIS"], {"N": f"{NS}:nanoweave_thread", "R": "minecraft:redstone", "S": f"{NS}:substrate", "I": "minecraft:iron_ingot"}, f"{NS}:basic_circuit"),
     "crystal_battery": shaped([" R ", "ICI", "DCD"], {"R": f"{NS}:cyberleaf", "I": "minecraft:iron_ingot", "C": f"{NS}:crackling_dust", "D": f"{NS}:riftiron_ingot_devoid"}, f"{NS}:crystal_battery"),
     "energy_regulator": shaped(["LIL", "ICI", "LIL"], {"L": f"{NS}:cyberleaf", "I": "minecraft:iron_ingot", "C": f"{NS}:crackling_dust"}, f"{NS}:energy_regulator"),
@@ -1350,7 +1396,7 @@ ITEM_MODELS = {"crystal_cluster": "crystal_cluster_full", "frame": "frame_full",
 
 # Machines with lights (DECISIONS D32): a colour effect drawn by their block entity renderer
 # (client/FemtoRenderers.MachineLightsRenderer), so the block model leaves the colour layer out and the item has its own.
-LIT_MACHINES = ["nano_furnace", "demolisher", "autocrafter",
+LIT_MACHINES = ["nano_furnace", "demolisher", "crystallizer", "autocrafter",
                 "crystal_charging_array", "crystal_storage_array", "crystal_heat_exchanger", "nanite_extractor",
                 "nanite_infuser", "mainframe"]
 ITEM_MODELS.update({name: f"{name}_item" for name in LIT_MACHINES})
@@ -1722,7 +1768,8 @@ def configurator_item():
 # Femtocraft's tech tree, `femtocraft:archive`. Placeholder content: the 1.7.10 alpha's technologies
 # (tools/technologies.json: names, short descriptions, levels, prerequisites), costed and drawn by level. The
 # hive technologies (<archetype>_hives) let Archive cores found that archetype (host/NaniteArchetypes.kt),
-# guided_swarms and climbing_arcs (power/Arcing.kt) gate what they name; the rest gate nothing yet, and their unlocks are to be re-pointed at v3 machines.
+# guided_swarms and climbing_arcs (power/Arcing.kt) gate what they name, molecular_manipulation the Nanite Infuser and
+# advanced_chemistry the Crystallizer (core/ResearchBlockItem.kt); the rest gate nothing yet, and their unlocks are to be re-pointed at v3 machines.
 TECH_TREE = f"{NS}:archive"
 # AI-DESIGN: technology-costs
 TECH_LEVELS = {
@@ -2238,6 +2285,7 @@ def main():
     arts(lang)
     chip_nodes()
     item_glyphs()
+    ore_crystal_textures()
     machine_lights_textures()
     power_cube_textures()
     front_glyphs()

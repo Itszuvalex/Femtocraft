@@ -1,0 +1,141 @@
+package com.itszuvalex.femtocraft.industry
+
+import com.itszuvalex.femtocraft.Femtocraft
+import com.itszuvalex.femtocraft.arts.MicrostructureStore
+import com.itszuvalex.femtocraft.arts.NearbyStores
+import com.itszuvalex.femtocraft.core.FemtoHorizontalEntityBlock
+import com.itszuvalex.femtocraft.nanite.NaniteStack
+import com.itszuvalex.itszulib.api.Modules
+import com.itszuvalex.itszulib.api.adapters.IFluidStack
+import com.itszuvalex.itszulib.api.storage.FluidStorageArray
+import com.itszuvalex.itszulib.api.storage.IFluidStorage
+import com.itszuvalex.itszulib.core.HorizontalFacing
+import com.itszuvalex.itszulib.core.SidedFluidStorageConfiguration
+import com.itszuvalex.itszulib.core.frag.FragFluidAutoIO
+import com.itszuvalex.itszulib.core.frag.FragFluidStorage
+import com.itszuvalex.itszulib.core.frag.FragSidedConfiguration
+import com.itszuvalex.itszulib.core.frag.addFluidStorage
+import com.itszuvalex.itszulib.core.frag.addTickableFragment
+import net.minecraft.core.BlockPos
+import net.minecraft.core.registries.BuiltInRegistries
+import net.minecraft.core.registries.Registries
+import net.minecraft.network.chat.Component
+import net.minecraft.resources.Identifier
+import net.minecraft.server.level.ServerLevel
+import net.minecraft.tags.TagKey
+import net.minecraft.world.InteractionHand
+import net.minecraft.world.InteractionResult
+import net.minecraft.world.entity.player.Player
+import net.minecraft.world.item.ItemStack
+import net.minecraft.world.level.Level
+import net.minecraft.world.level.block.state.BlockBehaviour
+import net.minecraft.world.level.block.state.BlockState
+import net.minecraft.world.level.material.Fluids
+import net.minecraft.world.phys.BlockHitResult
+import net.neoforged.neoforge.fluids.FluidStack
+import net.neoforged.neoforge.transfer.fluid.FluidUtil
+
+/**
+ * Ore crystals, the step that makes three ingots of an ore (DECISIONS D37): an item in `c:ores/<x>` grows into [YIELD] of the
+ * first item of `femtocraft:ore_crystals/<x>`, which the demolisher grinds into one `c:dusts/<x>` each ([DustRecipes]).
+ */
+object OreCrystals {
+    // AI-DESIGN: crystallizer
+    const val YIELD = 3
+    const val CRYSTALS = "ore_crystals/"
+    private const val ORES = "ores/"
+
+    fun result(stack: ItemStack): ItemStack {
+        if (stack.isEmpty) return ItemStack.EMPTY
+        for (tag in stack.tags().toList()) {
+            val id = tag.location()
+            if (id.namespace != "c" || !id.path.startsWith(ORES)) continue
+            val crystals = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(Femtocraft.ID, CRYSTALS + id.path.removePrefix(ORES)))
+            val crystal = BuiltInRegistries.ITEM.getTagOrEmpty(crystals).firstOrNull() ?: continue
+            return ItemStack(crystal, YIELD)
+        }
+        return ItemStack.EMPTY
+    }
+
+    /** Every registered item that grows into crystals, with its result. */
+    fun all(): List<Pair<ItemStack, ItemStack>> = BuiltInRegistries.ITEM.stream().map { ItemStack(it) }.map { it to result(it) }.filter { !it.second.isEmpty }.toList()
+}
+
+/**
+ * Grows ores into crystals ([OreCrystals]) in water, with an Industry nanite for each ore to seed them. What is left of the rock
+ * goes into microstructure vessels nearby as mineral mesh, if there are any. More of the same nanites make it faster, as in
+ * the other machines ([com.itszuvalex.femtocraft.hive.NaniteBoost]).
+ */
+class CrystallizerBlockEntity(pos: BlockPos, state: BlockState) : PoweredItemMachineBlockEntity(IndustryContent.CRYSTALLIZER_BE.get(), pos, state) {
+    @JvmField
+    val tank: FluidStorageArray = object : FluidStorageArray(1, TANK_SIZE, { markDirty() }) {
+        override fun canFillFluidType(index: Int, resource: IFluidStack): Boolean = super.canFillFluidType(index, resource) && resource.toMinecraft().`is`(Fluids.WATER)
+    }
+
+    init {
+        task.minTicks = TICKS
+        task.baseGoal = (TICKS * POWER_PER_TICK).toDouble()
+        addItemMachineFragments("block.femtocraft.crystallizer")
+        addPowerFragments()
+        addNaniteFragments()
+        fragList.addFragment(FragSidedConfiguration<SidedFluidStorageConfiguration>(
+            "FluidConfig",
+            SidedFluidStorageConfiguration({ WATER }, mapOf(NONE to IFluidStorage.Empty, WATER to tank)) { HorizontalFacing.front(blockState) },
+            Modules.FLUID_STORAGE_CONFIGURABLE,
+        ))
+        fragList.addFluidStorage(FragFluidStorage(tank))
+        fragList.addTickableFragment(FragFluidAutoIO())
+    }
+
+    override fun canInsertSlot(index: Int, stack: ItemStack): Boolean = index == 0 && hasRecipe(stack)
+    override fun hasRecipe(stack: ItemStack): Boolean = !OreCrystals.result(stack).isEmpty
+    override fun resultFor(stack: ItemStack): ItemStack = OreCrystals.result(stack)
+
+    private val seed get() = NaniteStack(boost.archetype, SEED_NANITES)
+
+    override fun payStartCost(stack: ItemStack): Boolean {
+        if (tank.get(0).amount() < WATER_EACH || boost.tank.drain(seed, false).amount < SEED_NANITES) return false
+        tank.drain(WATER_EACH, true)
+        boost.tank.drain(seed, true)
+        return true
+    }
+
+    override fun waitingFor(): List<Component> = when {
+        !processing.isEmpty || !hasRecipe(input.get(0).toMinecraft()) -> emptyList()
+        tank.get(0).amount() < WATER_EACH -> listOf(Component.translatable("gui.femtocraft.machine.no", FluidStack(Fluids.WATER, 1).hoverName), Component.translatable("gui.femtocraft.machine.no_water", WATER_EACH))
+        boost.tank.drain(seed, false).amount < SEED_NANITES -> needsNanites(boost.archetype)
+        else -> emptyList()
+    }
+
+    override fun computeResult(stack: ItemStack): Boolean {
+        if (!super.computeResult(stack)) return false
+        (level as? ServerLevel)?.let { NearbyStores.put(it, blockPos.center, MicrostructureStore.near(it, blockPos, NearbyStores.RADIUS), TAILINGS, TAILINGS_EACH) }
+        return true
+    }
+
+    companion object {
+        // AI-DESIGN: crystallizer
+        const val TANK_SIZE = 4000
+        const val TICKS = 20 * 16
+
+        /** For each ore. */
+        const val WATER_EACH = 250
+        const val SEED_NANITES = 1
+        const val TAILINGS_EACH = 1
+
+        @JvmField
+        val TAILINGS: Identifier = Identifier.fromNamespaceAndPath(Femtocraft.ID, "mineral_mesh")
+
+        /** The technology a player's team needs before they can put one down. */
+        @JvmField
+        val TECHNOLOGY: Identifier = Identifier.fromNamespaceAndPath(Femtocraft.ID, "advanced_chemistry")
+        private const val WATER = "Tank"
+    }
+}
+
+/** Takes water from a bucket used on it. */
+class CrystallizerBlock(p: BlockBehaviour.Properties) : FemtoHorizontalEntityBlock<CrystallizerBlockEntity>(p, { IndustryContent.CRYSTALLIZER_BE.get() }) {
+    override fun useItemOn(stack: ItemStack, state: BlockState, level: Level, pos: BlockPos, player: Player, hand: InteractionHand, hit: BlockHitResult): InteractionResult =
+        if (FluidUtil.interactWithFluidHandler(player, hand, level, pos, hit.direction)) InteractionResult.SUCCESS
+        else super.useItemOn(stack, state, level, pos, player, hand, hit)
+}

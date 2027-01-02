@@ -1,5 +1,6 @@
 package com.itszuvalex.femtocraft.industry
 
+import com.itszuvalex.femtocraft.Femtocraft
 import com.itszuvalex.femtocraft.power.PowerCrystals
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.core.registries.Registries
@@ -17,7 +18,7 @@ import net.minecraft.world.level.material.Fluids
 import kotlin.random.Random
 
 /**
- * Vanilla furnace recipes, for the nano furnace and crystal furnace (v3's `FurnaceRecipes.getSmeltingResult`).
+ * Vanilla furnace recipes, for the nano furnace (v3's `FurnaceRecipes.getSmeltingResult`).
  */
 object Smelting {
     fun result(level: Level?, stack: ItemStack): ItemStack {
@@ -29,9 +30,9 @@ object Smelting {
 }
 
 /**
- * Ore and item to dust mappings, for the demolisher and crystal crusher. Port of v3's `DustRecipeRegistry`, with the
+ * Ore and item to dust mappings, for the demolisher. Port of v3's `DustRecipeRegistry`, with the
  * ore dictionary replaced by item tags: an item in `c:ores/<x>` grinds into the first item of `c:dusts/<x>`
- * ([DEFAULT_DUST] of them, or an override such as six for redstone).
+ * ([DEFAULT_DUST] of them, or an override such as six for redstone), and one in `femtocraft:ore_crystals/<x>` ([OreCrystals]) into one.
  */
 object DustRecipes {
     const val DEFAULT_DUST = 2
@@ -82,11 +83,12 @@ object DustRecipes {
         }
         for (tag in stack.tags().toList()) {
             val id = tag.location()
-            if (id.namespace != "c" || !id.path.startsWith(ORES)) continue
-            val ore = id.path.removePrefix(ORES)
+            val crystal = id.namespace == Femtocraft.ID && id.path.startsWith(OreCrystals.CRYSTALS)
+            if (!crystal && (id.namespace != "c" || !id.path.startsWith(ORES))) continue
+            val ore = id.path.substringAfter('/')
             val dustTag = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("c", "dusts/$ore"))
             val dust = BuiltInRegistries.ITEM.getTagOrEmpty(dustTag).firstOrNull() ?: continue
-            return ItemStack(dust, oreDustCounts[ore] ?: DEFAULT_DUST)
+            return ItemStack(dust, if (crystal) 1 else oreDustCounts[ore] ?: DEFAULT_DUST)
         }
         return ItemStack.EMPTY
     }

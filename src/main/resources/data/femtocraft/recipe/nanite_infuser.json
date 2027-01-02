@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SVS",
+    "CMC",
+    "RNR"
+  ],
+  "key": {
+    "S": "femtocraft:nanoweave_sheet",
+    "V": "femtocraft:microstructure_vessel",
+    "C": "femtocraft:basic_circuit",
+    "M": "femtocraft:frame",
+    "R": "femtocraft:riftiron_ingot_devoid",
+    "N": "femtocraft:nano_channel"
+  },
+  "result": {
+    "id": "femtocraft:nanite_infuser",
+    "count": 1
+  }
+}
