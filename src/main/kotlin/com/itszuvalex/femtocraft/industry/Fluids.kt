@@ -10,8 +10,8 @@ import net.neoforged.neoforge.registries.DeferredRegister
 import net.neoforged.neoforge.registries.NeoForgeRegistries
 
 /**
- * Femtocraft's fluids. Port of v3's `FemtoFluids`: gritty slurry, the crystal liquifier's product. Like v3 it has no
- * world block or bucket; it lives in tanks. v3's cybermass/biomass/ambrosia were aliases of water and are not ported.
+ * Femtocraft's fluids. Port of v3's `FemtoFluids`: gritty slurry, which nothing makes since the crystal liquifier was
+ * retired (DECISIONS D36). Like v3 it has no world block or bucket; it lives in tanks. v3's cybermass/biomass/ambrosia were aliases of water and are not ported.
  */
 object FemtoFluids {
     @JvmField

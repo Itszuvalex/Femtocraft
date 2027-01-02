@@ -12,9 +12,7 @@ files differ.
 | `block/archive.png` | Archive (every face) | Flat dark blue square with a cyan border |
 | `block/archive_interface_front.png` | Archive Interface front | Glyph: rings around a core |
 | `block/autocrafter_front.png` | Autocrafter front | Glyph: a three by three grid |
-| `block/crystal_crusher_front.png` | Crystal Crusher front | A grey border, nothing else |
 | `block/crystal_focusing_chamber.png` | Crystal Focusing Chamber (every face) | Flat purple square with a darker border |
-| `block/crystal_furnace_front.png` | Crystal Furnace front | An orange border, nothing else |
 | `block/mainframe_front.png` | Mainframe front | Glyph: a server rack |
 | `item/capillary_bucket.png` | Capillary Bucket | Glyph: a bucket with red channels |
 | `item/cutting_edge.png` | Cutting Edge | Glyph: a dark pickaxe with a lit edge |
