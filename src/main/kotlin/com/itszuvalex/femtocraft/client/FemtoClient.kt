@@ -27,6 +27,7 @@ object FemtoClient {
         modBus.addListener(ObjParts::register)
         modBus.addListener(FemtoRenderers::register)
         modBus.addListener(ArtsRenderers::register)
+        modBus.addListener(InfoPanelRenderer::register)
         modBus.addListener(FemtoParticleProviders::register)
         modBus.addListener(NaniteOverlay::register)
         modBus.addListener(Previews::registerPipelines)
@@ -83,5 +84,6 @@ object FemtoClient {
         event.register(LogisticsContent.NANITE_VAULT_MENU.get(), ::NaniteVaultScreen)
         event.register(LogisticsContent.NANO_PACK_MENU.get(), ::NanoPackScreen)
         event.register(com.itszuvalex.femtocraft.computation.ComputationContent.MAINFRAME_MENU.get(), ::MainframeScreen)
+        event.register(com.itszuvalex.femtocraft.panel.PanelContent.INFO_PANEL_MENU.get(), ::InfoPanelScreen)
     }
 }

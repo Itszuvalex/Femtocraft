@@ -63,6 +63,7 @@ Neither the code nor the design log says who chose these, so they have no mark:
 - **Not built yet**: the numbers and proposals in [PLAN-HIVES-ARTS](PLAN-HIVES-ARTS.md) and those DECISIONS marks
   "proposed" or "Open". They get a mark when they are built.
 - **Screen layouts and theme colours**: see "Looks written as code" in AI-ART.
+| `info-panels` | The Info Panel: its name, its nine cells, the graph's spans, and that it reads and is read from 32 blocks away | Panels in the world for resource counts, power and FLOPS, with a graph |
 
 ## Replacing or adding one
 

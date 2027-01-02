@@ -418,6 +418,10 @@ BLOCKS = {
     "computation_conduit_crystal": ("Crystal Computation Conduit", ("conduit_obj", "wire_thin_computation", "wire_thin_computation_color"), "self", "pickaxe"),
     "mainframe": ("Mainframe", ("machine", "mainframe_front"), "self", "pickaxe"),
     "archive_interface": ("Archive Interface", ("machine", "archive_interface_front"), "self", "pickaxe"),
+    # A screen in a frame, flat on the wall behind it (client/InfoPanelRenderer draws on it): D42.
+    "info_panel": ("Info Panel", ("wall_boxes", {"side": tex("blocknanoweave"), "trim": tex("substrate"), "screen": "minecraft:block/black_concrete"}, [
+        ([0, 0, 13, 16, 16, 16], {"*": "side"}), ([1, 1, 12.5, 15, 15, 13], {"*": "screen"}),
+        ([0, 0, 12, 16, 1, 13], {"*": "trim"}), ([0, 15, 12, 16, 16, 13], {"*": "trim"}), ([0, 1, 12, 1, 15, 13], {"*": "trim"}), ([15, 1, 12, 16, 15, 13], {"*": "trim"})]), "self", "pickaxe"),
     # --- cyber ---
     "substrate": ("Substrate", ("cube_all", "substrate"), "self", "pickaxe"),
     "refined_substrate": ("Refined Substrate", ("cube_all", "refinedsubstrate"), "self", "pickaxe"),
@@ -1073,6 +1077,38 @@ LANG = {
     "tooltip.femtocraft.contents.nanites": "Nanites: %s / %s",
     "tooltip.femtocraft.processor.flops": "%s FLOPS/t",
     "tooltip.femtocraft.processor.power": "%s DE per FLOP",
+    "gui.femtocraft.info_panel.mode.items": "Items",
+    "gui.femtocraft.info_panel.mode.items.tip": "How many there are of the items you choose, in every inventory the logistics conduits behind the panel touch, or in the inventory right behind it",
+    "gui.femtocraft.info_panel.mode.power": "Power",
+    "gui.femtocraft.info_panel.mode.power.tip": "What the power network behind the panel makes, uses and holds",
+    "gui.femtocraft.info_panel.mode.computation": "FLOPS",
+    "gui.femtocraft.info_panel.mode.computation.tip": "What the computers on the computation conduits behind the panel offer, and what the jobs take",
+    "gui.femtocraft.info_panel.title.power": "Power",
+    "gui.femtocraft.info_panel.title.computation": "FLOPS",
+    "gui.femtocraft.info_panel.power.supply": "Made/t",
+    "gui.femtocraft.info_panel.power.used": "Used/t",
+    "gui.femtocraft.info_panel.power.held": "Held",
+    "gui.femtocraft.info_panel.computation.supply": "Available/t",
+    "gui.femtocraft.info_panel.computation.used": "Used/t",
+    "gui.femtocraft.info_panel.computation.held": "Asked for/t",
+    "gui.femtocraft.info_panel.span.minute": "1 min",
+    "gui.femtocraft.info_panel.span.ten_minutes": "10 min",
+    "gui.femtocraft.info_panel.span.hour": "1 hour",
+    "gui.femtocraft.info_panel.span.tip": "How far back the graph goes. Changing it starts a new graph",
+    "gui.femtocraft.info_panel.graph": "Graph: %s",
+    "gui.femtocraft.info_panel.no_items": "Use the panel to choose what to count",
+    "gui.femtocraft.info_panel.no_storage": "No inventory behind the panel",
+    "gui.femtocraft.info_panel.no_power": "No power behind the panel",
+    "gui.femtocraft.info_panel.no_computation": "No computation conduit behind the panel",
+    "gui.femtocraft.info_panel.status.reading.items": "Counting",
+    "gui.femtocraft.info_panel.status.reading.power": "Reading a power network",
+    "gui.femtocraft.info_panel.status.reading.computation": "Reading a computation network",
+    "gui.femtocraft.info_panel.status.no.items": "No inventory behind the panel",
+    "gui.femtocraft.info_panel.status.no.power": "No power behind the panel",
+    "gui.femtocraft.info_panel.status.no.computation": "No conduit behind the panel",
+    "gui.femtocraft.info_panel.cell": "%s: %s",
+    "gui.femtocraft.info_panel.cell.empty": "Click with an item to count it",
+    "gui.femtocraft.info_panel.cell.clear": "Click with an empty hand to stop counting it",
     "gui.femtocraft.mainframe.flops": "FLOPS: %s/t",
     "gui.femtocraft.autocrafter.set": "Set",
     "gui.femtocraft.autocrafter.set.tooltip": "Set recipe: writes the grid's recipe onto the blank template (click grid slots with items to choose it; nothing is taken). Real items in the grid count before ghosts and stay as the first craft.",
@@ -1361,6 +1397,7 @@ RECIPES = {
     "mainframe": shaped(["SCS", "CFC", "SRS"], {"S": f"{NS}:nanoweave_sheet", "C": f"{NS}:basic_circuit", "F": f"{NS}:frame", "R": f"{NS}:energy_regulator"}, f"{NS}:mainframe"),
     "autocrafter": shaped(["SCS", "TFT", "SRS"], {"S": f"{NS}:nanoweave_sheet", "C": f"{NS}:basic_circuit", "T": "minecraft:crafting_table", "F": f"{NS}:frame", "R": f"{NS}:energy_regulator"}, f"{NS}:autocrafter"),
     "crafting_template": shaped([" P ", "PCP", " P "], {"P": "minecraft:paper", "C": f"{NS}:basic_circuit"}, f"{NS}:crafting_template", 4),
+    "info_panel": shaped(["SGS", "RCR", "SSS"], {"S": f"{NS}:nanoweave_sheet", "G": "minecraft:glass_pane", "R": "minecraft:redstone", "C": f"{NS}:basic_circuit"}, f"{NS}:info_panel"),
     "archive_interface": shaped(["SDS", "CFC", "SCS"], {"S": f"{NS}:nanoweave_sheet", "D": f"{NS}:crackling_dust", "C": f"{NS}:basic_circuit", "F": f"{NS}:frame"}, f"{NS}:archive_interface"),
     "power_conduit_crystal": shaped(["SSS", "DRD", "SSS"], {"S": f"{NS}:nanoweave_sheet", "D": f"{NS}:crackling_dust", "R": f"{NS}:energy_regulator"}, f"{NS}:power_conduit_crystal", 6),
     # The alpha's pattern (batteries and tempered titanium).
@@ -1754,7 +1791,7 @@ def block_model(name, kind):
         return block_model(name, ("boxes", kind[1], [(small(at, box), sides) for at in GANTRY for box, sides in gantry_part(*at)]))
     if k == "pit":
         return block_model(name, ("boxes", kind[1], kind[2]["rim"]))
-    if k == "boxes":
+    if k in ("boxes", "wall_boxes"):
         def faces(sides):
             return {d: {"texture": f"#{sides.get(d, sides['*'])}"} for d in ["north", "south", "east", "west", "up", "down"]}
         return {"parent": "minecraft:block/block", "render_type": "minecraft:cutout", "textures": {"particle": next(iter(kind[1].values())), **kind[1]},
@@ -1792,7 +1829,7 @@ def blockstate(name, kind):
         return {"multipart": [
             {"when": {"facing": f, **({} if part == "body" else {f"joined_{part.split('_')[0]}": "true" if "_joined" in part else "false"})}, "apply": {"model": f"{m}_{part}", **({"y": y} if y else {})}}
             for f, y in [("north", 0), ("east", 90), ("south", 180), ("west", 270)] for part in kind[2]]}
-    if kind[0] in ("machine", "orientable"):
+    if kind[0] in ("machine", "orientable", "wall_boxes"):
         return {"variants": {f"facing={f}": ({"model": m, "y": y} if y else {"model": m})
                              for f, y in [("north", 0), ("east", 90), ("south", 180), ("west", 270)]}}
     if kind[0] == "lantern":

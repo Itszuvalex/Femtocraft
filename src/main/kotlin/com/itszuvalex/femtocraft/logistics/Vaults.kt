@@ -75,7 +75,17 @@ object LogisticsModules {
     val ITEM_INDEX: com.itszuvalex.itszulib.api.adapters.IModule<ItemStorageIndex> =
         com.itszuvalex.itszulib.api.adapters.Module.registerModule(Identifier.fromNamespaceAndPath(com.itszuvalex.femtocraft.Femtocraft.ID, "item_index"), null)
 
+    /** Blocks conduits attach to without moving anything in or out. */
+    @JvmField
+    val READER: com.itszuvalex.itszulib.api.adapters.IModule<ILogisticsReader> =
+        com.itszuvalex.itszulib.api.adapters.Module.registerModule(Identifier.fromNamespaceAndPath(com.itszuvalex.femtocraft.Femtocraft.ID, "logistics_reader"), null)
+
     fun init() {}
+}
+
+/** A block that reads a logistics network from a conduit on some of its faces. */
+interface ILogisticsReader {
+    fun readsLogistics(face: Direction): Boolean
 }
 
 /**

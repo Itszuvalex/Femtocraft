@@ -16,6 +16,9 @@ import com.itszuvalex.femtocraft.industry.ProcessingMachineBlockEntity
 import com.itszuvalex.femtocraft.logistics.ConduitBlockEntity
 import com.itszuvalex.femtocraft.logistics.FluidReservoirBlockEntity
 import com.itszuvalex.femtocraft.logistics.LogisticsContent
+import com.itszuvalex.femtocraft.panel.InfoPanelBlockEntity
+import com.itszuvalex.femtocraft.panel.PanelContent
+import com.itszuvalex.femtocraft.panel.PanelMode
 import com.itszuvalex.femtocraft.power.CrystalMachineBlockEntity
 import com.itszuvalex.femtocraft.power.CrystalMountBlockEntity
 import com.itszuvalex.femtocraft.power.PowerContent
@@ -25,6 +28,7 @@ import com.itszuvalex.itszulib.ItszuLib
 import com.itszuvalex.itszulib.api.adapters.IBlockEntity
 import com.itszuvalex.itszulib.api.adapters.IFluidStack
 import com.itszuvalex.itszulib.api.adapters.IItemStack
+import com.itszuvalex.itszulib.core.HorizontalFacing
 import com.itszuvalex.itszulib.research.TechTree
 import com.mojang.authlib.GameProfile
 import io.netty.buffer.Unpooled
@@ -94,20 +98,22 @@ object DevBenchmark {
     /** The cutting edge's slot for a catalyst. */
     private const val CATALYST_SLOT = 46
 
-    private class Section(val name: String, val build: (ServerLevel, BlockPos) -> Unit)
+    /** In a plot of its own, or [above] the player, where what only matters nearby is near. */
+    private class Section(val name: String, val above: Boolean = false, val build: (ServerLevel, BlockPos) -> Unit)
 
     private val sections: List<Section> = listOf(
-        Section("wireless power: 49 mounts, 147 machines", ::wireless),
-        Section("wired power: 1000 conduits, 100 machines", ::wired),
-        Section("logistics: 1000 conduits, 200 chips", ::logistics),
-        Section("computation: 300 conduits, 20 mainframes, 20 autocrafters", ::computation),
-        Section("hives: 16", ::hives),
-        Section("lattice pits: one filling, one waiting", ::pits),
-        Section("multiblocks: 9 storage, 9 chambers", ::multiblocks),
-        Section("light and crystals: 100 clusters, 4 poles", ::decoration),
-        Section("progression: 50 crystallizers, 50 infusers, 25 vessels", ::progression),
+        Section("wireless power: 49 mounts, 147 machines", build = ::wireless),
+        Section("wired power: 1000 conduits, 100 machines", build = ::wired),
+        Section("logistics: 1000 conduits, 200 chips", build = ::logistics),
+        Section("computation: 300 conduits, 20 mainframes, 20 autocrafters", build = ::computation),
+        Section("hives: 16", build = ::hives),
+        Section("lattice pits: one filling, one waiting", build = ::pits),
+        Section("multiblocks: 9 storage, 9 chambers", build = ::multiblocks),
+        Section("light and crystals: 100 clusters, 4 poles", build = ::decoration),
+        Section("progression: 50 crystallizers, 50 infusers, 25 vessels", build = ::progression),
         Section("100 dismantling plates at work") { level, at -> plates(level, at, true) },
-        Section("microstructure logistics: 40 chips at the port of 200 full drawers", ::microstructures),
+        Section("microstructure logistics: 40 chips at the port of 200 full drawers", build = ::microstructures),
+        Section("90 info panels beside the player", above = true, build = ::panels),
     )
 
     /** What was sent, by what it was. */
@@ -156,7 +162,7 @@ object DevBenchmark {
 
     private fun log(text: String, vararg args: Any) = Femtocraft.LOGGER.info("BENCH " + text.format(java.util.Locale.ROOT, *args))
 
-    private fun plot(i: Int): BlockPos = base.offset((i % 3 - 1) * PLOT - PLOT / 2, 0, (i / 3 - 1) * PLOT - PLOT / 2)
+    private fun plot(i: Int): BlockPos = if (sections[i].above) base.offset(-PLOT / 2, 8, -PLOT / 2 - 10) else base.offset((i % 3 - 1) * PLOT - PLOT / 2, 0, (i / 3 - 1) * PLOT - PLOT / 2)
 
     private fun tick(server: MinecraftServer, took: Long) {
         if (!server.isDedicatedServer) return frames(server)
@@ -259,15 +265,16 @@ object DevBenchmark {
         Section("nothing") { _, _ -> },
         Section("200 machines, steady lights") { level, at -> lit(level, at, com.itszuvalex.itszulib.api.color.ColorMode.SOLID) },
         Section("200 machines, pulsing lights") { level, at -> lit(level, at, com.itszuvalex.itszulib.api.color.ColorMode.PULSE) },
-        Section("49 mounts with beams, 147 machines", ::wireless),
-        Section("1000 power conduits, 100 machines", ::wired),
-        Section("1000 logistics conduits, 200 chips", ::logistics),
-        Section("300 computation conduits, 40 machines", ::computation),
-        Section("100 crystal clusters, 4 poles", ::decoration),
-        Section("9 storage multiblocks, 9 chambers", ::multiblocks),
+        Section("49 mounts with beams, 147 machines", build = ::wireless),
+        Section("1000 power conduits, 100 machines", build = ::wired),
+        Section("1000 logistics conduits, 200 chips", build = ::logistics),
+        Section("300 computation conduits, 40 machines", build = ::computation),
+        Section("100 crystal clusters, 4 poles", build = ::decoration),
+        Section("9 storage multiblocks, 9 chambers", build = ::multiblocks),
         Section("25 empty frames") { level, at -> for (i in 0 until 25) FrameMultiblocks.ITEM_VAULT.let { com.itszuvalex.femtocraft.industry.FrameItem.place(level, at.offset(i % 5 * 5, 0, i / 5 * 5), it) } },
-        Section("2 lattice pits", ::pits),
+        Section("2 lattice pits", build = ::pits),
         Section("100 dismantling plates at work") { level, at -> plates(level, at, true) },
+        Section("90 info panels") { level, at -> panels(level, at.offset(0, 1, -16)) },
         Section("200 vessels, half full") { level, at -> plates(level, at, false) },
         Section("200 drawers, half full") { level, at ->
             for (i in 0 until 200) level.place<com.itszuvalex.femtocraft.arts.DrawersBlockEntity>(at.offset(i % 20, i / 20, 0), ArtsContent.DRAWERS.get())
@@ -620,6 +627,32 @@ object DevBenchmark {
             val chamber = at.offset(i % 3 * 5 + 20, 0, i / 3 * 5)
             (if (i % 2 == 0) FrameMultiblocks.GERMINATION_CHAMBER else FrameMultiblocks.CRYSTAL_FOCUSING_CHAMBER).formAt(level, chamber)
         }
+    }
+
+    /** Thirty panels each of items (in 15 chests), power and FLOPS, whose numbers change all the time. */
+    private fun panels(level: ServerLevel, at: BlockPos) {
+        val panel = PanelContent.INFO_PANEL.get().defaultBlockState().setValue(HorizontalFacing.FACING, Direction.NORTH)
+        val watched = listOf(Items.COBBLESTONE, Items.IRON_INGOT, Items.DIAMOND, Items.REDSTONE, Items.OAK_LOG, Items.COAL, Items.GOLD_INGOT, Items.LAPIS_LAZULI, Items.EMERALD)
+        for ((row, mode) in PanelMode.entries.withIndex()) for (x in 0 until 30) {
+            val conduit = at.offset(x + 9, row * 2, 20)
+            level.put(conduit, listOf(LogisticsContent.CONDUIT, PowerContent.POWER_CONDUIT, ComputationContent.COMPUTATION_CONDUIT)[row].get())
+            level.setBlockAndUpdate(conduit.north(), panel)
+            val be = level.getBlockEntity(conduit.north()) as InfoPanelBlockEntity
+            be.setMode(mode)
+            if (row == 0) watched.forEachIndexed { i, item -> be.watch(i, ItemStack(item)) }
+            if (x % 2 != 0) continue
+            if (row == 0) level.place<ChestBlockEntity>(conduit.south(), Blocks.CHEST).let { chest ->
+                var turn = x
+                upkeep += { turn++; for (slot in 0 until 27) chest.setItem(slot, ItemStack(watched[slot % 9], 1 + (slot * 7 + turn * 5) % 64)) }
+            }
+            if (row == 1 && x % 4 == 0) level.place<CrystalMachineBlockEntity>(conduit.south(), PowerContent.CRYSTAL_CHARGING_ARRAY.get()).storage.setSlot(0, IItemStack.of(crystal(passive = 5f)))
+            if (row == 1 && x % 4 != 0) level.place<ProcessingMachineBlockEntity>(conduit.south(), IndustryContent.DEMOLISHER.get()).let { upkeep += { work(it) } }
+            if (row == 2 && x < 8) level.place<MainframeBlockEntity>(conduit.south(), ComputationContent.MAINFRAME.get()).let {
+                it.processors.setSlot(0, IItemStack.of(ItemStack(ComputationContent.MICRO_LOGIC_CORE.get())))
+                upkeep += { it.battery.setStorage(MainframeBlockEntity.BATTERY_SIZE) }
+            }
+        }
+        upkeep.takeLast(40).forEach { it() }
     }
 
     private fun decoration(level: ServerLevel, at: BlockPos) {

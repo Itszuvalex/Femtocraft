@@ -46,6 +46,7 @@ object Femtocraft {
         com.itszuvalex.femtocraft.arts.ArtsContent.init(MOD_BUS)
         LogisticsContent.init()
         com.itszuvalex.femtocraft.computation.ComputationContent.init()
+        com.itszuvalex.femtocraft.panel.PanelContent.init()
         CyberContent.init()
         WorldgenContent.init()
         // After every feature has declared its payloads.

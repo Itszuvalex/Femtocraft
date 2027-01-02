@@ -2,6 +2,7 @@ package com.itszuvalex.femtocraft.computation
 
 import com.itszuvalex.femtocraft.Femtocraft
 import com.itszuvalex.femtocraft.core.LeafConduit
+import com.itszuvalex.femtocraft.power.PowerBalance
 import com.itszuvalex.femtocraft.power.WirelessPowerNetwork
 import com.itszuvalex.itszulib.api.adapters.IBlockEntity
 import com.itszuvalex.itszulib.api.adapters.IModule
@@ -62,9 +63,11 @@ interface IComputationLeaf {
  * A computation leaf on every face: [participant] says what the block brings. The faces a conduit is attached to are
  * saved and synced (key `Con`).
  */
-class FragComputationLeaf(private val participant: () -> ComputationParticipant?) : BlockEntityFragment<IComputationLeaf>(), IComputationLeaf {
+class FragComputationLeaf(private val connects: (Direction) -> Boolean = { true }, private val participant: () -> ComputationParticipant?) : BlockEntityFragment<IComputationLeaf>(), IComputationLeaf {
     @JvmField
     val connections = FaceBitSet()
+
+    override fun canConnectComputation(face: Direction): Boolean = connects(face)
 
     override fun computation(): ComputationParticipant? = participant()
 
@@ -103,6 +106,35 @@ class ComputationNetwork(id: Int) : DistributingTileNetwork<ComputationConduit, 
     override fun networkModule(): IModule<ComputationConduit> = ComputationModules.CONDUIT
 
     override fun create(): ComputationNetwork = ComputationNetwork(WirelessPowerNetwork.nextId())
+
+    /** What the jobs asked for and the computers could compute in the last tick, while someone asks with [watch]. */
+    var load = PowerBalance.NONE
+        private set
+    private var watched = 0
+    private var gathered: Collection<DistributionParticipant>? = null
+
+    /** Keeps [load] current for the next two seconds. */
+    fun watch() {
+        watched = 40
+    }
+
+    override fun participants(): Collection<DistributionParticipant> = gathered ?: super.participants()
+
+    override fun onTickEnd() {
+        if (watched <= 0) return super.onTickEnd()
+        watched--
+        val participants = super.participants()
+        load = PowerBalance.of(
+            participants.filter { it.role != DistributionRole.CONSUMER }.map { it.resource },
+            participants.filter { it.role == DistributionRole.CONSUMER }.map { it.resource },
+        )
+        gathered = participants
+        try {
+            super.onTickEnd()
+        } finally {
+            gathered = null
+        }
+    }
 }
 
 /**

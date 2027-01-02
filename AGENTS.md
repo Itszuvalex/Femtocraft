@@ -135,6 +135,7 @@ src/main/kotlin/com/itszuvalex/femtocraft/
 ├── logistics/             Item/fluid/nanite repositories, logistics conduit network + item/fluid/nanite chips, nano pack;
 │                          distributed task/worker manager, job interfaces and ProviderManager (Jobs.kt); frame-built
 │                          storage multiblocks (Vaults.kt: item vault, fluid reservoir, nanite vault; DECISIONS D23)
+├── panel/                 Info panels (DECISIONS D42): the block, its readings and graph, counting items
 ├── cyber/                 Cybermaterial blocks/items, the replacement table (Cybermaterials), dumb dust
 ├── worldgen/              Crystal cluster block/block entity, rift feature
 ├── compat/jei/            JEI plugin: a category per machine recipe table, furnaces as smelting catalysts (D14)
@@ -332,6 +333,11 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   reservoir's tanks are `ReservoirTanks` (cells that link into tanks, each lockable to a fluid; menu actions
   `ACTION_LOCK`/`ACTION_LINK`), and its windows show them: the home block syncs them (`clientTanks`) and `FemtoRenderers.ReservoirRenderer`
   draws an inner shell and four fluid columns (`FemtoRenderers.Boxes` draws tiled boxes).
+- **Info panels** (DECISIONS D42): `InfoPanelBlockEntity` reads the block behind it (`back`): item counts (`ItemCounter`, a few slots a tick),
+  or a network's `statistics` averaged once a second into a `PanelHistory` of 60 points. Its settings are synced like any block
+  entity's; its readings go only to players near, as `PanelPayload`s with what changed. The client keeps one `PanelPicture` per
+  panel and remakes it when `revision` changes. Conduits attach to a block that only reads through `LogisticsModules.READER`, and to leaves
+  through `connects`. Another thing to show is a `PanelMode`.
 - **Cyber/worldgen**: `Cybermaterials.replacement(state)` drives both dumb dust and the rift feature, which converts a
   cylinder of terrain (radius capped to the feature region, DECISIONS D13) and drops crystal clusters on it.
 - **Menus**: ItszuLib `MenuCore`s with vanilla slots (DECISIONS D6); non-slot values use `MenuSync`s; buttons send
@@ -372,7 +378,7 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
 
 `dev/DevGameTests.kt` registers every test on `femtocraft:test_area` (empty 9x5x9). Tests are grouped by area:
 `PowerGameTests`, `PowerCubeGameTests`, `PowerGateGameTests`, `OrbitalEqualizerGameTests`, `IndustryGameTests`, `NaniteGameTests`, `LogisticsGameTests`, `CyberGameTests`, `ArchiveGameTests`,
-`ComputationGameTests`, `AutocrafterGameTests` (autocrafter and conduit colour), `VaultGameTests`, `HiveGameTests` (hive data, discoveries, the hive stepped by hand), `HiveLinkGameTests` (machines linked to hives), `ArtsGameTests` (nanite arts, stepped by hand), `IntegrityGameTests` (ItszuLib's checks over everything registered: assets, save/load/sync, break behaviour, ticking, menus, capabilities; technologies and machine recipe tables are sound), `ReachabilityGameTests` (which items can be obtained; baseline in REVIEW O13), `InfrastructureGameTests` (frame requirement slots, chip data codecs). Add one with
+`ComputationGameTests`, `AutocrafterGameTests` (autocrafter and conduit colour), `VaultGameTests`, `PanelGameTests`, `HiveGameTests` (hive data, discoveries, the hive stepped by hand), `HiveLinkGameTests` (machines linked to hives), `ArtsGameTests` (nanite arts, stepped by hand), `IntegrityGameTests` (ItszuLib's checks over everything registered: assets, save/load/sync, break behaviour, ticking, menus, capabilities; technologies and machine recipe tables are sound), `ReachabilityGameTests` (which items can be obtained; baseline in REVIEW O13), `InfrastructureGameTests` (frame requirement slots, chip data codecs). Add one with
 `DevGameTests.test("name", maxTicks, ::body)` from the group's `register()`; use `succeedWhen` for anything that needs
 ticks. Level-wide APIs need `helper.absolutePos(...)`. `GameTestHelper#assertValueEqual(value, expected, name)` takes
 the actual value first. `makeMockServerPlayerInLevel` gives a creative-mode player at (0, 0, 0): set the game mode

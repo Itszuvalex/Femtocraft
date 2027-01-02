@@ -212,7 +212,8 @@ class LogisticsConduit : FragNetworkedWire<LogisticsConduit, LogisticsNetwork>({
             val be = level.getBlockEntity(at)
             val inventory = com.itszuvalex.femtocraft.arts.MicrostructureAccess.isStore(level, at, face.opposite) || be != null && (level.getCapability(Capabilities.Item.BLOCK, at, face.opposite) != null ||
                 level.getCapability(Capabilities.Fluid.BLOCK, at, face.opposite) != null ||
-                (be as? IBlockEntity)?.getModule(NaniteModules.NANITE_TANK, face.opposite) != null)
+                (be as? IBlockEntity)?.getModule(NaniteModules.NANITE_TANK, face.opposite) != null ||
+                (be as? IBlockEntity)?.getModule(LogisticsModules.READER, face.opposite)?.readsLogistics(face.opposite) == true)
             val connect = inventory && !isBlocked(face)
             if (inventoryFaces[face] != connect) {
                 inventoryFaces[face] = connect

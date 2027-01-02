@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SGS",
+    "RCR",
+    "SSS"
+  ],
+  "key": {
+    "S": "femtocraft:nanoweave_sheet",
+    "G": "minecraft:glass_pane",
+    "R": "minecraft:redstone",
+    "C": "femtocraft:basic_circuit"
+  },
+  "result": {
+    "id": "femtocraft:info_panel",
+    "count": 1
+  }
+}

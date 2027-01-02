@@ -64,6 +64,7 @@ object DevGameTests {
         ComputationGameTests.register()
         AutocrafterGameTests.register()
         VaultGameTests.register()
+        PanelGameTests.register()
         IntegrityGameTests.register()
         InfrastructureGameTests.register()
         ReachabilityGameTests.register()
