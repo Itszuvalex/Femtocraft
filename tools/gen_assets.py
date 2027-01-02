@@ -379,6 +379,11 @@ BLOCKS = {
     "lattice_pump": ("Lattice Pump", ("boxes", {"cage": tex("substrate"), "core": "minecraft:block/amethyst_block", "nozzle": "minecraft:block/copper_block"}, [
         ([1, 0, 1, 15, 2, 15], {"*": "cage"}), ([1, 14, 1, 15, 16, 15], {"*": "cage"}), ([6, 2, 6, 10, 14, 10], {"*": "core"}),
         *(([x, 2, z, x + 3, 14, z + 3], {"*": "nozzle"}) for x in (2, 11) for z in (2, 11))]), "self", "pickaxe"),
+    # A frame over the pit, in many blocks (arts/LatticeGantry.kt).
+    "lattice_gantry": ("Lattice Gantry", ("gantry", {"side": tex("blocknanoweave"), "cage": tex("substrate"), "plate": "minecraft:block/copper_block"}), "self", "pickaxe"),
+    "pressure_clamp": ("Pressure Clamp", ("boxes", {"cage": tex("substrate"), "core": "minecraft:block/redstone_block", "jaw": "minecraft:block/iron_block"}, [
+        ([1, 0, 1, 15, 3, 15], {"*": "cage"}), ([4, 3, 4, 12, 11, 12], {"*": "core"}), ([1, 11, 1, 15, 14, 15], {"*": "jaw"}), ([5, 14, 5, 11, 16, 11], {"*": "cage"}),
+        *(([x, 3, z, x + 3, 11, z + 3], {"*": "jaw"}) for x in (1, 12) for z in (1, 12))]), "self", "pickaxe"),
     "catalyst_stand": ("Catalyst Stand", ("boxes", {"side": tex("blocknanoweave"), "pot": "minecraft:block/terracotta", "top": "minecraft:block/amethyst_block"}, [
         ([4, 0, 4, 12, 2, 12], {"*": "pot"}), ([6, 2, 6, 10, 10, 10], {"*": "side"}), ([4, 10, 4, 12, 12, 12], {"*": "pot"}), ([6, 12, 6, 10, 12.5, 10], {"*": "top"})]), "self", "pickaxe"),
     "integration_table": ("Integration Table", ("boxes", {"side": tex("blocknanoweave"), "base": tex("substrate"), "top": "minecraft:block/crafting_table_top", "gem": "minecraft:block/amethyst_block"}, [
@@ -728,7 +733,15 @@ LANG = {
     "femtocraft.configuration.pit_texts.spot": "At the spot",
     "femtocraft.configuration.pit_texts.pit": "Over the pit",
     # AI-DESIGN: arts-grid
-    "message.femtocraft.pit.heads": "No more than %s heads work on a pit",
+    "message.femtocraft.pit.gantry_there": "This pit has a gantry already",
+    "message.femtocraft.pit.gantry_blocked": "Something is in the way above the pit",
+    "message.femtocraft.pit.no_gantry": "That goes on a Lattice Gantry: use one on the pit first",
+    "message.femtocraft.pit.no_room": "No free place for it on the gantry",
+    "message.femtocraft.pit.lost": "Lost again: %s",
+    "message.femtocraft.pit.last_chance": "About to shatter! Press down what rose",
+    "message.femtocraft.pit.saved": "Saved, and locked in: %s",
+    "message.femtocraft.pit.ending": "Almost done! Press down a node and what leads to it to wake it too",
+    "message.femtocraft.pit.shattered": "%s has shattered",
     "message.femtocraft.pit.empty": "Use an iron pickaxe on it to make a Cutting Edge",
     "message.femtocraft.pit.look": "Look at a spot in the grid, and use",
     "message.femtocraft.pit.complete": "There is nothing left to add to %s",
@@ -737,10 +750,10 @@ LANG = {
     "pit.femtocraft.say.has": "It can do that already",
     "pit.femtocraft.cutting_edge": "Cutting Edge",
     "pit.femtocraft.piece.link": "Carries pressure from the core. Leaks through open sides, and loose ends spark.",
-    "pit.femtocraft.piece.brace": "Closes the sides of what it touches, so they do not leak. Never moves.",
+    "pit.femtocraft.piece.brace": "Closes the sides of what it touches and steadies it. Takes 1 pressure off the core.",
     "pit.femtocraft.piece.cell": "Links touching it do not leak at all. Creeps into empty spots.",
     "pit.femtocraft.piece.channel": "Carries pressure without leaking. Bursts unless a brace is next to it.",
-    "pit.femtocraft.piece.seed": "Adds 3 pressure to nodes touching it. Needs an empty spot next to it to grow.",
+    "pit.femtocraft.piece.seed": "Adds 1 pressure to nodes touching it. Needs an empty spot next to it to grow.",
     "pit.femtocraft.say.risk.link": "Loose end: will spark",
     "pit.femtocraft.say.risk.cell": "Has room to creep",
     "pit.femtocraft.say.risk.channel": "Needs a brace next to it: will burst",
@@ -752,16 +765,23 @@ LANG = {
     "pit.femtocraft.say.put": "Use to put a %s here",
     "pit.femtocraft.say.take": "Use to take it out",
     "pit.femtocraft.say.needs": "Empty: takes %s %s",
-    "pit.femtocraft.say.filling": "Filling: %s / %s",
+    "pit.femtocraft.say.chance.item": "About to shatter!",
+    "pit.femtocraft.say.chance.end": "Almost done",
+    "pit.femtocraft.say.chance.press": "Press down what rose: %s left",
+    "pit.femtocraft.say.starved": "Waiting for %s: none nearby",
     "pit.femtocraft.say.lacking": "Not enough in reach: %s (%s / %s)",
     "pit.femtocraft.say.nanites": "%s nanites",
     "pit.femtocraft.say.takes": "Also takes %s %s",
-    "pit.femtocraft.say.done": "Done",
     "pit.femtocraft.say.press": "Use to press it down!",
-    "pit.femtocraft.say.fused": "Fused",
-    "pit.femtocraft.say.no_head": "Needs a Lattice Head above: use one on the rim",
-    "pit.femtocraft.say.gives": "Gives pressure %s",
-    "pit.femtocraft.say.pressure": "Pressure %s of %s",
+    "pit.femtocraft.say.no_head": "Needs a Lattice Gantry with a Lattice Head: use them on the pit",
+    "pit.femtocraft.say.push": "Pressure %s, safe up to %s",
+    "pit.femtocraft.say.strain": "More than the pit holds: anything can go wrong",
+    "pit.femtocraft.say.last": "Nothing left to lose but the %s",
+    "pit.femtocraft.say.scroll": "Scroll to change the pressure",
+    "pit.femtocraft.say.stop": "Use to stop here and keep what is locked in: %s",
+    "pit.femtocraft.say.pressure": "Pressure %s, needs %s",
+    "pit.femtocraft.say.pressure.range": "Pressure %s, needs %s to %s",
+    "pit.femtocraft.say.too_much": "Too much pressure: lose some on the way here",
     "pit.femtocraft.say.holds": "Pressure %s",
     "pit.femtocraft.say.leaks": "Pressure %s, leaks %s here",
     "pit.femtocraft.say.slot": "Catalyst slot: takes a %s",
@@ -1262,6 +1282,8 @@ RECIPES = {
     "crystal_seed": shaped([" N ", "NAN", " N "], {"N": "minecraft:iron_nugget", "A": "minecraft:amethyst_shard"}, f"{NS}:crystal_seed", 4),
     # AI-DESIGN: arts-pit-head
     "lattice_head": shaped(["IRI", "IAI", " C "], {"I": "minecraft:iron_ingot", "R": "minecraft:redstone", "A": "minecraft:amethyst_shard", "C": "minecraft:copper_ingot"}, f"{NS}:lattice_head"),
+    "lattice_gantry": shaped(["III", "N N", "N N"], {"I": "minecraft:iron_ingot", "N": "minecraft:iron_bars"}, f"{NS}:lattice_gantry"),
+    "pressure_clamp": shaped(["III", "PRP", "III"], {"I": "minecraft:iron_block", "P": "minecraft:piston", "R": "minecraft:redstone_block"}, f"{NS}:pressure_clamp"),
     "lattice_pump": shaped(["ICI", "CPC", "ICI"], {"I": "minecraft:iron_ingot", "P": "minecraft:piston", "C": "minecraft:copper_ingot"}, f"{NS}:lattice_pump"),
     "catalyst_stand": shapeless(["minecraft:flower_pot", "minecraft:amethyst_shard"], f"{NS}:catalyst_stand"),
     "integration_table": shaped([" A ", "ACA"], {"A": "minecraft:amethyst_shard", "C": "minecraft:crafting_table"}, f"{NS}:integration_table"),
@@ -1452,6 +1474,22 @@ def machine_lights_model(facing):
                           "faces": {d: {"texture": "#front_color" if d == facing else "#side_color", "tintindex": 0} for d in faces}}]}
 
 
+# Where each block of the gantry is, in the order of Gantry.PARTS, and where its plates are.
+GANTRY = [(x, y, z) for y in (1, 2, 3) for z in (0, 4) for x in (0, 4)] + [(x, 4, z) for z in range(5) for x in range(5) if x in (0, 2, 4) or z in (0, 2, 4)]
+GANTRY_MOUNTS = {(2, 2), (1, 2), (3, 2), (2, 1), (2, 3)}
+
+
+def gantry_part(x, y, z):
+    """The boxes of one of its blocks: a post, or a beam with an arm to each neighbour."""
+    if y < 4:
+        return [([4, 0, 4, 12, 16, 12], {"*": "side"}), ([3, 0, 3, 13, 2, 13], {"*": "cage"}), ([3, 14, 3, 13, 16, 13], {"*": "cage"})]
+    arms = {(-1, 0): [0, 6, 4, 3, 14, 12], (1, 0): [13, 6, 4, 16, 14, 12], (0, -1): [4, 6, 0, 12, 14, 3], (0, 1): [4, 6, 13, 12, 14, 16]}
+    boxes = [(box, {"*": "side"}) for (dx, dz), box in arms.items() if (x + dx, 4, z + dz) in GANTRY]
+    if (x, z) in GANTRY_MOUNTS or (x in (0, 4) and z in (0, 4)):
+        return boxes + [([3, 2, 3, 13, 14, 13], {"*": "cage"}), ([2, 14, 2, 14, 16, 14], {"*": "plate"}), ([4, 0, 4, 12, 2, 12], {"*": "plate"})]
+    return boxes + [([3, 5, 3, 13, 15, 13], {"*": "cage"})]
+
+
 def extra_models(name, kind):
     """Models besides <name>.json that a block's blockstate uses."""
     k = kind[0]
@@ -1479,6 +1517,8 @@ def extra_models(name, kind):
         return {f"{name}_{part}": block_model(name, ("boxes", kind[1], boxes)) for part, boxes in kind[2].items()}
     if k == "bench":
         return {f"{name}_{part}": block_model(name, ("boxes", kind[1], boxes)) for part, boxes in kind[2].items() if part != "middle"}
+    if k == "gantry":
+        return {f"{name}_{i}": block_model(name, ("boxes", kind[1], gantry_part(*at))) for i, at in enumerate(GANTRY)}
     if k == "pit":
         return {f"{name}_floor": block_model(name, ("boxes", kind[1], kind[2]["floor"]))}
     if k == "chamber_obj":
@@ -1658,6 +1698,10 @@ def block_model(name, kind):
         return block_model(name, ("boxes", kind[1], [box for part, boxes in kind[2].items() if "_joined" not in part for box in boxes]))
     if k == "bench":
         return block_model(name, ("boxes", kind[1], kind[2]["middle"]))
+    if k == "gantry":
+        # All of it small: what its item shows.
+        small = lambda at, box: [round(4 + (at[i % 3] * 16 + box[i]) * .1 - (1.6 if i % 3 == 1 else 0), 3) for i in range(6)]
+        return block_model(name, ("boxes", kind[1], [(small(at, box), sides) for at in GANTRY for box, sides in gantry_part(*at)]))
     if k == "pit":
         return block_model(name, ("boxes", kind[1], kind[2]["rim"]))
     if k == "boxes":
@@ -1690,6 +1734,8 @@ def blockstate(name, kind):
     if kind[0] == "bench":
         turns = {0: ("corner", 0), 1: ("edge", 0), 2: ("corner", 90), 3: ("edge", 270), 4: ("middle", 0), 5: ("edge", 90), 6: ("corner", 270), 7: ("edge", 180), 8: ("corner", 180)}
         return {"variants": {f"column={c}": {"model": m if part == "middle" else f"{m}_{part}", **({"y": y} if y else {})} for c, (part, y) in turns.items()}}
+    if kind[0] == "gantry":
+        return {"variants": {f"part={i}": {"model": f"{m}_{i}"} for i in range(len(GANTRY))}}
     if kind[0] == "pit":
         return {"variants": {"floor=true": {"model": f"{m}_floor"}, "floor=false": {"model": m}}}
     if kind[0] == "drawers":

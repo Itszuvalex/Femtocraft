@@ -116,6 +116,17 @@ class Supply(private val stores: List<MicrostructureStore>, private val nanites:
         /** Whether [available] is enough to hold an item open for [amount]. */
         fun canHold(available: Materials, amount: Int): Boolean = available.nanites.values.sum() >= amount
 
+        /** Where there is something to draw on within [radius] blocks of [center], the nearest first: to keep for a while, as looking through that many blocks takes time. */
+        fun sites(level: Level, center: BlockPos, radius: Int): List<BlockPos> =
+            BlockPos.betweenClosed(center.offset(-radius, -radius, -radius), center.offset(radius, radius, radius)).mapNotNull { pos ->
+                pos.immutable().takeIf { level.isLoaded(it) && level.getBlockState(it).let { s -> s.`is`(ArtsContent.NANITE_PORT) || s.`is`(ArtsContent.DRAWER_PORT) || s.`is`(ArtsContent.VESSEL) } }
+            }.sortedBy { it.distSqr(center) }
+
+        /** What there is at [sites] now. */
+        fun at(level: Level, sites: List<BlockPos>): Supply = sites.filter(level::isLoaded).let { there ->
+            Supply(there.mapNotNull { MicrostructureStore.at(level, it, level.getBlockState(it)) }, there.filter { level.getBlockState(it).`is`(ArtsContent.NANITE_PORT) }.map { NaniteStore.at(level, it) })
+        }
+
         /** What is within [radius] blocks of [center] in every direction. */
         fun near(level: Level, center: BlockPos, radius: Int): Supply = Supply(
             MicrostructureStore.near(level, center, radius),
