@@ -395,6 +395,9 @@ BLOCKS = {
     "nanite_vault": ("Nanite Vault", ("cube_bottom_top", "blocknaniterepository_side", "blocknaniterepository_top", "blocknaniterepository_top"), "none", "pickaxe", False),
 }
 
+# Items held like tools.
+HANDHELD = {"cutting_edge"}
+
 ITEMS = {
     # name: (display name, texture); block items are generated from BLOCKS. A texture "block:<name>" uses that block
     # model; None means a special model below.
@@ -402,6 +405,7 @@ ITEMS = {
     "codex": ("Archive Codex", "codex"),
     "hive_core_shell": ("Hive Core Shell", "hive_core_shell"),
     "capillary_bucket": ("Capillary Bucket", "capillary_bucket"),
+    "cutting_edge": ("Cutting Edge", "cutting_edge"),
     "lattice_link": ("Lattice Link", None),
     "lattice_brace": ("Lattice Brace", None),
     "gel_cell": ("Gel Cell", None),
@@ -520,6 +524,25 @@ def front_glyphs():
 
 # Item icons drawn here until they have art: a character per pixel, coloured by the item's palette ("." is empty).
 ITEM_GLYPHS = {
+    # A dark pickaxe, its edge lit from inside.
+    "cutting_edge": ({"d": (30, 34, 42, 255), "m": (92, 102, 118, 255), "l": (170, 184, 200, 255), "c": (90, 226, 255, 255), "h": (52, 58, 70, 255), "k": (24, 27, 34, 255)}, [
+        "................",
+        ".....ddddd......",
+        "....dcccccdd....",
+        ".....ddllmccdk..",
+        ".......ddlmhkk..",
+        ".........hhkcd..",
+        "........hhkmlcd.",
+        ".......hhkdmlcd.",
+        "......hhk..dlcd.",
+        ".....hhk...dlcd.",
+        "....hhk....dccd.",
+        "...hhk......dcd.",
+        "..hhk.......dd..",
+        ".hhk............",
+        ".kk.............",
+        "................",
+    ]),
     # An empty hexagonal husk, and the same husk around a grey heart that the item model tints with the archetype.
     "hive_core_shell": ({"d": (38, 40, 46, 255), "m": (84, 90, 102, 255), "l": (150, 158, 172, 255), "h": (18, 19, 23, 255)}, [
         "................",
@@ -658,11 +681,11 @@ LANG = {
     "femtocraft.configuration.pit_texts.pit": "Over the pit",
     # AI-DESIGN: arts-grid
     "message.femtocraft.pit.heads": "No more than %s heads work on a pit",
-    "message.femtocraft.pit.empty": "Use an iron, diamond or netherite pickaxe on it to work on its edge",
+    "message.femtocraft.pit.empty": "Use an iron pickaxe on it to make a Cutting Edge",
     "message.femtocraft.pit.look": "Look at a spot in the grid, and use",
     "message.femtocraft.pit.complete": "There is nothing left to add to %s",
-    "pit.femtocraft.hint": "Your nanites can work on its edge in a lattice pit",
-    "pit.femtocraft.say.into": "Worked into: %s",
+    "pit.femtocraft.hint": "Your nanites can work on it in a lattice pit",
+    "pit.femtocraft.say.into": "Made from: %s",
     "pit.femtocraft.say.has": "It can do that already",
     "pit.femtocraft.cutting_edge": "Cutting Edge",
     "pit.femtocraft.piece.link": "Carries pressure from the core. Leaks through open sides, and loose ends spark.",
@@ -1094,7 +1117,8 @@ LANG = {
 
 TAGS = {
     # AI-DESIGN: arts-grid
-    ("item", NS, "takes_cutting_edge"): ["minecraft:iron_pickaxe", "minecraft:diamond_pickaxe", "minecraft:netherite_pickaxe"],
+    ("item", NS, "takes_cutting_edge"): ["minecraft:iron_pickaxe", f"{NS}:cutting_edge"],
+    ("item", "minecraft", "pickaxes"): [f"{NS}:cutting_edge"],
     # (registry, namespace, path): values
     # What steadies an integration table nearby (arts/IntegrationTable.kt).
     ("block", NS, "steadies_integration"): ["minecraft:amethyst_cluster", f"{NS}:crystal_cluster"],
@@ -2292,7 +2316,7 @@ def main():
             write(os.path.join(ASSETS, "items", f"{name}.json"), {"model": {"type": "minecraft:model", "model": f"{NS}:block/{texture[6:]}"}})
             continue
         write(os.path.join(ASSETS, "models", "item", f"{name}.json"),
-              {"parent": "minecraft:item/generated", "textures": {"layer0": f"{NS}:item/{texture}"}})
+              {"parent": "minecraft:item/handheld" if name in HANDHELD else "minecraft:item/generated", "textures": {"layer0": f"{NS}:item/{texture}"}})
         write(os.path.join(ASSETS, "items", f"{name}.json"), {"model": {"type": "minecraft:model", "model": f"{NS}:item/{name}"}})
     for path, colors in PLACEHOLDERS.items():
         png(os.path.join(ASSETS, "textures", f"{path}.png"), colors[0], border=colors[1])

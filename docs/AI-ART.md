@@ -17,6 +17,7 @@ files differ.
 | `block/crystal_furnace_front.png` | Crystal Furnace front | An orange border, nothing else |
 | `block/mainframe_front.png` | Mainframe front | Glyph: a server rack |
 | `item/capillary_bucket.png` | Capillary Bucket | Glyph: a bucket with red channels |
+| `item/cutting_edge.png` | Cutting Edge | Glyph: a dark pickaxe with a lit edge |
 | `item/codex.png` | Archive Codex | Flat dark blue square with a cyan border |
 | `item/crafting_template.png` | Crafting Template | Flat dark blue square with a green border |
 | `item/hive_core_heart.png` | Hive Core (the gem, tinted by its kind) | Glyph: a grey gem |

@@ -2,7 +2,6 @@
   "replace": false,
   "values": [
     "minecraft:iron_pickaxe",
-    "minecraft:diamond_pickaxe",
-    "minecraft:netherite_pickaxe"
+    "femtocraft:cutting_edge"
   ]
 }

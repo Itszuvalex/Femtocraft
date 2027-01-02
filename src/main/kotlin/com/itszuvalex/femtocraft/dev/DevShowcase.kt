@@ -1028,6 +1028,8 @@ object DevShowcase {
             val sketch = com.itszuvalex.femtocraft.arts.Grids.CUTTING_EDGE_SOLVED.entries.sortedBy { it.key }
             if (t in 15..15 + sketch.size) sketch.getOrNull(t - 15)?.let { (spot, kind) -> if (view == ARTS_VIEW + 8 || spot != 35) pit()?.put(spot, kind) }
             if (t == 10) p.inventory.setItem(5, net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.FLINT, 16))
+            // What comes of it, in hand.
+            if (t == 11 && view == ARTS_VIEW + 10) p.inventory.setItem(0, com.itszuvalex.femtocraft.arts.Grids.weaves.fold(stack(arts.CUTTING_EDGE.get())) { made, weave -> com.itszuvalex.femtocraft.arts.Weaves.added(made, weave) })
             if (t == 50) pit()?.fill(46)
             if (view > ARTS_VIEW + 8 && t == 60) pit()?.run(true)
             // Well under way.
