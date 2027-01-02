@@ -53,6 +53,7 @@ object LogisticsGameTests {
         DevGameTests.test("fluid_repository_fills_from_water_below", body = ::fluidRepository)
         DevGameTests.test("nanite_repository_holds_one_archetype", body = ::naniteRepository)
         DevGameTests.test("conduit_chips_move_items_between_inventories", body = ::conduitMovesItems)
+        DevGameTests.test("conduit_connections_and_arms_follow_changes", body = ::conduitFollowsChanges)
         DevGameTests.test("conduit_channels_keep_items_apart", body = ::conduitChannels)
         DevGameTests.test("conduit_fluid_chips_move_fluid_between_tanks", body = ::conduitMovesFluid)
         DevGameTests.test("conduit_nanite_chips_move_nanites_between_tanks", body = ::conduitMovesNanites)
@@ -207,6 +208,40 @@ object LogisticsGameTests {
         helper.assertTrue(second.conduit.connections().single().direction == ConnectionDirection.OUTPUT, "east chip outputs")
         helper.assertTrue(first.conduit.inventoryFaces[Direction.WEST], "chest face connected")
         return source to target
+    }
+
+    /** A conduit keeps its connections and arms between ticks: changing a chip, or what is beside it, must still show. */
+    private fun conduitFollowsChanges(helper: GameTestHelper) {
+        val be = helper.place<ConduitBlockEntity>(BlockPos(3, 1, 4), LogisticsContent.CONDUIT.get())
+        fun arm(face: Direction) = be.hasArm(be.blockState, face)
+        // Once it has loaded.
+        helper.runAfterDelay(2) {
+            val slots = be.conduit.chips[Direction.WEST.get3DDataValue()]
+            helper.assertTrue(be.conduit.connections().isEmpty(), "no chips yet")
+            slots.setSlot(0, IItemStack.of(chip(Direction.WEST)))
+            helper.assertValueEqual(be.conduit.connections().single().channel, "default", "first chip's channel")
+            slots.setSlot(0, IItemStack.of(chip(Direction.WEST, "other")))
+            helper.assertValueEqual(be.conduit.connections().single().channel, "other", "second chip's channel")
+            slots.setSlotQuietly(1, IItemStack.of(chip(Direction.WEST)))
+            helper.assertValueEqual(be.conduit.connections().size, 2, "chips after a quiet write")
+            slots.split(0, 1)
+            helper.assertValueEqual(be.conduit.connections().single().channel, "default", "the chip left")
+            helper.assertFalse(arm(Direction.WEST), "no arm yet")
+            helper.setBlock(BlockPos(2, 1, 4), Blocks.CHEST)
+        }
+        helper.runAfterDelay(4) {
+            helper.assertTrue(arm(Direction.WEST), "arm to the chest")
+            // Something else sets the state without the arm: it comes back.
+            helper.level.setBlockAndUpdate(be.blockPos, LogisticsContent.CONDUIT.get().defaultBlockState())
+        }
+        helper.runAfterDelay(6) {
+            helper.assertTrue(arm(Direction.WEST), "arm restored")
+            helper.setBlock(BlockPos(2, 1, 4), Blocks.AIR)
+        }
+        helper.runAfterDelay(8) {
+            helper.assertFalse(arm(Direction.WEST), "arm gone with the chest")
+            helper.succeed()
+        }
     }
 
     private fun conduitMovesItems(helper: GameTestHelper) {

@@ -76,7 +76,10 @@ object FemtoRenderers {
      */
     fun draw(poseStack: PoseStack, collector: SubmitNodeCollector, part: String, tint: Int, light: Int) {
         val model = ObjParts.get(part) ?: return
-        collector.submitMultiLayerBlockModel(poseStack, listOf(model), true, intArrayOf(tint), light, OverlayTexture.NO_OVERLAY, 0)
+        // In one render type, everything drawn here goes to the graphics card together. Its quads' own (solid and cutout, by
+        // what their textures hold) would take turns, and every turn is a draw call: several for each machine in sight.
+        if (ObjParts.isTranslucent(model)) collector.submitMultiLayerBlockModel(poseStack, listOf(model), true, intArrayOf(tint), light, OverlayTexture.NO_OVERLAY, 0)
+        else collector.submitBlockModel(poseStack, net.minecraft.client.renderer.Sheets.cutoutBlockSheet(), listOf(model), intArrayOf(tint), light, OverlayTexture.NO_OVERLAY, 0)
     }
 
     /**
@@ -474,13 +477,7 @@ object FemtoRenderers {
                 state.groups.fill(true)
                 return
             }
-            val o = membership.offset
-            val max = membership.shape.slots.keys.fold(BlockPos.ZERO) { m, p -> BlockPos(maxOf(m.x, p.x), maxOf(m.y, p.y), maxOf(m.z, p.z)) }
-            val sides = mapOf('B' to (o.y == 0), 'T' to (o.y == max.y), 'N' to (o.z == 0), 'S' to (o.z == max.z), 'W' to (o.x == 0), 'E' to (o.x == max.x))
-            ObjParts.FRAME_GROUPS.forEachIndexed { i, group ->
-                val onBox = group.count { sides.getValue(it) }
-                state.groups[i] = if (group.length == 2) onBox == 2 else onBox >= 2
-            }
+            edges(membership.shape, membership.offset).copyInto(state.groups)
             state.ghost = null
             state.needs.clear()
             val multi = be.multiblock()
@@ -494,6 +491,19 @@ object FemtoRenderers {
                 val progress = (be.clientProgress + partialTicks) / com.itszuvalex.femtocraft.industry.FrameState.BUILD_TIME
                 val shimmer = 0.08f * kotlin.math.sin(time(be, partialTicks) * 0.25f)
                 state.ghostAlpha = (GHOST_MIN + (GHOST_MAX - GHOST_MIN) * progress.coerceIn(0f, 1f) + shimmer).coerceIn(0f, 1f)
+            }
+        }
+
+        /** [edges] by shape and place in it: the same for every frame of a kind, and there are many of them to draw. */
+        private val edges = java.util.IdentityHashMap<com.itszuvalex.itszulib.api.multiblock.MultiblockShape, HashMap<BlockPos, BooleanArray>>()
+
+        /** Which of [ObjParts.FRAME_GROUPS] the frame at [o] of [shape] shows: those on the edges of the whole box. */
+        private fun edges(shape: com.itszuvalex.itszulib.api.multiblock.MultiblockShape, o: BlockPos): BooleanArray = edges.getOrPut(shape, ::HashMap).getOrPut(o) {
+            val max = shape.slots.keys.fold(BlockPos.ZERO) { m, p -> BlockPos(maxOf(m.x, p.x), maxOf(m.y, p.y), maxOf(m.z, p.z)) }
+            val sides = mapOf('B' to (o.y == 0), 'T' to (o.y == max.y), 'N' to (o.z == 0), 'S' to (o.z == max.z), 'W' to (o.x == 0), 'E' to (o.x == max.x))
+            BooleanArray(ObjParts.FRAME_GROUPS.size) { i ->
+                val group = ObjParts.FRAME_GROUPS[i]
+                group.count { sides.getValue(it) } >= 2
             }
         }
 

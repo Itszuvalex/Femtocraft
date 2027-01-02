@@ -57,11 +57,9 @@ class WirelessPowerNetwork(id: Int) : TileNetwork<IWirelessPowerNetworkNode, Wir
      * Gives each node that draws beams its edges in the minimal spanning tree, when the network's shape changed.
      */
     fun updateRenderLocations() {
-        val connections = getConnections()
-        val signature = connections.entries.sumOf { (k, v) -> k.hashCode() * 31 + v.hashCode() } + size()
-        if (signature == shape) return
-        shape = signature
-        val tree = MinimalSpanningTree.calculate(connections)
+        if (revision == shape) return
+        shape = revision
+        val tree = MinimalSpanningTree.calculate(getConnections())
         getNodes().filter { it.rendersConnections }.forEach { it.renderLocations = tree[it.getLoc()] ?: emptySet() }
     }
 
