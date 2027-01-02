@@ -1,9 +1,11 @@
 package com.itszuvalex.femtocraft.industry
 
 import com.itszuvalex.femtocraft.Femtocraft
+import com.itszuvalex.femtocraft.arts.MachineCores
 import com.itszuvalex.femtocraft.arts.MicrostructureStore
 import com.itszuvalex.femtocraft.arts.NearbyStores
 import com.itszuvalex.femtocraft.core.FemtoHorizontalEntityBlock
+import com.itszuvalex.femtocraft.core.FragData
 import com.itszuvalex.femtocraft.nanite.NaniteStack
 import com.itszuvalex.itszulib.api.Modules
 import com.itszuvalex.itszulib.api.adapters.IFluidStack
@@ -68,13 +70,19 @@ object OreCrystals {
 /**
  * Grows ores into crystals ([OreCrystals]) in water, with an Industry nanite for each ore to seed them. What is left of the rock
  * goes into microstructure vessels nearby as mineral mesh, if there are any. More of the same nanites make it faster, as in
- * the other machines ([com.itszuvalex.femtocraft.hive.NaniteBoost]).
+ * the other machines ([com.itszuvalex.femtocraft.hive.NaniteBoost]). It does not work without a machine core in its [CORE] slot, which says how well it
+ * does ([MachineCores], DECISIONS D39).
  */
-class CrystallizerBlockEntity(pos: BlockPos, state: BlockState) : PoweredItemMachineBlockEntity(IndustryContent.CRYSTALLIZER_BE.get(), pos, state) {
+class CrystallizerBlockEntity(pos: BlockPos, state: BlockState) : PoweredItemMachineBlockEntity(IndustryContent.CRYSTALLIZER_BE.get(), pos, state, slots = 3) {
     @JvmField
     val tank: FluidStorageArray = object : FluidStorageArray(1, TANK_SIZE, { markDirty() }) {
         override fun canFillFluidType(index: Int, resource: IFluidStack): Boolean = super.canFillFluidType(index, resource) && resource.toMinecraft().`is`(Fluids.WATER)
     }
+
+    /** Whether the last seed does for the next ore as well ([MachineCores.FERTILE]). */
+    private var seeded = false
+
+    val core: ItemStack get() = inventory.get(CORE).toMinecraft()
 
     init {
         task.minTicks = TICKS
@@ -89,25 +97,39 @@ class CrystallizerBlockEntity(pos: BlockPos, state: BlockState) : PoweredItemMac
         ))
         fragList.addFluidStorage(FragFluidStorage(tank))
         fragList.addTickableFragment(FragFluidAutoIO())
+        fragList.addInternalFragment(FragData("Seed", FragData.LEVEL, { _, o -> o.putBoolean("Seeded", seeded) }, { _, i -> seeded = i.getBooleanOr("Seeded", false) }))
     }
 
-    override fun canInsertSlot(index: Int, stack: ItemStack): Boolean = index == 0 && hasRecipe(stack)
+    override fun canInsertSlot(index: Int, stack: ItemStack): Boolean = when (index) {
+        0 -> hasRecipe(stack)
+        CORE -> MachineCores.isCore(stack)
+        else -> false
+    }
     override fun hasRecipe(stack: ItemStack): Boolean = !OreCrystals.result(stack).isEmpty
     override fun resultFor(stack: ItemStack): ItemStack = OreCrystals.result(stack)
 
     private val seed get() = NaniteStack(boost.archetype, SEED_NANITES)
 
     override fun payStartCost(stack: ItemStack): Boolean {
-        if (tank.get(0).amount() < WATER_EACH || boost.tank.drain(seed, false).amount < SEED_NANITES) return false
+        if (core.isEmpty || tank.get(0).amount() < WATER_EACH || lacksSeed()) return false
         tank.drain(WATER_EACH, true)
-        boost.tank.drain(seed, true)
+        if (!seeded) boost.tank.drain(seed, true)
+        seeded = !seeded && MachineCores.isFertile(core)
         return true
     }
 
+    private fun lacksSeed() = !seeded && boost.tank.drain(seed, false).amount < SEED_NANITES
+
+    override fun startSpeed(): Double {
+        task.baseGoal = TICKS * POWER_PER_TICK * MachineCores.power(core)
+        return super.startSpeed() * MachineCores.speed(core)
+    }
+
     override fun waitingFor(): List<Component> = when {
+        processing.isEmpty && core.isEmpty -> listOf(Component.translatable("gui.femtocraft.machine.no", Component.translatable("item.femtocraft.machine_core")), Component.translatable("gui.femtocraft.machine.no_core"))
         !processing.isEmpty || !hasRecipe(input.get(0).toMinecraft()) -> emptyList()
         tank.get(0).amount() < WATER_EACH -> listOf(Component.translatable("gui.femtocraft.machine.no", FluidStack(Fluids.WATER, 1).hoverName), Component.translatable("gui.femtocraft.machine.no_water", WATER_EACH))
-        boost.tank.drain(seed, false).amount < SEED_NANITES -> needsNanites(boost.archetype)
+        lacksSeed() -> needsNanites(boost.archetype)
         else -> emptyList()
     }
 
@@ -118,6 +140,9 @@ class CrystallizerBlockEntity(pos: BlockPos, state: BlockState) : PoweredItemMac
     }
 
     companion object {
+        /** The slot its machine core is in. */
+        const val CORE = 2
+
         // AI-DESIGN: crystallizer
         const val TANK_SIZE = 4000
         const val TICKS = 20 * 16

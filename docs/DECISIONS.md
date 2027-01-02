@@ -1268,7 +1268,7 @@ longer chain of materials, not a better machine (ore, 3 crystals, 3 dust, 3 ingo
 - Other mods' ores join with the tag `femtocraft:ore_crystals/<name>` (docs/COMPAT.md).
 - Raw ore goes in too, at two thirds of an ore block's yield, as in Mekanism, because Fortune multiplies it (maintainer, 2027-01-02): 2 crystals, or
   1 dust and a 1 in 3 chance of another.
-- Open: cores made in the lattice pit, and the 4x chain with slurry, come later.
+- Cores made in the lattice pit: D39. Open: the 4x chain with slurry.
 
 ## D38. Basin and vessels redrawn — DECIDED (maintainer, 2027-01-02; details proposed)
 
@@ -1293,3 +1293,25 @@ between claws, and a well) and the lattice for vessels.
   cubes cost twice that.
 - Basins in older worlds become plates (registry aliases). The recipe no longer takes a cauldron; the touch conversion still does.
 - Kept for later: the cartridge draft, a sealed vessel that stacks, as what logistics conduits could plug into (proposed).
+
+## D39. The best machines need a core made in the lattice pit — PROOF OF CONCEPT (maintainer, 2027-01-02; details proposed)
+
+Decided: the best machines need a core that a host made by hand, "made in the nanite art stuffw e just made, yea". The rest is proposed.
+
+- Industry builds a **Machine Core Housing** (activated riftiron, nanoweave, amethyst); the pit makes a **Machine Core** of it on a grid of its own
+  (`Grids.MACHINE_CORE`: 7x7, the core at the left edge instead of in the middle, a slot that takes a basic circuit).
+- Any core runs a machine. A housing with the slot and one node woken is enough, and can be laid out at a pressure every pit holds. The other nodes make it
+  better, and need more pressure or nanites:
+
+| Node | Wakes at | What the machine gains |
+|---|---|---|
+| Thrifty | 4 to 7 | jobs take half the power |
+| Quick | 9 and more | jobs run 1.5 times as fast |
+| Fertile | 11 and more, 6 Industry nanites | one nanite seeds two jobs |
+
+- A core that lacks a node goes back into the pit for it, as the Cutting Edge does.
+- The core sits in a slot of the machine, not in its recipe: it can be seen, swapped for a better one and moved to another machine, and it does
+  not wear out. So each machine costs a player one run in the pit, and nothing after that stops a factory.
+- The Crystallizer is the first. One that stands already stops until it gets a core, and says so on its screen.
+- One kind of core for every machine, for now. Pipes don't put cores in or take them out.
+- To see it: `-Pshowcase=91` (the grid laid out), 110 and on to 112 (the slot).

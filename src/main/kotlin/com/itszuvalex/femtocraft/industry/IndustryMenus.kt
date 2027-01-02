@@ -6,12 +6,14 @@ import net.minecraft.network.chat.ComponentSerialization
 import net.minecraft.network.chat.Component
 import net.minecraft.network.RegistryFriendlyByteBuf
 import com.itszuvalex.itszulib.menu.MenuSync
+import com.itszuvalex.femtocraft.arts.ArtsContent
 import com.itszuvalex.femtocraft.core.FemtoMenu
 import com.itszuvalex.femtocraft.hive.HiveMachine
 import com.itszuvalex.femtocraft.hive.MachineHives
 import com.itszuvalex.itszulib.api.storage.IItemStorage
 import com.itszuvalex.itszulib.menu.MenuSyncs
 import net.minecraft.world.entity.player.Inventory
+import net.minecraft.world.item.ItemStack
 
 /** For [ProcessingMachineBlockEntity.waitingFor]. */
 @JvmField
@@ -42,6 +44,7 @@ class MachineMenu(containerId: Int, inventory: Inventory, be: ProcessingMachineB
             addStorageSlots(storage, 56, 35, count = 1)
             addStorageSlots(storage, 116, 35, first = 1, count = 1, output = true)
         }
+        if (be is CrystallizerBlockEntity) addStorageSlots(storage, 82, 16, first = CrystallizerBlockEntity.CORE, count = 1, hint = ItemStack(ArtsContent.MACHINE_CORE.get()))
         addPlayerInventorySlots(inventory)
         if (be != null) {
             battery = syncEnergy { be.battery }

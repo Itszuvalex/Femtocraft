@@ -186,9 +186,12 @@ object DevShowcase {
         Vec3(18.5, 3.1, -35.9) to Vec3(18.5, 0.45, -38.5),
         Vec3(18.1, 3.0, -36.6) to Vec3(18.5, 0.75, -40.5),
         Vec3(23.4, 5.4, -30.2) to Vec3(18.7, 2.9, -38.5),
+        // 91: a machine core laid out in the pit (D39)
+        Vec3(18.5, 2.75, -36.9) to Vec3(18.5, 0.3, -38.6),
     )
 
     /** Also apart, well clear of the arts views. */
+    private const val CORE_VIEW = 91
     const val PROGRESSION_VIEW = 110
     private val PROGRESSION_VIEWS = listOf(
         // 110: the ore line (D37), left to right: plate, vessels, infuser, hive, crystallizer, demolisher, nano furnace; 111: the
@@ -946,6 +949,7 @@ object DevShowcase {
                 be.tank.fill(com.itszuvalex.itszulib.api.adapters.IFluidStack.of(net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 3000)), true)
                 be.inventory.setSlot(0, stack(net.minecraft.world.item.Items.IRON_ORE, 16))
                 be.inventory.setSlot(1, stack(industry.IRON_ORE_CRYSTAL.get(), 6))
+                be.inventory.setSlot(2, IItemStack.of(com.itszuvalex.femtocraft.arts.Weaves.added(net.minecraft.world.item.ItemStack(arts.MACHINE_CORE.get()), com.itszuvalex.femtocraft.arts.MachineCores.QUICK.id)))
             }
             level.setBlockAndUpdate(at(27).above(), PowerContent.CRYSTAL_MOUNT.get().defaultBlockState())
             mountCrystal(level, at(27).above(), 0x40C0FF)
@@ -1095,7 +1099,9 @@ object DevShowcase {
         }
         val pit = at(16, 0, -41)
         fun pit() = level.getBlockEntity(pit) as? com.itszuvalex.femtocraft.arts.LatticePitBlockEntity
-        if (view in ARTS_VIEW + 8..ARTS_VIEW + 10) {
+        val isCore = view == CORE_VIEW
+        if (view in ARTS_VIEW + 8..CORE_VIEW) {
+            val grids = com.itszuvalex.femtocraft.arts.Grids
             if (t == 1 && pit() == null) {
                 // An earlier run in this world left its own, one block lower.
                 for (x in 15..21) for (z in -43..-36) for (y in 0..8) level.setBlockAndUpdate(at(x, y, z), Blocks.AIR.defaultBlockState())
@@ -1113,21 +1119,21 @@ object DevShowcase {
                 (level.getBlockEntity(at(18, 0, -42)) as? com.itszuvalex.femtocraft.arts.DrawersBlockEntity)?.tanks?.zip(listOf("mineral_mesh", "crystal_grains", "conductive_filaments", "capillaries"))
                     ?.forEach { (tank, kind) -> tank.fill(id(kind), 60) }
             }
-            if (t == 10) pit()?.start(p, net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE))
+            if (t == 10) pit()?.start(p, stack(if (isCore) arts.CORE_HOUSING.get() else net.minecraft.world.item.Items.IRON_PICKAXE))
             if (t == 10) com.itszuvalex.femtocraft.arts.PieceKind.entries.forEachIndexed { i, kind -> p.inventory.setItem(i, kind.stack(16)) }
             // Pushed past what two clamps hold, so that things go wrong.
-            if (t == 12) pit()?.let { it.push(com.itszuvalex.femtocraft.arts.Grids.SOLVED_PUSH - (it.grid()?.push ?: 0)) }
-            val sketch = com.itszuvalex.femtocraft.arts.Grids.CUTTING_EDGE_SOLVED.entries.sortedBy { it.key }
+            if (t == 12) pit()?.let { it.push((if (isCore) grids.CORE_PUSH else grids.SOLVED_PUSH) - (it.grid()?.push ?: 0)) }
+            val sketch = (if (isCore) grids.MACHINE_CORE_SOLVED else grids.CUTTING_EDGE_SOLVED).entries.sortedBy { it.key }
             if (t in 15..15 + sketch.size) sketch.getOrNull(t - 15)?.let { (spot, kind) -> pit()?.put(spot, kind) }
-            if (t == 10) p.inventory.setItem(5, net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.FLINT, 16))
+            if (t == 10) p.inventory.setItem(5, stack(if (isCore) com.itszuvalex.femtocraft.industry.IndustryContent.BASIC_CIRCUIT.get() else net.minecraft.world.item.Items.FLINT, 16))
             // What comes of it, in hand.
-            if (t == 11 && view == ARTS_VIEW + 10) p.inventory.setItem(0, com.itszuvalex.femtocraft.arts.Grids.weaves.fold(stack(arts.CUTTING_EDGE.get())) { made, weave -> com.itszuvalex.femtocraft.arts.Weaves.added(made, weave) })
-            if (t == 50) pit()?.fill(46)
-            if (view > ARTS_VIEW + 8 && t == 60) pit()?.run(true)
+            if (t == 11 && view == ARTS_VIEW + 10) p.inventory.setItem(0, grids.CUTTING_EDGE.nodes.values.mapNotNull { it.weave }.fold(stack(arts.CUTTING_EDGE.get())) { made, weave -> com.itszuvalex.femtocraft.arts.Weaves.added(made, weave) })
+            if (t == 50) pit()?.fill(if (isCore) 43 else 46)
+            if (view in ARTS_VIEW + 9..ARTS_VIEW + 10 && t == 60) pit()?.run(true)
             // Well under way.
-            if (view > ARTS_VIEW + 8 && t == 61) repeat(6) { pit()?.beat() }
+            if (view in ARTS_VIEW + 9..ARTS_VIEW + 10 && t == 61) repeat(6) { pit()?.beat() }
             // One that came out, among those still to be filled.
-            if (view > ARTS_VIEW + 8 && t == 62) pit()?.let { be -> be.grid()?.pieces?.entries?.sortedBy { it.key }?.firstOrNull { !it.value.fused }?.let { (at, _) -> be.state()?.let { s -> s.grid = s.grid?.let { g -> g.copy(pieces = g.pieces - at) } } } }
+            if (view in ARTS_VIEW + 9..ARTS_VIEW + 10 && t == 62) pit()?.let { be -> be.grid()?.pieces?.entries?.sortedBy { it.key }?.firstOrNull { !it.value.fused }?.let { (at, _) -> be.state()?.let { s -> s.grid = s.grid?.let { g -> g.copy(pieces = g.pieces - at) } } } }
         }
         if (view in ARTS_VIEW + 2..ARTS_VIEW + 3 && t == MENU_DELAY) table()?.let { be ->
             if (view == ARTS_VIEW + 3) {

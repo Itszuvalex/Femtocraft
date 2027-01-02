@@ -98,6 +98,9 @@ class Grid(val id: Identifier, nodes: List<Node>, vararg rows: String) {
 
     val displayName: Component get() = Component.translatable("pit.${id.namespace}.${id.path}")
 
+    /** What comes out of it: the item with the same id. */
+    val item: Item get() = BuiltInRegistries.ITEM.getValue(id)
+
     operator fun contains(spot: Int): Boolean = spot in 0 until size * size
 
     /** Whether something that never moves is there. */
@@ -709,7 +712,12 @@ object Grids {
     @JvmField val TAKES_CUTTING_EDGE: TagKey<Item> = TagKey.create(Registries.ITEM, id("takes_cutting_edge"))
 
     /** What can be built into [stack]: always the same for the same item, and nothing while it is open on a bench. */
-    fun of(stack: ItemStack): Grid? = if (stack.`is`(TAKES_CUTTING_EDGE) && !Lattices.state(stack).open) CUTTING_EDGE else null
+    fun of(stack: ItemStack): Grid? = when {
+        Lattices.state(stack).open -> null
+        stack.`is`(TAKES_CUTTING_EDGE) -> CUTTING_EDGE
+        stack.`is`(MachineCores.TAKES_MACHINE_CORE) -> MACHINE_CORE
+        else -> null
+    }
 
     // AI-DESIGN: arts-grid
     /** The first one: three nodes around the core and a slot. What any pit holds wakes the first node; the others take pushing it, which the first and the slot do not
@@ -734,7 +742,30 @@ object Grids {
 
     internal const val SOLVED_PUSH = 11
 
-    private val all = listOf(CUTTING_EDGE).associateBy(Grid::id)
+    // AI-DESIGN: machine-cores
+    /** The second: the core sits at the edge, so that everything is far from it, with cracks in the way. What any pit holds wakes the nearest node; each of the others
+     * takes more, and the slot, where industry's circuit goes, stands the least of all. */
+    @JvmField
+    val MACHINE_CORE = Grid(id("machine_core"),
+        listOf(Node("thrifty", 4, weave = id("thrifty_core"), most = 7), Node("quick", 9, weave = id("quick_core")),
+            Node("fertile", 11, mapOf("Industry" to 6), weave = id("fertile_core")), Node("circuit", 3, catalyst = id("basic_circuit"), most = 5)),
+        "~..1...",
+        ".....#.",
+        "#..~..2",
+        "C......",
+        "..#..~.",
+        "....3.#",
+        ".4.....")
+
+    /** As [CUTTING_EDGE_SOLVED], at [CORE_PUSH]. */
+    internal val MACHINE_CORE_SOLVED: Map<Int, PieceKind> = mapOf(
+        PieceKind.LINK to listOf(2, 4, 5, 6, 8, 9, 13, 15, 22, 23, 24, 25, 29, 32, 36),
+        PieceKind.SEED to listOf(11, 19, 27, 38, 40, 46, 48), PieceKind.CELL to listOf(7, 16, 18, 31),
+    ).flatMap { (kind, spots) -> spots.map { it to kind } }.toMap()
+
+    internal const val CORE_PUSH = 10
+
+    private val all = listOf(CUTTING_EDGE, MACHINE_CORE).associateBy(Grid::id)
 
     /** Everything some node gives. */
     val weaves: Set<Identifier> get() = all.values.flatMap { it.nodes.values }.mapNotNullTo(HashSet()) { it.weave }

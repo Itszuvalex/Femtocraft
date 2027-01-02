@@ -446,6 +446,7 @@ ITEMS = {
     "hive_core_shell": ("Hive Core Shell", "hive_core_shell"),
     "capillary_bucket": ("Capillary Bucket", "capillary_bucket"),
     "cutting_edge": ("Cutting Edge", "cutting_edge"),
+    "core_housing": ("Core Housing", "core_housing"), "machine_core": ("Machine Core", "machine_core"),
     "lattice_link": ("Lattice Link", None),
     "lattice_brace": ("Lattice Brace", None),
     "gel_cell": ("Gel Cell", None),
@@ -574,6 +575,15 @@ def front_glyphs():
         write_png(os.path.join(ASSETS, "textures", "block", f"{name}.png"), rows)
 
 
+CORE_COLOURS = {"d": (38, 40, 46, 255), "m": (84, 90, 102, 255), "l": (150, 158, 172, 255), "h": (18, 19, 23, 255), "c": (90, 226, 255, 255)}
+
+
+def core_glyph(inside):
+    """A square housing with claws at its corners, and six rows [inside]."""
+    middle = [f"..dml{row}lmd.." for row in inside]
+    return ["................", ".dddd......dddd.", ".dmmmddddddmmmd.", ".dmllllllllllmd.", ".dmlddddddddlmd."] + middle + [".dmlddddddddlmd.", ".dmllllllllllmd.", ".dmmmddddddmmmd.", ".dddd......dddd.", "................"]
+
+
 # Item icons drawn here until they have art: a character per pixel, coloured by the item's palette ("." is empty).
 ITEM_GLYPHS = {
     # A dark pickaxe, its edge lit from inside.
@@ -595,6 +605,9 @@ ITEM_GLYPHS = {
         ".kk.............",
         "................",
     ]),
+    # A square metal frame around a hollow, and the same one holding a lit lattice.
+    "core_housing": (CORE_COLOURS, core_glyph(["hhhhhh"] * 6)),
+    "machine_core": (CORE_COLOURS, core_glyph(["hchhch", "cccccc", "hchhch", "hchhch", "cccccc", "hchhch"])),
     # An empty hexagonal husk, and the same husk around a grey heart that the item model tints with the archetype.
     "hive_core_shell": ({"d": (38, 40, 46, 255), "m": (84, 90, 102, 255), "l": (150, 158, 172, 255), "h": (18, 19, 23, 255)}, [
         "................",
@@ -742,13 +755,21 @@ LANG = {
     "message.femtocraft.pit.saved": "Saved, and locked in: %s",
     "message.femtocraft.pit.ending": "Almost done! Press down a node and what leads to it to wake it too",
     "message.femtocraft.pit.shattered": "%s has shattered",
-    "message.femtocraft.pit.empty": "Use an iron pickaxe on it to make a Cutting Edge",
+    "message.femtocraft.pit.empty": "Use an iron pickaxe on it to make a Cutting Edge, or a core housing to make a Machine Core",
     "message.femtocraft.pit.look": "Look at a spot in the grid, and use",
     "message.femtocraft.pit.complete": "There is nothing left to add to %s",
     "pit.femtocraft.hint": "Your nanites can work on it in a lattice pit",
     "pit.femtocraft.say.into": "Made from: %s",
     "pit.femtocraft.say.has": "It can do that already",
     "pit.femtocraft.cutting_edge": "Cutting Edge",
+    "pit.femtocraft.machine_core": "Machine Core",
+    "pit.femtocraft.adds.thrifty": "Thrifty core: the machine uses half the power",
+    "pit.femtocraft.adds.quick": "Quick core: the machine works half as fast again",
+    "pit.femtocraft.adds.fertile": "Fertile core: each nanite seeds two jobs",
+    "weave.femtocraft.thrifty_core": "Thrifty", "weave.femtocraft.thrifty_core.desc": "The machine uses half the power",
+    "weave.femtocraft.quick_core": "Quick", "weave.femtocraft.quick_core.desc": "The machine works half as fast again",
+    "weave.femtocraft.fertile_core": "Fertile", "weave.femtocraft.fertile_core.desc": "Each nanite seeds two jobs",
+    "gui.femtocraft.machine.no_core": "A nanite host makes one from a core housing in a lattice pit",
     "pit.femtocraft.piece.link": "Carries pressure from the core. Leaks through open sides, and loose ends spark.",
     "pit.femtocraft.piece.brace": "Closes the sides of what it touches and steadies it. Takes 1 pressure off the core.",
     "pit.femtocraft.piece.cell": "Links touching it do not leak at all. Creeps into empty spots.",
@@ -1191,6 +1212,7 @@ LANG = {
 
 TAGS = {
     # AI-DESIGN: arts-grid
+    ("item", NS, "takes_machine_core"): [f"{NS}:core_housing", f"{NS}:machine_core"],
     ("item", NS, "takes_cutting_edge"): ["minecraft:iron_pickaxe", f"{NS}:cutting_edge"],
     ("item", "minecraft", "pickaxes"): [f"{NS}:cutting_edge"],
     # (registry, namespace, path): values
@@ -1296,6 +1318,7 @@ RECIPES = {
     "nano_furnace": shaped(["SSS", "CMC", "RFR"], {"S": f"{NS}:nanoweave_sheet", "C": f"{NS}:basic_circuit", "F": "minecraft:furnace", "R": f"{NS}:riftiron_ingot_devoid", "M": f"{NS}:frame"}, f"{NS}:nano_furnace"),
     # AI-DESIGN: recipes
     "nanite_infuser": shaped(["SVS", "CMC", "RNR"], {"S": f"{NS}:nanoweave_sheet", "V": f"{NS}:microstructure_vessel", "C": f"{NS}:basic_circuit", "M": f"{NS}:frame", "R": f"{NS}:riftiron_ingot_devoid", "N": f"{NS}:nano_channel"}, f"{NS}:nanite_infuser"),
+    "core_housing": shaped(["SRS", "RAR", "SRS"], {"S": f"{NS}:nanoweave_sheet", "R": f"{NS}:riftiron_ingot_activated", "A": "minecraft:amethyst_block"}, f"{NS}:core_housing"),
     "crystallizer": shaped(["SWS", "CMC", "RER"], {"S": f"{NS}:nanoweave_sheet", "W": "minecraft:cauldron", "C": f"{NS}:basic_circuit", "M": f"{NS}:frame", "R": f"{NS}:riftiron_ingot_activated", "E": f"{NS}:energy_regulator"}, f"{NS}:crystallizer"),
     "basic_circuit": shaped(["NRN", "SIS"], {"N": f"{NS}:nanoweave_thread", "R": "minecraft:redstone", "S": f"{NS}:substrate", "I": "minecraft:iron_ingot"}, f"{NS}:basic_circuit"),
     "crystal_battery": shaped([" R ", "ICI", "DCD"], {"R": f"{NS}:cyberleaf", "I": "minecraft:iron_ingot", "C": f"{NS}:crackling_dust", "D": f"{NS}:riftiron_ingot_devoid"}, f"{NS}:crystal_battery"),

@@ -299,7 +299,7 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
     private fun finish(grid: Grid, state: GridState) {
         val level = level as? ServerLevel ?: return
         // An item of its own, which keeps the name, the enchantments and the wear of what it was.
-        val made = gained(grid, state).fold(base().transmuteCopy(ArtsContent.CUTTING_EDGE.get()), Weaves::added)
+        val made = gained(grid, state).fold(base().transmuteCopy(grid.item), Weaves::added)
         val left = leftovers()
         set(null)
         val out = center().add(0.0, .6, 0.0)
@@ -523,7 +523,7 @@ data class PitHead(val at: BlockPos, val speed: Int) {
     }
 }
 
-/** Use it with an iron pickaxe to make a cutting edge of it, or with a gantry and what goes on that to put them up. */
+/** Use it with what it can work on ([Grids.of]), such as an iron pickaxe to make a cutting edge of it, or with a gantry and what goes on that to put them up. */
 class LatticePitBlock(properties: BlockBehaviour.Properties) : FemtoEntityBlock<LatticePitBlockEntity>(properties, { ArtsContent.PIT_BE.get() }) {
     override fun createBlockStateDefinition(builder: StateDefinition.Builder<Block, BlockState>) {
         builder.add(FLOOR)

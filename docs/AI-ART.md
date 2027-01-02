@@ -18,8 +18,10 @@ files differ.
 | `block/microstructure_cubes.png` | What is on the shelves of Microstructure Drawers, tinted | Grey cubes side by side, eight by eight |
 | `item/capillary_bucket.png` | Capillary Bucket | Glyph: a bucket with red channels |
 | `item/cutting_edge.png` | Cutting Edge | Glyph: a dark pickaxe with a lit edge |
+| `item/core_housing.png` | Core Housing | Glyph: a square metal frame around a hollow |
 | `item/codex.png` | Archive Codex | Flat dark blue square with a cyan border |
 | `item/crafting_template.png` | Crafting Template | Flat dark blue square with a green border |
+| `item/machine_core.png` | Machine Core | Glyph: the housing with a lit lattice in it |
 | `item/hive_core_heart.png` | Hive Core (the gem, tinted by its kind) | Glyph: a grey gem |
 | `item/hive_core_shell.png` | Hive Core Shell, Hive Core | Glyph: a metal ring around a hollow |
 | `item/itemwrench.png` | Wrench | A grey border, nothing else |
