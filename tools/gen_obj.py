@@ -123,10 +123,41 @@ def chamber():
     return groups
 
 
+# The mount's texture: the grips' dark metal, its light line, and the crystal (every face its own piece).
+METAL, LINE, GEM = (32, 60, 5, 4), (0, 46, 15, 1), (34, 35, 20, 12)
+
+
+def crystal_mount():
+    """The crystal mount's grips and crystal as boxes, in v3's textures. Its plates were boxes already."""
+
+    def turned(box):
+        """[box] on each of the four sides."""
+        x0, y0, z0, x1, y1, z1 = box
+        return [(x0, y0, z0, x1, y1, z1), (16 - z1, y0, x0, 16 - z0, y1, x1), (16 - x1, y0, 16 - z1, 16 - x0, y1, 16 - z0), (z0, y0, 16 - x1, z1, y1, 16 - x0)]
+
+    # A stepped claw on each side, with a light end and a tooth towards the crystal.
+    dark, light = [(6, 2, 1, 10, 4, 4), (6, 4, 1, 10, 7, 3), (7, 5, 3, 9, 7, 5)], [(6, 7, 1, 10, 8, 3)]
+
+    def grip(flip):
+        out = []
+        for boxes, tile in ((dark, METAL), (light, LINE)):
+            for x0, y0, z0, x1, y1, z1 in (b for box in boxes for b in turned(box)):
+                lo, hi = ((x0, 16 - y1, z0), (x1, 16 - y0, z1)) if flip else ((x0, y0, z0), (x1, y1, z1))
+                out += [q for side in SIDES for q in quads(lo, hi, side, tile)]
+        return out
+
+    crystal = []
+    for lo, hi in (((6, 5, 6), (10, 11, 10)), ((7, 4, 7), (9, 5, 9)), ((7, 11, 7), (9, 12, 9))):
+        for i, side in enumerate(SIDES):
+            crystal += quads(lo, hi, side, GEM, start=(3 * i, i))
+    return {"Crystal": crystal, "BottomGripBase": grip(False), "TopGripBase": grip(True)}
+
+
 # model -> group -> the quads that replace it (see [quads]); units a side of the model's texture.
-BOXES = {"nanite_hive": {"Sphere001": hive_core()}, "swarm_cluster": {"Sphere001": hive_core()}, "germination_chamber": chamber()}
-CENTRE = {"nanite_hive": (.5, 0, .5), "swarm_cluster": (.5, 0, .5), "germination_chamber": (1, 0, 1)}
-UNITS = {"nanite_hive": 64, "swarm_cluster": 64, "germination_chamber": 128}
+BOXES = {"nanite_hive": {"Sphere001": hive_core()}, "swarm_cluster": {"Sphere001": hive_core()}, "germination_chamber": chamber(),
+         "crystal_mount": crystal_mount()}
+CENTRE = {"nanite_hive": (.5, 0, .5), "swarm_cluster": (.5, 0, .5), "germination_chamber": (1, 0, 1), "crystal_mount": (.5, 0, .5)}
+UNITS = {"nanite_hive": 64, "swarm_cluster": 64, "germination_chamber": 128, "crystal_mount": 64}
 
 # Base textures whose holes and unused texels are filled: texture name -> the model whose UVs say what is used.
 FILLED = {"nanite_hive": "nanite_hive", "germination_chamber": "germination_chamber",

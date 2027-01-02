@@ -335,8 +335,8 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
 - **AI-made design** (content, numbers and names an AI chose: talents, aspects, costs, most hive numbers) is all placeholder
   for the maintainer to replace. Put a comment `AI-DESIGN: <mark>` on it and list the mark in
   [docs/AI-DESIGN.md](docs/AI-DESIGN.md) (`AiDesignTest` compares them); what the maintainer chose gets no mark.
-- **Blocks stay blocky** (maintainer, DECISIONS D34): build block models and renderers from boxes at right angles to the axes, no spheres,
-  rings, chamfers or slanted sides. D34 lists the older blocks that still break this.
+- **Blocks stay blocky** (maintainer, DECISIONS D34): build block models and renderers from boxes at right angles to the axes; a 45 degree
+  side is fine if used sparingly, other slants, spheres and rings are not. D34 lists the older blocks that still break this.
 - **AI-generated art** is all to be replaced before full release, so it must be marked: list every texture, model or
   sound an AI makes in [docs/AI-ART.md](docs/AI-ART.md), and mark PNGs with `tools/ai_art.py --mark` (`gen_assets.py`
   marks what it draws; `derived=True` is only for textures made mechanically from original art). `AiArtTest` compares the

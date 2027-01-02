@@ -1156,11 +1156,12 @@ like the cubes').
 
 ## D34. Blocks stay blocky — DECIDED (maintainer, 2027-01-01)
 
-"Things should stay blocky, keep right angles and stuff. Roundedness is kept to a minimum."
+"Things should stay blocky, keep right angles and stuff. Roundedness is kept to a minimum." Later the same day: "45 degree angles work too", "if used sparingly".
 
 For a new block model or renderer:
 
-- Build it from boxes whose faces are at right angles to the block's axes. No spheres, rings, cylinders, chamfers or slanted sides.
+- Build it from boxes whose faces are at right angles to the block's axes. No spheres, rings or cylinders.
+- A 45 degree side is fine here and there, as an accent. No other slants, and not so many that a shape reads as round.
 - Show shape with texture, steps and gaps between boxes, not with more polygons.
 - Reuse the original textures where a model is rebuilt.
 
@@ -1171,11 +1172,14 @@ For a new block model or renderer:
 `tools/gen_obj.py`): a square base, bed and roof with a post at each corner around the glass (the maintainer's pick of three drafts). Its pictures are cut from v3's
 texture (`square_chamber`). The sprinklers slide over the soil; v3's swung, which would put them at an angle.
 
+**Crystal mount** (maintainer: "sort of" breaks it): a stepped claw on each side instead of the slanted grips (the
+maintainer's pick of three drafts), and the crystal a stepped box (`crystal_mount` in `tools/gen_obj.py`, in v3's texture). Nothing in it
+spins any more, v3's did ("if it's blocky, it probably shouldn't rotate"); the crystal floats up and down.
+
 **Blocks that still break this** (every block model and renderer checked 2027-01-01; not changed, each needs the maintainer's word):
 
 | Block | What is not blocky |
 |---|---|
 | Power Sink | A sphere inside two round rings. Its model is a placeholder already (D33) |
-| Crystal Mount (maintainer: "sort of") | The grips holding the crystal are slanted throughout and turn all the time, and the crystal is a faceted gem. Its two plates are plain boxes |
-| Power Pedestal | Both plates slope in to a narrow waist, and its four rods circle that. Also a placeholder (D33) |
+| Power Pedestal | Its rods circle its waist, so they pass through every angle. Its shape is fine: boxes, and plates with 45 degree sides. Also a placeholder (D33) |
 | Crystal Cluster | Ten tapering, leaning crystals. Whether natural crystals count is the maintainer's call |

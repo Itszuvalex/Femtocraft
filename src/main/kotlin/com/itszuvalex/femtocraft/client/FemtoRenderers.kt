@@ -137,14 +137,13 @@ object FemtoRenderers {
     class CrystalMountState : PowerNodeState() {
         var top = false
         var bottom = true
-        var rotation = 0f
         var crystalColor: Int? = null
     }
 
     /**
-     * The grips turn one degree a tick about the mount's axis, holding the crystal in its color (fullbright, as v3 drew
-     * it without the light map). Without a crystal, the crystal's shape tumbles and pulses in the end portal's starfield
-     * (v3 drew it with its portal shader).
+     * The crystal floats up and down between the grips, in its color (fullbright, as v3 drew it without the light map).
+     * Without a crystal, its shape pulses in the end portal's starfield (v3 drew it with its portal shader). v3 turned it
+     * all; here nothing leaves its right angles (DECISIONS D34).
      */
     class CrystalMountRenderer : BlockEntityRenderer<CrystalMountBlockEntity, CrystalMountState> {
         override fun createRenderState() = CrystalMountState()
@@ -157,35 +156,33 @@ object FemtoRenderers {
             val blockState = be.blockState
             state.top = blockState.hasProperty(CrystalMountBlock.TOP) && blockState.getValue(CrystalMountBlock.TOP)
             state.bottom = !blockState.hasProperty(CrystalMountBlock.BOTTOM) || blockState.getValue(CrystalMountBlock.BOTTOM)
-            state.rotation = time(be, partialTicks)
-            state.time = state.rotation
+            state.time = time(be, partialTicks)
             state.crystalColor = be.crystal()?.color?.let { it or OPAQUE }
             state.extractBeams(be.node, be.blockPos)
         }
 
         override fun submit(state: CrystalMountState, poseStack: PoseStack, collector: SubmitNodeCollector, camera: CameraRenderState) {
-            poseStack.pushPose()
-            rotateAbout(poseStack, Vector3f(.5f, 0f, .5f), Vector3f(0f, 1f, 0f), state.rotation)
             if (state.bottom || !state.top) draw(poseStack, collector, ObjParts.MOUNT_BOTTOM_GRIP, -1, state.lightCoords)
             if (state.top) draw(poseStack, collector, ObjParts.MOUNT_TOP_GRIP, -1, state.lightCoords)
             val crystalColor = state.crystalColor
+            poseStack.pushPose()
+            poseStack.translate(0f, Mth.sin(state.time * .1) * .03f, 0f)
             if (crystalColor != null) draw(poseStack, collector, ObjParts.MOUNT_CRYSTAL, crystalColor, state.lightCoords)
-            else portalCrystal(poseStack, collector, state.rotation)
+            else portalCrystal(poseStack, collector, state.time)
             poseStack.popPose()
             state.submitBeams(poseStack, collector, camera, state.crystalColor ?: PowerNodeState.BEAM_OUTER_COLOR)
         }
 
         /**
-         * v3: about the crystal's middle, turned [rotation] degrees about (.25, 2, 3), squashed to half height and pulsing
-         * between 95% and 110%.
+         * v3: squashed to half height about the crystal's middle and pulsing between 95% and 110%. (v3 also tumbled it;
+         * DECISIONS D34.)
          */
-        private fun portalCrystal(poseStack: PoseStack, collector: SubmitNodeCollector, rotation: Float) {
+        private fun portalCrystal(poseStack: PoseStack, collector: SubmitNodeCollector, time: Float) {
             val part = ObjParts.get(ObjParts.MOUNT_CRYSTAL) ?: return
             val quads = (listOf<net.minecraft.core.Direction?>(null) + net.minecraft.core.Direction.entries).flatMap { part.getQuads(it) }
-            val scale = kotlin.math.abs(Mth.sin(rotation / 10.0)) * .15f + .95f
+            val scale = kotlin.math.abs(Mth.sin(time / 10.0)) * .15f + .95f
             poseStack.pushPose()
             poseStack.translate(.5f, .5f, .5f)
-            poseStack.mulPose(Quaternionf().rotateAxis(Mth.DEG_TO_RAD * rotation, Vector3f(.25f, 2f, 3f).normalize()))
             poseStack.scale(scale, .5f * scale, scale)
             poseStack.translate(-.5f, -.5f, -.5f)
             collector.submitCustomGeometry(poseStack, net.minecraft.client.renderer.rendertype.RenderTypes.endPortal()) { pose, buffer ->
@@ -207,7 +204,7 @@ object FemtoRenderers {
     }
 
     /**
-     * The gates between wired and wireless power: the pedestal's rods circle its waist as the mount's grips do, and the
+     * The gates between wired and wireless power: the pedestal's rods circle its waist, and the
      * sink's sphere spins inside two tumbling rings, all in the gate's colour, with a node's beams.
      */
     class PowerGateRenderer : BlockEntityRenderer<com.itszuvalex.femtocraft.power.PowerGateBlockEntity, PowerGateState> {
