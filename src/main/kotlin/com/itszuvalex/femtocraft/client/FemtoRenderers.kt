@@ -321,13 +321,14 @@ object FemtoRenderers {
     // --- Crystal cluster -------------------------------------------------------------------------------------------
 
     class CrystalClusterState : BlockEntityRenderState() {
+        var time = 0f
         var color = FemtoTints.CLUSTER_DEFAULT
         var seed = 0
     }
 
     /**
-     * The crystals stand still; each is tinted the cluster's color plus a small offset of its own (v3 kept
-     * random offsets per cluster; here they come from the position, so they need no sync).
+     * Each crystal bobs on its own phase (v3 turned the first one too, DECISIONS D34); each is tinted the cluster's color plus a small
+     * offset of its own (v3 kept random offsets per cluster; here they come from the position, so they need no sync).
      */
     class CrystalClusterRenderer : BlockEntityRenderer<CrystalClusterBlockEntity, CrystalClusterState> {
         override fun createRenderState() = CrystalClusterState()
@@ -337,12 +338,23 @@ object FemtoRenderers {
             breakProgress: ModelFeatureRenderer.CrumblingOverlay?,
         ) {
             super.extractRenderState(be, state, partialTicks, cameraPosition, breakProgress)
+            state.time = time(be, partialTicks)
             state.color = be.color or OPAQUE
             state.seed = be.blockPos.hashCode()
         }
 
         override fun submit(state: CrystalClusterState, poseStack: PoseStack, collector: SubmitNodeCollector, camera: CameraRenderState) {
-            for (i in 1..10) draw(poseStack, collector, ObjParts.clusterCrystal(i), shifted(state.color, state.seed * 31 + i), state.lightCoords)
+            val pos = state.blockPos
+            for (i in 1..10) {
+                val offset = (i * 97) % 10
+                val dir = if (i % 2 == 0) -1 else 1
+                // v3: 4 units at 1/100 scale.
+                val height = Mth.sin((state.time + offset + pos.x + pos.y + pos.z) * .1) * .04f * dir
+                poseStack.pushPose()
+                poseStack.translate(0f, height, 0f)
+                draw(poseStack, collector, ObjParts.clusterCrystal(i), shifted(state.color, state.seed * 31 + i), state.lightCoords)
+                poseStack.popPose()
+            }
         }
 
         /**

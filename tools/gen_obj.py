@@ -176,32 +176,20 @@ def power_pedestal():
 
 def crystal_cluster():
     """
-    The crystal cluster's ten crystals: a tall one and shoots around its foot, four of them leaning out at 45 degrees. Each is
-    a square shaft with a narrower tip, in v3's texture.
+    The crystal cluster's ten crystals upright, where v3's leaning ones hang: each a square shaft with a narrower tip at both
+    ends, in v3's texture.
     """
-    def crystal(i, x, y, z, width, tall, tip, lean=None):
-        """Standing on (x, y, z), its middle; [lean] is the axis (0 x, 2 z) and the way (1, -1) it leans."""
+    def crystal(i, x, y, z, width, tall, tip):
+        """Its middle at (x, z), its shaft from [y] up."""
         half, top = width / 2, width / 4
         boxes = [((x - half, y, z - half), (x + half, y + tall, z + half))]
         if tip:
-            boxes.append(((x - top, y + tall, z - top), (x + top, y + tall + tip, z + top)))
-        out = [q for lo, hi in boxes for j, side in enumerate(SIDES)
-               for q in quads(lo, hi, side, (0, 0, 64, 64), start=(7 * i + 11 * j, 13 * i + 5 * j))]
-        if not lean:
-            return out
-        axis, way = lean
-        foot, r = (x, y, z), .5 ** .5
+            boxes += [((x - top, a, z - top), (x + top, a + tip, z + top)) for a in (y + tall, y - tip)]
+        return [q for lo, hi in boxes for j, side in enumerate(SIDES)
+                for q in quads(lo, hi, side, (0, 0, 64, 64), start=(7 * i + 11 * j, 13 * i + 5 * j))]
 
-        def leaning(at):
-            across, up = at[axis] - foot[axis], at[1] - y
-            at = list(at)
-            at[axis], at[1] = foot[axis] + r * (across + way * up), y + r * (up - way * across)
-            return tuple(at)
-
-        return [(material, [leaning(at) for at in corners], uvs) for material, corners, uvs in out]
-
-    crystals = [(8, 0, 8, 4, 12, 2), (6.5, 0, 6, 2, 7, 1), (10, 0, 10.5, 2, 6, 1), (5, 0, 11, 1, 4, 0), (11, 0, 5, 1, 3, 0), (11.5, 0, 11.5, 1, 2, 0),
-                (10, .5, 8, 2, 6, 1, (0, 1)), (6, .5, 9, 2, 5, 1, (0, -1)), (8, .5, 10, 2, 5, 1, (2, 1)), (9, .5, 6, 2, 5, 1, (2, -1))]
+    crystals = [(8, 3, 8, 4, 10, 2), (6, 3, 11, 2, 5, 1), (11.5, 5, 6, 2, 5, 1), (4.5, 8, 6, 2, 5, 1), (4.5, 6, 9.5, 2, 4, 1),
+                (11.5, 10, 9, 2, 4, 1), (8.5, 2, 4.5, 2, 4, 1), (8.5, 7, 11.5, 2, 4, 1), (6.5, 8, 4.5, 1, 7, 0), (10.5, 2, 11.5, 1, 8, 0)]
     return {f"Gengon{i + 1:03d}": crystal(i, *row) for i, row in enumerate(crystals)}
 
 
