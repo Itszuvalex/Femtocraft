@@ -127,7 +127,7 @@ are client rendering (B2).
 
 ## D12. Recipes — DECIDED (maintainer, 2026-10-01)
 
-Crafting and smelting recipes are datapack JSON (vanilla types). Machine recipes (dust/demolisher, liquifier,
+Crafting and smelting recipes are datapack JSON (vanilla types). Machine recipes (dust/demolisher,
 germination chamber, nanite infusion) stay as Kotlin tables, as in v3, instead of new datapack recipe types; the ore
 dictionary lookups become item tags (`c:ores/<x>` -> first item of `c:dusts/<x>`). Datapack recipe types are the
 natural next step if pack makers should be able to change them.
@@ -135,7 +135,7 @@ natural next step if pack makers should be able to change them.
 **Decision:** keep the tables for now. The 2020 v3 design notes plan Tier 1 machines (reformer, fabricator, circuit
 printer, forge, extractor) whose recipes take nanites, and likely FLOPs, as inputs; no vanilla recipe type covers
 that. When the first of those machines is built, design datapack recipe types around what it needs and move every
-machine recipe, including the four tables above, onto them in the same change.
+machine recipe, including the tables above, onto them in the same change.
 
 ## D13. Behaviour changes while porting — DECIDED (maintainer, 2026-10-01)
 
@@ -159,8 +159,8 @@ revisited, so its edges (REVIEW O6) and size cap (O7) are left as they are until
 
 JEI is an optional dependency. The plugin (`compat/jei/FemtoJeiPlugin.kt`) compiles against JEI's common and NeoForge
 API jars (`compileOnly`) and is found by JEI's `@JeiPlugin` scan, so nothing loads it when JEI is absent. It shows
-one category per machine recipe table (crushing, liquifying, germination, nanite infusion, nanite extraction) and
-adds the nano and crystal furnaces to vanilla smelting. Nanites are not a JEI ingredient type yet, so recipes name
+one category per machine recipe table (crushing, germination, nanite infusion, nanite extraction) and
+adds the nano furnace to vanilla smelting. Nanites are not a JEI ingredient type yet, so recipes name
 them in text; a custom ingredient type is the next step once there are strains other than Dumb.
 
 Dev runs get the full JEI mod through `localRuntime`, which is not published as a dependency; `-Pjei=false` leaves it
@@ -271,7 +271,7 @@ the old per-pixel grain as a toggle, and for slots that show where items go on g
   whole structure.
 - `FemtoScreen` draws ItszuLib's themed panel and slots; its text, progress bars and tank wells (`inset`) take the
   theme's colours instead of fixed greys.
-- Crystal slots (crystal mount, crystal machines, crystal liquifier) show a faded power crystal while empty; outputs
+- Crystal slots (crystal mount, power machines) show a faded power crystal while empty; outputs
   are ringed.
 - The dev showcase has two more views for checking screens: the Codex (11) and a nano furnace (12).
 - **Machine colour layer** (maintainer: the coloured parts of the nano furnace and other machines were see-through).
@@ -1066,7 +1066,7 @@ adjustable cycle, each colour picked or "From crystal". `crystalColorEffect { cr
 fragment; it starts on the crystal's colour, steady, as before. `FemtoMenu` adds the tab for any block whose colour is
 an effect.
 
-- On the tab: the nano furnace, demolisher, crystal furnace, crusher and liquifier, the autocrafter, the crystal
+- On the tab: the nano furnace, demolisher, the autocrafter, the crystal
   charging and storage arrays and heat exchanger, the nanite extractor and infuser, and the mainframe.
 - Left as they were: the crystal mount (its colour is its crystal, which the beams and the machines' "From crystal"
   read), the germination chamber (its colour belongs to the whole structure; a tab would need to set it on the home
@@ -1210,3 +1210,13 @@ thread. Numbers depend on the machine, so compare runs of the same one. The firs
 - Renderer parts all go through one render type (`FemtoRenderers.draw`). A part whose textures hold both solid and cutout
   pixels made the two types take turns, and every turn was a draw call: several for every machine, every frame.
 - Login sends little of ours (pits nearby are most of it). A running lattice pit is the chattiest block: it syncs its whole state every beat.
+
+## D36. Crystal-slot machines retired — DECIDED (maintainer, 2027-01-02, "for now")
+
+The Crystal Furnace, Crystal Crusher and Crystal Liquifier are removed. They ran on a power crystal put into them by hand, which the
+power tiers moved away from (D33). The furnace and crusher otherwise repeated the Nano Furnace and Demolisher, the liquifier's gritty slurry had no use,
+and none of the three had a crafting recipe. Placed ones disappear from older worlds.
+
+- Crystals still go by hand into the crystal mount, charging and storage arrays, heat exchanger and focusing chamber, which are about power.
+- Gritty slurry stays registered, so tanks that hold some keep it, but nothing makes it.
+- v3's picture for the liquifier is kept in `art/retired`.

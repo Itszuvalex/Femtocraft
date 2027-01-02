@@ -3,7 +3,6 @@ package com.itszuvalex.femtocraft.dev
 import com.itszuvalex.femtocraft.Femtocraft
 import com.itszuvalex.femtocraft.industry.DustRecipes
 import com.itszuvalex.femtocraft.industry.GerminationRecipes
-import com.itszuvalex.femtocraft.industry.LiquifierRecipes
 import com.itszuvalex.itszulib.research.TechTree
 import com.itszuvalex.itszulib.research.Technology
 import com.itszuvalex.femtocraft.nanite.FragNaniteTank
@@ -86,9 +85,6 @@ object IntegrityGameTests {
     private fun machineRecipes(helper: GameTestHelper) {
         val problems = ArrayList<String>()
         for ((input, output) in DustRecipes.all()) if (output.isEmpty) problems += "dust recipe for ${input.item} makes nothing"
-        for (recipe in LiquifierRecipes.all()) {
-            if (recipe.output().isEmpty) problems += "liquifier recipe for ${recipe.input} makes nothing"
-        }
         for (recipe in GerminationRecipes.all()) {
             val name = recipe.input.toString()
             if (recipe.results.isEmpty()) problems += "germination of $name makes nothing"

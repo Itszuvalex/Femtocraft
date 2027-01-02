@@ -301,9 +301,6 @@ BLOCKS = {
     # --- industry ---
     "nano_furnace": ("Nano Furnace", ("machine", "nanofurnace_front"), "self", "pickaxe"),
     "demolisher": ("Demolisher", ("machine", "demolisher_front"), "self", "pickaxe"),
-    "crystal_furnace": ("Crystal Furnace", ("machine", "crystal_furnace_front"), "self", "pickaxe"),
-    "crystal_crusher": ("Crystal Crusher", ("machine", "crystal_crusher_front"), "self", "pickaxe"),
-    "crystal_liquifier": ("Crystal Liquifier", ("machine", "liquifier_front"), "self", "pickaxe"),
     "autocrafter": ("Autocrafter", ("machine", "autocrafter_front"), "self", "pickaxe"),
     # --- nanite ---
     "nanite_extractor": ("Nanite Extractor", ("machine", "naniteextractor_front"), "self", "pickaxe"),
@@ -457,8 +454,6 @@ ITEMS = {
 
 # Placeholder textures for blocks/items v3 had no flat texture for (it rendered them with OBJ models or TESRs).
 PLACEHOLDERS = {
-    "block/crystal_furnace_front": ((0, 0, 0, 0), (230, 120, 40, 255)),
-    "block/crystal_crusher_front": ((0, 0, 0, 0), (140, 140, 160, 255)),
     "block/crystal_focusing_chamber": ((120, 90, 200, 255), (70, 50, 120, 255)),
     "block/archive": ((40, 60, 80, 255), (90, 200, 220, 255)),
     "item/codex": ((30, 45, 60, 255), (90, 230, 255, 255)),
@@ -775,7 +770,6 @@ LANG = {
     "jei.femtocraft.integration.risk": "Instability %s%%",
     "itemGroup.femtocraft": "Femtocraft",
     "jei.femtocraft.crushing": "Crushing",
-    "jei.femtocraft.liquifying": "Liquifying",
     "jei.femtocraft.germination": "Germination",
     "jei.femtocraft.nanite_infusion": "Nanite Infusion",
     "jei.femtocraft.nanite_extraction": "Nanite Extraction",
@@ -1356,7 +1350,7 @@ ITEM_MODELS = {"crystal_cluster": "crystal_cluster_full", "frame": "frame_full",
 
 # Machines with lights (DECISIONS D32): a colour effect drawn by their block entity renderer
 # (client/FemtoRenderers.MachineLightsRenderer), so the block model leaves the colour layer out and the item has its own.
-LIT_MACHINES = ["nano_furnace", "demolisher", "crystal_furnace", "crystal_crusher", "crystal_liquifier", "autocrafter",
+LIT_MACHINES = ["nano_furnace", "demolisher", "autocrafter",
                 "crystal_charging_array", "crystal_storage_array", "crystal_heat_exchanger", "nanite_extractor",
                 "nanite_infuser", "mainframe"]
 ITEM_MODELS.update({name: f"{name}_item" for name in LIT_MACHINES})

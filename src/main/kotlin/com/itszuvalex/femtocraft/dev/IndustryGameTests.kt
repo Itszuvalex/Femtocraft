@@ -5,12 +5,8 @@ import com.itszuvalex.femtocraft.dev.PowerGameTests.crystal
 import com.itszuvalex.femtocraft.industry.ConfiguratorItem
 import com.itszuvalex.femtocraft.industry.FrameMultiblock
 import com.itszuvalex.femtocraft.industry.CrystalFocusingChamberBlockEntity
-import com.itszuvalex.femtocraft.industry.CrystalFurnaceBlockEntity
-import com.itszuvalex.femtocraft.industry.CrystalItemMachineBlockEntity
-import com.itszuvalex.femtocraft.industry.CrystalLiquifierBlockEntity
 import com.itszuvalex.femtocraft.industry.DemolisherBlockEntity
 import com.itszuvalex.femtocraft.industry.DustRecipes
-import com.itszuvalex.femtocraft.industry.FemtoFluids
 import com.itszuvalex.femtocraft.industry.FrameBlockEntity
 import com.itszuvalex.femtocraft.industry.FrameItem
 import com.itszuvalex.femtocraft.industry.FrameMultiblocks
@@ -21,6 +17,7 @@ import com.itszuvalex.femtocraft.industry.NanoFurnaceBlockEntity
 import com.itszuvalex.femtocraft.industry.ProcessingMachineBlockEntity
 import com.itszuvalex.femtocraft.industry.ShiftItem
 import com.itszuvalex.femtocraft.power.CrystalChargingArrayBlockEntity
+import com.itszuvalex.femtocraft.power.CrystalHeatExchangerBlockEntity
 import com.itszuvalex.femtocraft.power.PowerConduitBlockEntity
 import com.itszuvalex.femtocraft.power.PowerContent
 import com.itszuvalex.femtocraft.power.PowerCrystals
@@ -71,9 +68,7 @@ object IndustryGameTests {
         DevGameTests.test("demolisher_grinds_cobblestone", 400, ::demolisherGrinds)
         DevGameTests.test("dust_recipes_use_ore_and_dust_tags", body = ::dustRecipeTags)
         DevGameTests.test("dust_recipes_list_for_recipe_viewers", body = ::dustRecipeList)
-        DevGameTests.test("crystal_furnace_runs_on_its_crystal", 400, ::crystalFurnace)
-        DevGameTests.test("crystal_liquifier_makes_gritty_slurry", 400, ::liquifier)
-        DevGameTests.test("wired_conduit_charges_crystal_machine", body = ::wiredPower)
+        DevGameTests.test("wired_conduit_charges_machine", body = ::wiredPower)
         DevGameTests.test("machine_output_full_keeps_result", 400, ::outputFull)
         DevGameTests.test("configurator_cycles_face_io_then_storage", body = ::configurator)
         DevGameTests.test("side_config_panel_action_cycles_face", body = ::sideConfigAction)
@@ -133,36 +128,14 @@ object IndustryGameTests {
         helper.succeed()
     }
 
-    private fun crystalFurnace(helper: GameTestHelper) {
-        val be = helper.place<CrystalFurnaceBlockEntity>(CENTER, IndustryContent.CRYSTAL_FURNACE.get())
-        be.inventory.setSlot(CrystalItemMachineBlockEntity.CRYSTAL_SLOT, IItemStack.of(crystal(storage = 3000.0, max = 3000.0)))
-        be.inventory.setSlot(0, IItemStack.of(ItemStack(Items.RAW_GOLD)))
-        helper.succeedWhen {
-            helper.assertTrue(stack(be, 1).`is`(Items.GOLD_INGOT), "gold smelted")
-            helper.assertValueEqual(PowerCrystals.data(stack(be, CrystalItemMachineBlockEntity.CRYSTAL_SLOT))!!.storage, 3000.0 - ProcessingMachineBlockEntity.POWER_REQ, "the crystal paid for it")
-        }
-    }
-
-    private fun liquifier(helper: GameTestHelper) {
-        val be = helper.place<CrystalLiquifierBlockEntity>(CENTER, IndustryContent.CRYSTAL_LIQUIFIER.get())
-        be.inventory.setSlot(CrystalLiquifierBlockEntity.CRYSTAL_SLOT, IItemStack.of(crystal(storage = 3000.0, max = 3000.0)))
-        be.inventory.setSlot(0, IItemStack.of(ItemStack(Items.COBBLESTONE)))
-        helper.succeedWhen {
-            val fluid = be.tank.get(0).toMinecraft()
-            helper.assertTrue(fluid.fluid == FemtoFluids.GRITTY_SLURRY.get(), "gritty slurry in the tank")
-            helper.assertValueEqual(fluid.amount, 500, "500 mB per cobblestone")
-        }
-    }
-
     private fun wiredPower(helper: GameTestHelper) {
         val array = helper.place<CrystalChargingArrayBlockEntity>(BlockPos(2, 1, 2), PowerContent.CRYSTAL_CHARGING_ARRAY.get())
         array.battery.setStorage(5000.0)
         helper.place<PowerConduitBlockEntity>(BlockPos(3, 1, 2), PowerContent.POWER_CONDUIT.get())
-        val furnace = helper.place<CrystalFurnaceBlockEntity>(BlockPos(4, 1, 2), IndustryContent.CRYSTAL_FURNACE.get())
-        furnace.inventory.setSlot(CrystalItemMachineBlockEntity.CRYSTAL_SLOT, IItemStack.of(crystal(storage = 0.0, max = 1000.0)))
+        val furnace = helper.place<NanoFurnaceBlockEntity>(BlockPos(4, 1, 2), IndustryContent.NANO_FURNACE.get())
         helper.succeedWhen {
-            val charge = PowerCrystals.data(stack(furnace, CrystalItemMachineBlockEntity.CRYSTAL_SLOT))!!.storage
-            helper.assertTrue(charge >= 100.0, "the furnace's crystal is charged through the conduit (has $charge)")
+            val charge = furnace.battery.storage()
+            helper.assertTrue(charge >= 100.0, "the furnace is charged through the conduit (has $charge)")
             helper.assertValueEqual(charge + array.battery.storage(), 5000.0, "power is conserved")
         }
     }
@@ -531,18 +504,21 @@ object IndustryGameTests {
     }
 
     /**
-     * A machine's lights (ItszuLib's colour tab, DECISIONS D32) start on its crystal's colour, show no colour without
-     * one, and follow what the tab sets: a pulse from black, a chosen colour (no longer the crystal's).
+     * A machine's lights (ItszuLib's colour tab, DECISIONS D32) start on the colour of the crystal in the mount that
+     * powers it, show no colour without one, and follow what the tab sets: a pulse from black, a chosen colour (no longer the crystal's).
      */
     private fun machineLights(helper: GameTestHelper) {
-        val be = helper.place<CrystalFurnaceBlockEntity>(CENTER, IndustryContent.CRYSTAL_FURNACE.get())
+        val be = helper.place<CrystalHeatExchangerBlockEntity>(CENTER, PowerContent.CRYSTAL_HEAT_EXCHANGER.get())
         val lights = be.getModule(Modules.COLORABLE, null) as FragColorEffect
         helper.assertTrue(FragDerivedColor.isNone(lights.getColor()), "no crystal, no colour")
-        be.inventory.setSlot(CrystalItemMachineBlockEntity.CRYSTAL_SLOT, IItemStack.of(crystal()))
+        val mount = helper.place<com.itszuvalex.femtocraft.power.CrystalMountBlockEntity>(
+            CENTER.offset(2, 0, 0), PowerContent.CRYSTAL_MOUNT.get())
+        mount.storage.setSlot(0, IItemStack.of(crystal()))
+        be.getModule(com.itszuvalex.femtocraft.power.PowerModules.WIRELESS_LEAF, null)!!.setParent(mount.node)
         helper.assertValueEqual(lights.getColor().toInt(), 0xFF00FFFF.toInt(), "the crystal's colour by default")
 
         val player = helper.makeMockServerPlayerInLevel()
-        val menu = com.itszuvalex.femtocraft.industry.MachineMenu(1, player.inventory, be)
+        val menu = com.itszuvalex.femtocraft.power.CrystalMachineMenu(1, player.inventory, be)
         val tab = menu.colorEffect!!
         helper.assertTrue(tab.compute().hasSource && tab.compute().sourceColor == 0xFF00FFFF.toInt(), "the tab sees the crystal")
         helper.assertTrue(menu.dispatchAction(player, MenuColorEffect.ACTION_MODE, ColorMode.PULSE.ordinal), "mode handled")

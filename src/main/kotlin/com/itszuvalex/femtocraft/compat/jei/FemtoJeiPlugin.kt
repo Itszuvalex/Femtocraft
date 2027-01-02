@@ -5,7 +5,6 @@ import com.itszuvalex.femtocraft.industry.DustRecipes
 import com.itszuvalex.femtocraft.industry.GerminationRecipe
 import com.itszuvalex.femtocraft.industry.GerminationRecipes
 import com.itszuvalex.femtocraft.industry.IndustryContent
-import com.itszuvalex.femtocraft.industry.LiquifierRecipes
 import com.itszuvalex.femtocraft.nanite.CybermaterialNanites
 import com.itszuvalex.femtocraft.nanite.NaniteContent
 import com.itszuvalex.femtocraft.nanite.NaniteInfusionRecipes
@@ -40,7 +39,6 @@ class FemtoJeiPlugin : IModPlugin {
         val gui = registration.jeiHelpers.guiHelper
         registration.addRecipeCategories(
             CrushingCategory(gui),
-            LiquifyingCategory(gui),
             GerminationCategory(gui),
             NaniteInfusionCategory(gui),
             NaniteExtractionCategory(gui),
@@ -50,7 +48,6 @@ class FemtoJeiPlugin : IModPlugin {
 
     override fun registerRecipes(registration: IRecipeRegistration) {
         registration.addRecipes(CRUSHING, DustRecipes.all().map { (input, output) -> Crushing(input, output) })
-        registration.addRecipes(LIQUIFYING, LiquifierRecipes.all())
         registration.addRecipes(GERMINATION, GerminationRecipes.all())
         registration.addRecipes(NANITE_INFUSION, NaniteInfusionRecipes.all())
         registration.addRecipes(NANITE_EXTRACTION, CybermaterialNanites.all().map { (item, nanites) -> Extraction(item, nanites) })
@@ -58,9 +55,8 @@ class FemtoJeiPlugin : IModPlugin {
     }
 
     override fun registerRecipeCatalysts(registration: IRecipeCatalystRegistration) {
-        registration.addCraftingStation(RecipeTypes.SMELTING, IndustryContent.NANO_FURNACE.get(), IndustryContent.CRYSTAL_FURNACE.get())
-        registration.addCraftingStation(CRUSHING, IndustryContent.DEMOLISHER.get(), IndustryContent.CRYSTAL_CRUSHER.get())
-        registration.addCraftingStation(LIQUIFYING, IndustryContent.CRYSTAL_LIQUIFIER.get())
+        registration.addCraftingStation(RecipeTypes.SMELTING, IndustryContent.NANO_FURNACE.get())
+        registration.addCraftingStation(CRUSHING, IndustryContent.DEMOLISHER.get())
         // The germination chamber is a frame multiblock with no item of its own; the frame item builds it.
         registration.addCraftingStation(GERMINATION, IndustryContent.FRAME_ITEM.get())
         registration.addCraftingStation(NANITE_INFUSION, NaniteContent.NANITE_INFUSER.get())
@@ -74,7 +70,6 @@ class FemtoJeiPlugin : IModPlugin {
 
     companion object {
         val CRUSHING: IRecipeType<Crushing> = IRecipeType.create(id("crushing"), Crushing::class.java)
-        val LIQUIFYING: IRecipeType<LiquifierRecipes.Recipe> = IRecipeType.create(id("liquifying"), LiquifierRecipes.Recipe::class.java)
         val GERMINATION: IRecipeType<GerminationRecipe> = IRecipeType.create(id("germination"), GerminationRecipe::class.java)
         val NANITE_INFUSION: IRecipeType<NaniteInfusionRecipes.Recipe> = IRecipeType.create(id("nanite_infusion"), NaniteInfusionRecipes.Recipe::class.java)
         val NANITE_EXTRACTION: IRecipeType<Extraction> = IRecipeType.create(id("nanite_extraction"), Extraction::class.java)
@@ -121,17 +116,6 @@ private class CrushingCategory(gui: IGuiHelper) :
     }
 
     override fun text(recipe: FemtoJeiPlugin.Crushing): List<Component> = emptyList()
-}
-
-private class LiquifyingCategory(gui: IGuiHelper) :
-    SimpleCategory<LiquifierRecipes.Recipe>(FemtoJeiPlugin.LIQUIFYING, "jei.femtocraft.liquifying", gui, IndustryContent.CRYSTAL_LIQUIFIER.get(), 24) {
-    override fun setRecipe(builder: IRecipeLayoutBuilder, recipe: LiquifierRecipes.Recipe, focuses: IFocusGroup) {
-        val fluid = recipe.output()
-        builder.addInputSlot(INPUT_X, SLOT_Y).setStandardSlotBackground().add(recipe.input)
-        builder.addOutputSlot(OUTPUT_X, SLOT_Y).setOutputSlotBackground().add(fluid.fluid, fluid.amount.toLong())
-    }
-
-    override fun text(recipe: LiquifierRecipes.Recipe): List<Component> = emptyList()
 }
 
 private class GerminationCategory(gui: IGuiHelper) :
