@@ -51,7 +51,7 @@ class PowerNetworksView(
         /**
          * [be], or every loaded part of the multiblock it is a formed part of (home first).
          */
-        private fun powerBlocks(be: BlockEntity): List<BlockEntity> {
+        internal fun powerBlocks(be: BlockEntity): List<BlockEntity> {
             val membership = (be as? IBlockEntity)?.getModule(Modules.MULTIBLOCK_MEMBER, null)?.membership ?: return listOf(be)
             val level = be.level ?: return listOf(be)
             val anchor = be.blockPos.subtract(membership.offset)

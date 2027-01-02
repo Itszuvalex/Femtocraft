@@ -1332,3 +1332,23 @@ elsewhere. Two ways now, by hand first and by pipe after, as the plan has it for
   none had: 20 chips trying to fill a full wall of 200 drawers cost 6 ms a tick before, 0.16 ms now (`tools/bench.sh`). Chips notice within two seconds
   that a full wall has room again.
 - To see it: `-Pshowcase=115` (a vessel into drawers and a cartridge), 116 (a chip's screen with its filter).
+
+## D42. Info panels — PROPOSED (maintainer, 2027-01-02: "Start on in-game panels"; details proposed)
+
+The maintainer wants panels that show resource counts of interest "and/or energy levels", "flop production/consumption (maybe even a graph)", and a map
+of the surroundings with teammates; all light on the tick, the network, login and frames. First the numbers; the map is a step of its own.
+
+- One block, the Info Panel: a thin screen for a wall that shows one of three things, chosen on its screen. It reads the block right behind it, and
+  conduits of every kind attach to its back (and only there), so a panel can hang in front of a hidden conduit or straight on a chest, vault or cube.
+- **Items**: up to nine, each counted exactly (item and components). Behind a logistics conduit it counts every inventory the conduits touch,
+  machines' included, and each once: a double chest or a vault is one however many of its blocks are touched. None left is shown in red.
+- **Power**: made, used and held, with a graph. Held is what storage blocks hold, or all batteries where there are none.
+- **FLOPS**: available, used and asked for, with a graph. Jobs ask again each tick for what they did not get, so more asked for than used means that
+  something waits for a faster mainframe.
+- The graph has 60 points over a minute, ten minutes or an hour. It is not saved: it starts again when its chunk loads.
+- What it costs: networks add up their figures every tick anyway; the panel averages them once a second. Items are counted only while a player is
+  within 32 blocks, at most 256 slots a tick, and vaults are asked through their index. A chunk carries a panel's settings, never its
+  readings; players within 32 blocks get everything once, then only what changed. 90 panels whose numbers all change beside a player cost
+  0.09 ms a tick and 1.8 KB/s (`tools/bench.sh`), and nothing on the network to players further away. In front of them a frame takes 6.9 ms longer with software drawing (`tools/bench.sh client`), as long as
+  100 crystal clusters: each panel's picture is laid out once per change, and not drawn from behind or from further away.
+- To see it: `-Pshowcase=130` (three panels), 131 (from the side), 132 and 133 (the screen).

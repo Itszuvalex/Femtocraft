@@ -1,19 +1,35 @@
 package com.itszuvalex.femtocraft.dev
 
 import com.itszuvalex.femtocraft.Femtocraft
+import com.itszuvalex.femtocraft.computation.ComputationContent
+import com.itszuvalex.femtocraft.computation.MainframeBlockEntity
+import com.itszuvalex.femtocraft.industry.Autocrafter
+import com.itszuvalex.femtocraft.industry.AutocrafterBlockEntity
 import com.itszuvalex.femtocraft.industry.FrameItem
 import com.itszuvalex.femtocraft.industry.FrameMultiblocks
 import com.itszuvalex.femtocraft.industry.IndustryContent
+import com.itszuvalex.femtocraft.logistics.ItemVaultBlockEntity
 import com.itszuvalex.femtocraft.logistics.LogisticsContent
+import com.itszuvalex.femtocraft.panel.InfoPanelBlockEntity
+import com.itszuvalex.femtocraft.panel.PanelContent
+import com.itszuvalex.femtocraft.panel.PanelMode
+import com.itszuvalex.femtocraft.power.CrystalMachineBlockEntity
 import com.itszuvalex.femtocraft.power.CrystalMountBlockEntity
 import com.itszuvalex.femtocraft.power.PowerContent
 import com.itszuvalex.femtocraft.power.PowerCrystalData
 import com.itszuvalex.femtocraft.power.PowerCrystals
-import com.itszuvalex.itszulib.api.adapters.IItemStack
+import com.itszuvalex.femtocraft.power.PowerCube
 import com.itszuvalex.femtocraft.worldgen.WorldgenContent
+import com.itszuvalex.itszulib.api.Modules
+import com.itszuvalex.itszulib.api.adapters.IBlockEntity
+import com.itszuvalex.itszulib.api.adapters.IItemStack
+import com.itszuvalex.itszulib.core.HorizontalFacing
 import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.Items
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Blocks
@@ -207,7 +223,17 @@ object DevShowcase {
         Vec3(23.0, 2.3, -60.0) to Vec3(23.0, 0.4, -63.0),
     )
 
+    const val PANELS_VIEW = 130
+    private val PANEL_VIEWS = listOf(
+        // 130: info panels (D42) on items, power and FLOPS; 131: from the side; 132: the items panel's screen; 133: the power panel's
+        Vec3(4.9, 1.6, -47.6) to Vec3(4.9, 1.45, -51.0),
+        Vec3(7.6, 1.9, -48.8) to Vec3(5.0, 1.4, -51.0),
+        Vec3(4.9, 1.6, -47.6) to Vec3(4.9, 1.45, -51.0),
+        Vec3(4.9, 1.6, -47.6) to Vec3(4.9, 1.45, -51.0),
+    )
+
     private fun camera(view: Int): Pair<Vec3, Vec3>? = VIEWS.getOrNull(view) ?: ARTS_VIEWS.getOrNull(view - ARTS_VIEW) ?: PROGRESSION_VIEWS.getOrNull(view - PROGRESSION_VIEW)
+        ?: PANEL_VIEWS.getOrNull(view - PANELS_VIEW)
 
     private const val ITEMS_VIEW = 22
     private const val HAND_VIEW = 23
@@ -311,7 +337,8 @@ object DevShowcase {
         if (ticks < BUILD_AT) return
         building()?.progress = 0
         val view = firstView + (ticks - BUILD_AT) / VIEW_TICKS
-        if (view >= PROGRESSION_VIEW) progressionViews(p, level, view, (ticks - BUILD_AT) % VIEW_TICKS)
+        if (view >= PANELS_VIEW) panelViews(p, level, view, (ticks - BUILD_AT) % VIEW_TICKS)
+        else if (view >= PROGRESSION_VIEW) progressionViews(p, level, view, (ticks - BUILD_AT) % VIEW_TICKS)
         else if (view >= ARTS_VIEW) artsViews(p, level, view, (ticks - BUILD_AT) % VIEW_TICKS)
         // The side configuration view opens the demolisher's screen, with its 3D side configuration panel, a
         // little after the view starts (once the client has the block entity).
@@ -915,6 +942,67 @@ object DevShowcase {
         (player?.level()?.getBlockEntity(BASE.offset(10, 0, 5)) as? com.itszuvalex.femtocraft.industry.FrameBlockEntity)?.frameState()
 
     /** Both sides of the mod making each other's parts (DECISIONS D37). */
+    /** Panels on a wall in front of a vault and chest, a cube feeding machines, and a mainframe with autocrafters to work for. */
+    private fun panelViews(p: ServerPlayer, level: ServerLevel, view: Int, t: Int) {
+        val south = Direction.SOUTH
+        fun at(x: Int, y: Int, z: Int) = BASE.offset(x, y, z)
+        fun put(pos: BlockPos, block: Block) = level.setBlockAndUpdate(pos, block.defaultBlockState())
+        val logic = ComputationContent
+        if (t == 1) p.closeContainer()
+        if (view == PANELS_VIEW && t == 1) {
+            p.setGameMode(GameType.SPECTATOR)
+            for (x in -3..12) for (z in -58..-43) for (y in -1..5) put(at(x, y, z), if (y < 0) Blocks.SMOOTH_STONE else Blocks.AIR)
+            for (x in 0..8) for (y in 0..2) put(at(x, y, -52), Blocks.DEEPSLATE_TILES)
+            fun panel(x: Int, conduit: Block, mode: PanelMode): InfoPanelBlockEntity {
+                for (z in -53 downTo -54) put(at(x, 1, z), conduit)
+                put(at(x, 1, -52), conduit)
+                level.setBlockAndUpdate(at(x, 1, -51), PanelContent.INFO_PANEL.get().defaultBlockState().setValue(HorizontalFacing.FACING, south))
+                return (level.getBlockEntity(at(x, 1, -51)) as InfoPanelBlockEntity).also { it.setMode(mode) }
+            }
+            val items = panel(3, LogisticsContent.CONDUIT.get(), PanelMode.ITEMS)
+            val stock = listOf(Items.IRON_INGOT to 1920, Items.DIAMOND to 37, Items.REDSTONE to 640,
+                IndustryContent.RIFTIRON_INGOT_ACTIVATED.get() to 212, Items.OAK_LOG to 300, Items.EMERALD to 0, IndustryContent.BASIC_CIRCUIT.get() to 64)
+            FrameMultiblocks.ITEM_VAULT.formAt(level, at(-1, 0, -57))
+            (level.getBlockEntity(at(-1, 0, -57)) as? ItemVaultBlockEntity)?.state()?.storage?.let { vault ->
+                for ((item, n) in stock) for (part in 0 until n step 64) vault.insert(IItemStack.of(ItemStack(item, minOf(64, n - part))))
+            }
+            put(at(2, 1, -54), LogisticsContent.CONDUIT.get())
+            put(at(2, 1, -55), LogisticsContent.CONDUIT.get())
+            stock.forEachIndexed { i, (item, _) -> items.watch(i, ItemStack(item)) }
+            panel(4, PowerContent.POWER_CONDUIT.get(), PanelMode.POWER)
+            put(at(4, 1, -55), PowerContent.MICRO_CUBE.get())
+            (level.getBlockEntity(at(4, 1, -55)) as? PowerCube)?.battery?.setStorage(31_000.0)
+            put(at(4, 2, -54), PowerContent.CRYSTAL_CHARGING_ARRAY.get())
+            (level.getBlockEntity(at(4, 2, -54)) as? CrystalMachineBlockEntity)?.storage?.setSlot(0, IItemStack.of(ItemStack(PowerContent.POWER_CRYSTAL.get()).also {
+                PowerCrystals.set(it, PowerCrystalData("Panel", PowerCrystals.TYPE_SMALL, 0x40C0FF, 8f, 100.0, 0.0, 500.0, 1000.0))
+            }))
+            panel(6, logic.COMPUTATION_CONDUIT.get(), PanelMode.COMPUTATION)
+            put(at(6, 1, -55), logic.MAINFRAME.get())
+            (level.getBlockEntity(at(6, 1, -55)) as? MainframeBlockEntity)?.let { mf ->
+                repeat(3) { mf.processors.setSlot(it, IItemStack.of(ItemStack(logic.MICRO_LOGIC_CORE.get()))) }
+            }
+            put(at(7, 1, -54), IndustryContent.AUTOCRAFTER.get())
+            (level.getBlockEntity(at(7, 1, -54)) as? AutocrafterBlockEntity)?.let { crafter ->
+                crafter.inventory.setSlot(Autocrafter.TEMPLATE_SLOT, IItemStack.of(ItemStack(IndustryContent.CRAFTING_TEMPLATE.get())))
+                for (slot in listOf(1, 4)) crafter.setGhost(slot, ItemStack(Items.OAK_PLANKS))
+                crafter.setRecipe()
+            }
+        }
+        // Work that comes and goes, so that the graphs have a shape.
+        if (t % 20 == 0) {
+            (level.getBlockEntity(at(6, 1, -55)) as? MainframeBlockEntity)?.battery?.setStorage(MainframeBlockEntity.BATTERY_SIZE)
+            (level.getBlockEntity(at(7, 1, -54)) as? AutocrafterBlockEntity)?.let { crafter ->
+                crafter.battery.setStorage(Autocrafter.BATTERY_SIZE)
+                crafter.outputs.setSlot(0, IItemStack.Empty)
+                for (slot in listOf(1, 4)) crafter.holders.setSlot(slot, if (t % 120 < 60) IItemStack.of(ItemStack(Items.OAK_PLANKS, 16)) else IItemStack.Empty)
+            }
+            val machine = at(5, 1, -54)
+            if (t % 80 == 0) { put(machine, Blocks.AIR); put(machine, IndustryContent.NANO_FURNACE.get()) }
+        }
+        val open = when (view) { PANELS_VIEW + 2 -> 3; PANELS_VIEW + 3 -> 4; else -> return }
+        if (t == MENU_DELAY) (level.getBlockEntity(at(open, 1, -51)) as? IBlockEntity)?.getModule(Modules.MENU, null)?.let { p.openMenu(it, it.menuPos()) }
+    }
+
     private fun progressionViews(p: ServerPlayer, level: ServerLevel, view: Int, t: Int) {
         val industry = com.itszuvalex.femtocraft.industry.IndustryContent
         val arts = com.itszuvalex.femtocraft.arts.ArtsContent

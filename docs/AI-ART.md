@@ -36,6 +36,7 @@ files differ.
 | `models/item/{lattice_link,lattice_brace,gel_cell,lattice_channel,crystal_seed}.json` and the same with `_fill` (models, no PNG; `PIECES` in `tools/gen_assets.py`) | Lattice pieces | Vanilla block textures in a substrate cage; `_fill` is what rises inside |
 | `models/block/lattice_head.json`, `models/block/lattice_pump.json`, `models/block/lattice_gantry*.json`, `models/block/pressure_clamp.json` (models, no PNG; in `tools/gen_assets.py`) | Lattice Head, Lattice Pump, Lattice Gantry, Pressure Clamp | Substrate and nanoweave with vanilla sea lantern, copper, amethyst, iron and redstone |
 | `models/block/microstructure_drawers*.json`, `models/block/drawer_port.json`, `models/block/nanite_port.json` (models, no PNG; in `tools/gen_assets.py`) | Microstructure Drawers, Drawer Port, Nanite Port | Four dark slots in a nanoweave grid with a substrate trim; nanoweave cubes with amethyst or sea lantern plugs |
+| `models/block/info_panel.json` (model, no PNG; in `tools/gen_assets.py`), and the picture on it (`client/InfoPanelRenderer.kt`) | Info Panel | A dark screen of vanilla black concrete in a substrate and nanoweave frame; text, item icons, bars and graph are drawn in code |
 
 ## Replacing one
 
