@@ -805,6 +805,7 @@ LANG = {
     "jei.femtocraft.integration.risk": "Instability %s%%",
     "itemGroup.femtocraft": "Femtocraft",
     "jei.femtocraft.crushing": "Crushing",
+    "jei.femtocraft.bonus": "%s%% chance of one more",
     "jei.femtocraft.crystallizing": "Crystallizing",
     "jei.femtocraft.germination": "Germination",
     "jei.femtocraft.nanite_infusion": "Nanite Infusion",

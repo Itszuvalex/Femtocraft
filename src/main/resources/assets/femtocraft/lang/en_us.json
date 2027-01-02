@@ -469,6 +469,7 @@
   "item.femtocraft.solar_panel": "Solar Panel",
   "item.femtocraft.wrench": "Wrench",
   "itemGroup.femtocraft": "Femtocraft",
+  "jei.femtocraft.bonus": "%s%% chance of one more",
   "jei.femtocraft.conversion": "Nanite Touch",
   "jei.femtocraft.conversion.hint": "Sneak and touch: %s Archive nanites",
   "jei.femtocraft.count_range": "Yields %s-%s",

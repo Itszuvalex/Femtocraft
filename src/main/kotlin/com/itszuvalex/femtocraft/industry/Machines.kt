@@ -206,7 +206,8 @@ abstract class ItemProcessingMachineBlockEntity(type: BlockEntityType<*>, pos: B
 
     private var pending: ItemStack = ItemStack.EMPTY
 
-    protected abstract fun resultFor(stack: ItemStack): ItemStack
+    /** What one [stack] makes; may roll for a bonus, so ask once per job. */
+    abstract fun resultFor(stack: ItemStack): ItemStack
 
     override fun computeResult(stack: ItemStack): Boolean {
         pending = resultFor(stack).copy()
@@ -323,7 +324,9 @@ class DemolisherBlockEntity(pos: BlockPos, state: BlockState) : PoweredItemMachi
 
     override fun canInsertSlot(index: Int, stack: ItemStack): Boolean = index == 0 && hasRecipe(stack)
     override fun hasRecipe(stack: ItemStack): Boolean = DustRecipes.hasResult(stack)
-    override fun resultFor(stack: ItemStack): ItemStack = DustRecipes.result(stack)
+    override fun resultFor(stack: ItemStack): ItemStack = DustRecipes.result(stack).also {
+        if ((level?.random?.nextFloat() ?: 1f) < DustRecipes.bonusChance(stack)) it.grow(1)
+    }
 }
 
 class NanoFurnaceBlock(p: BlockBehaviour.Properties) : FemtoHorizontalEntityBlock<NanoFurnaceBlockEntity>(p, { IndustryContent.NANO_FURNACE_BE.get() })

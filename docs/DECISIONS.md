@@ -1242,5 +1242,6 @@ longer chain of materials, not a better machine (ore, 3 crystals, 3 dust, 3 ingo
 - Both say on screen what they wait for. An infuser needs Molecular Manipulation to be put down, a crystallizer Advanced Chemistry
   (`ResearchBlockItem`, as the arcing horn did); what stands keeps working.
 - Other mods' ores join with the tag `femtocraft:ore_crystals/<name>` (docs/COMPAT.md).
-- Open: the demolisher and the crystallizer take ore blocks only, as in v3, so mining without Silk Touch (raw iron) gets nothing out of them. Cores
-  made in the lattice pit, and the 4x chain with slurry, come later.
+- Raw ore goes in too, at two thirds of an ore block's yield, as in Mekanism, because Fortune multiplies it (maintainer, 2027-01-02): 2 crystals, or
+  1 dust and a 1 in 3 chance of another.
+- Open: cores made in the lattice pit, and the 4x chain with slurry, come later.

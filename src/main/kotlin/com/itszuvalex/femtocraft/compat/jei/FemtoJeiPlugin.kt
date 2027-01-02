@@ -121,13 +121,14 @@ private abstract class SimpleCategory<T : Any>(
 }
 
 private class CrushingCategory(gui: IGuiHelper) :
-    SimpleCategory<FemtoJeiPlugin.Crushing>(FemtoJeiPlugin.CRUSHING, "jei.femtocraft.crushing", gui, IndustryContent.DEMOLISHER.get(), 24) {
+    SimpleCategory<FemtoJeiPlugin.Crushing>(FemtoJeiPlugin.CRUSHING, "jei.femtocraft.crushing", gui, IndustryContent.DEMOLISHER.get(), 34) {
     override fun setRecipe(builder: IRecipeLayoutBuilder, recipe: FemtoJeiPlugin.Crushing, focuses: IFocusGroup) {
         builder.addInputSlot(INPUT_X, SLOT_Y).setStandardSlotBackground().add(recipe.input)
         builder.addOutputSlot(OUTPUT_X, SLOT_Y).setOutputSlotBackground().add(recipe.output)
     }
 
-    override fun text(recipe: FemtoJeiPlugin.Crushing): List<Component> = emptyList()
+    override fun text(recipe: FemtoJeiPlugin.Crushing): List<Component> =
+        DustRecipes.bonusChance(recipe.input).takeIf { it > 0 }?.let { listOf(Component.translatable("jei.femtocraft.bonus", Math.round(it * 100))) }.orEmpty()
 }
 
 private class CrystallizingCategory(gui: IGuiHelper) :

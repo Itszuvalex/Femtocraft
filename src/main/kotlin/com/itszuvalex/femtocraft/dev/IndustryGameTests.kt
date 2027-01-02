@@ -72,6 +72,7 @@ object IndustryGameTests {
         DevGameTests.test("crystallizer_grows_three_crystals_from_an_ore", 400, ::crystallizer)
         DevGameTests.test("crystallizer_takes_water_from_a_bucket", body = ::crystallizerBucket)
         DevGameTests.test("ores_of_both_sides_make_three_ingots", body = ::tripleOre)
+        DevGameTests.test("raw_ore_makes_two_thirds_of_an_ore", body = ::rawOre)
         DevGameTests.test("dust_recipes_use_ore_and_dust_tags", body = ::dustRecipeTags)
         DevGameTests.test("dust_recipes_list_for_recipe_viewers", body = ::dustRecipeList)
         DevGameTests.test("wired_conduit_charges_machine", body = ::wiredPower)
@@ -160,6 +161,19 @@ object IndustryGameTests {
             helper.assertValueEqual(crystals.count * dust.count * ingots.count, 3, "ingots of $ore")
         }
         helper.assertTrue(OreCrystals.result(ItemStack(Items.COBBLESTONE)).isEmpty, "cobblestone has none")
+        helper.succeed()
+    }
+
+    private fun rawOre(helper: GameTestHelper) {
+        for (raw in listOf(Items.RAW_IRON, Items.RAW_GOLD)) {
+            helper.assertValueEqual(OreCrystals.result(ItemStack(raw)).count, 2, "crystals from $raw")
+            helper.assertValueEqual(DustRecipes.result(ItemStack(raw)).count, 1, "dust from $raw")
+            helper.assertValueEqual(DustRecipes.bonusChance(ItemStack(raw)), DustRecipes.RAW_BONUS, "chance of another from $raw")
+        }
+        for (other in listOf(Items.IRON_ORE, IndustryContent.IRON_ORE_CRYSTAL.get(), Items.RAW_COPPER)) helper.assertValueEqual(DustRecipes.bonusChance(ItemStack(other)), 0f, "no bonus from $other")
+        val be = helper.place<DemolisherBlockEntity>(CENTER, IndustryContent.DEMOLISHER.get())
+        val counts = (1..300).map { be.resultFor(ItemStack(Items.RAW_IRON)).count }
+        helper.assertTrue(counts.toSet() == setOf(1, 2) && counts.sum() in 350..450, "about 400 dust from 300 raw iron, got ${counts.sum()}")
         helper.succeed()
     }
 

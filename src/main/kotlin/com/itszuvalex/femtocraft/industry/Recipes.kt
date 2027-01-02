@@ -33,9 +33,12 @@ object Smelting {
  * Ore and item to dust mappings, for the demolisher. Port of v3's `DustRecipeRegistry`, with the
  * ore dictionary replaced by item tags: an item in `c:ores/<x>` grinds into the first item of `c:dusts/<x>`
  * ([DEFAULT_DUST] of them, or an override such as six for redstone), and one in `femtocraft:ore_crystals/<x>` ([OreCrystals]) into one.
+ * One in `c:raw_materials/<x>` makes two thirds of what an ore block does, since Fortune gives more of them (DECISIONS D37): one, and another
+ * with a chance of [RAW_BONUS].
  */
 object DustRecipes {
     const val DEFAULT_DUST = 2
+    const val RAW_BONUS = 1f / 3
 
     private val itemOverrides = LinkedHashMap<Item, () -> ItemStack>()
     private val oreDustCounts = HashMap<String, Int>()
@@ -83,17 +86,22 @@ object DustRecipes {
         }
         for (tag in stack.tags().toList()) {
             val id = tag.location()
-            val crystal = id.namespace == Femtocraft.ID && id.path.startsWith(OreCrystals.CRYSTALS)
-            if (!crystal && (id.namespace != "c" || !id.path.startsWith(ORES))) continue
+            val single = id.namespace == Femtocraft.ID && id.path.startsWith(OreCrystals.CRYSTALS) || isRaw(id)
+            if (!single && (id.namespace != "c" || !id.path.startsWith(ORES))) continue
             val ore = id.path.substringAfter('/')
             val dustTag = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("c", "dusts/$ore"))
             val dust = BuiltInRegistries.ITEM.getTagOrEmpty(dustTag).firstOrNull() ?: continue
-            return ItemStack(dust, if (crystal) 1 else oreDustCounts[ore] ?: DEFAULT_DUST)
+            return ItemStack(dust, if (single) 1 else oreDustCounts[ore] ?: DEFAULT_DUST)
         }
         return ItemStack.EMPTY
     }
 
     fun hasResult(stack: ItemStack): Boolean = !result(stack).isEmpty
+
+    /** The chance of one more than [result]. */
+    fun bonusChance(stack: ItemStack): Float = if (stack.tags().anyMatch { isRaw(it.location()) } && hasResult(stack)) RAW_BONUS else 0f
+
+    private fun isRaw(tag: Identifier) = tag.namespace == "c" && tag.path.startsWith(OreCrystals.RAW)
 
     /**
      * Every registered item that grinds into something, with its result, for recipe viewers. Power crystals are left

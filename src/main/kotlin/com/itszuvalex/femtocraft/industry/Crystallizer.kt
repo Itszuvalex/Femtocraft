@@ -38,10 +38,13 @@ import net.neoforged.neoforge.transfer.fluid.FluidUtil
 /**
  * Ore crystals, the step that makes three ingots of an ore (DECISIONS D37): an item in `c:ores/<x>` grows into [YIELD] of the
  * first item of `femtocraft:ore_crystals/<x>`, which the demolisher grinds into one `c:dusts/<x>` each ([DustRecipes]).
+ * Raw ore (`c:raw_materials/<x>`) makes [RAW_YIELD], two thirds as much, since Fortune gives more of it.
  */
 object OreCrystals {
     // AI-DESIGN: crystallizer
     const val YIELD = 3
+    const val RAW_YIELD = 2
+    const val RAW = "raw_materials/"
     const val CRYSTALS = "ore_crystals/"
     private const val ORES = "ores/"
 
@@ -49,10 +52,11 @@ object OreCrystals {
         if (stack.isEmpty) return ItemStack.EMPTY
         for (tag in stack.tags().toList()) {
             val id = tag.location()
-            if (id.namespace != "c" || !id.path.startsWith(ORES)) continue
-            val crystals = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(Femtocraft.ID, CRYSTALS + id.path.removePrefix(ORES)))
+            val raw = id.path.startsWith(RAW)
+            if (id.namespace != "c" || !raw && !id.path.startsWith(ORES)) continue
+            val crystals = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(Femtocraft.ID, CRYSTALS + id.path.substringAfter('/')))
             val crystal = BuiltInRegistries.ITEM.getTagOrEmpty(crystals).firstOrNull() ?: continue
-            return ItemStack(crystal, YIELD)
+            return ItemStack(crystal, if (raw) RAW_YIELD else YIELD)
         }
         return ItemStack.EMPTY
     }
