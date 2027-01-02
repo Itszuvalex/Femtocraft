@@ -1,0 +1,9 @@
+{
+  "values": {
+    "minecraft:iron_ore": 5,
+    "minecraft:deepslate_iron_ore": 5,
+    "minecraft:iron_block": 45,
+    "minecraft:raw_iron_block": 45,
+    "minecraft:lodestone": 50
+  }
+}

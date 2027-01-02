@@ -26,6 +26,11 @@ object ObjParts {
     const val NANO_CUBE_MIDDLE = 13
     fun nanoCubeLights(cell: Int) = "nano_cube_lights_$cell"
 
+    /** The alpha's generators' (DECISIONS D43); the magnetohydrodynamic one's as the Nano Cube's. */
+    const val INDUCTION_GENERATOR_LIGHTS = "magnetic_induction_generator_lights"
+    fun mhdLights(cell: Int) = "mhd_generator_lights_$cell"
+    fun steamLights(facing: net.minecraft.core.Direction, lit: Boolean) = "steam_generator_${if (lit) "lit_" else ""}lights_${facing.serializedName}"
+
     /** The gates' moving parts (PowerGates.kt): one of the square rings each draws several of. */
     const val PEDESTAL_RING = "power_pedestal_ring"
     const val SINK_RING = "power_sink_ring"
@@ -48,7 +53,8 @@ object ObjParts {
     fun frame(group: String) = "frame_${group.lowercase()}"
 
     val NAMES: List<String> = listOf(MOUNT_CRYSTAL, MOUNT_BOTTOM_GRIP, MOUNT_TOP_GRIP, PEDESTAL_RING, SINK_RING) + LIGHT_FACINGS.map { "machine_lights_$it" } +
-        MICRO_CUBE_LIGHTS + ORBITAL_EQUALIZER_LIGHTS + (0..26).filter { it != NANO_CUBE_MIDDLE }.map(::nanoCubeLights) +
+        MICRO_CUBE_LIGHTS + ORBITAL_EQUALIZER_LIGHTS + (0..26).filter { it != NANO_CUBE_MIDDLE }.flatMap { listOf(nanoCubeLights(it), mhdLights(it)) } +
+        INDUCTION_GENERATOR_LIGHTS + LIGHT_FACINGS.flatMap { listOf("steam_generator_lights_$it", "steam_generator_lit_lights_$it") } +
         (1..3).map(::sprinkler) + (1..10).map(::clusterCrystal) + FRAME_GROUPS.map(::frame)
 
     private val keys = NAMES.associateWith { name -> StandaloneModelKey<BlockStateModelPart> { "${Femtocraft.ID}:part/$name" } }

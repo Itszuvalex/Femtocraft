@@ -35,7 +35,7 @@ object Femtocraft {
         // Content objects register into FemtoRegistries (and register their modules) when initialized.
         FemtoSounds.init()
         com.itszuvalex.femtocraft.core.FemtoParticles.init()
-        PowerContent.init()
+        PowerContent.init(MOD_BUS)
         IndustryContent.init(MOD_BUS)
         // Multiblock shapes must be registered before any world loads.
         com.itszuvalex.femtocraft.industry.FrameMultiblocks.init()

@@ -20,6 +20,7 @@ import com.itszuvalex.itszulib.api.multiblock.MultiblockManager
 import com.itszuvalex.itszulib.api.multiblock.MultiblockRoleRef
 import com.itszuvalex.itszulib.api.multiblock.MultiblockShape
 import net.minecraft.resources.Identifier
+import com.itszuvalex.femtocraft.power.MhdGeneratorState
 import com.itszuvalex.femtocraft.power.NanoCubeState
 import com.itszuvalex.femtocraft.power.PowerContent
 import com.itszuvalex.itszulib.api.storage.DynamicIItemStorage
@@ -223,6 +224,12 @@ object FrameMultiblocks {
     val NANO_CUBE = register(FrameMultiblock("nano_cube", setOf(BASIC), Triple(3, 3, 3),
         { listOf(ItemStack(PowerContent.MICRO_CUBE.get(), 8), ItemStack(IndustryContent.PHASEMETAL_INGOT_ACTIVATED.get(), 8), ItemStack(IndustryContent.ENERGY_REGULATOR.get(), 4)) },
         { PowerContent.NANO_CUBE.get() }, ::NanoCubeState, { PowerContent.NANO_CUBE_ITEM.get() }))
+
+    /** The alpha's large generator (DECISIONS D43), around the magnets of four smaller ones. */
+    @JvmField
+    val MHD_GENERATOR = register(FrameMultiblock("mhd_generator", setOf(BASIC), Triple(3, 3, 3),
+        { listOf(ItemStack(PowerContent.INDUCTION_GENERATOR.get(), 4), ItemStack(IndustryContent.RIFTIRON_INGOT_ACTIVATED.get(), 16), ItemStack(IndustryContent.ENERGY_REGULATOR.get(), 4)) },
+        { PowerContent.MHD_GENERATOR.get() }, ::MhdGeneratorState, { PowerContent.MHD_GENERATOR_ITEM.get() }))
 
     fun register(multi: FrameMultiblock): FrameMultiblock = multi.also { all += it }
 

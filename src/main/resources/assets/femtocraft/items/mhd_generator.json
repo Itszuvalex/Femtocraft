@@ -1,0 +1,12 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "femtocraft:block/mhd_generator",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -14499034
+      }
+    ]
+  }
+}

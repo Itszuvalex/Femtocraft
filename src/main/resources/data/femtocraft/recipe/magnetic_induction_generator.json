@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SRS",
+    "CLC",
+    "SRS"
+  ],
+  "key": {
+    "S": "femtocraft:nanoweave_sheet",
+    "R": "femtocraft:energy_regulator",
+    "C": "minecraft:copper_ingot",
+    "L": "minecraft:lodestone"
+  },
+  "result": {
+    "id": "femtocraft:magnetic_induction_generator",
+    "count": 1
+  }
+}

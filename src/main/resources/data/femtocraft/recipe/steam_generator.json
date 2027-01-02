@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SWS",
+    "CFC",
+    "SRS"
+  ],
+  "key": {
+    "S": "femtocraft:nanoweave_sheet",
+    "W": "minecraft:cauldron",
+    "C": "femtocraft:basic_circuit",
+    "R": "femtocraft:energy_regulator",
+    "F": "minecraft:furnace"
+  },
+  "result": {
+    "id": "femtocraft:steam_generator",
+    "count": 1
+  }
+}

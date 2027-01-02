@@ -118,6 +118,12 @@ object VaultGameTests {
         Packable("nano cube", FrameMultiblocks.NANO_CUBE) { helper ->
             helper.getBlockEntity(AT, com.itszuvalex.femtocraft.power.NanoCubeBlockEntity::class.java).battery.setStorage(1_234_567.0)
         },
+        Packable("magnetohydrodynamic generator", FrameMultiblocks.MHD_GENERATOR) { helper ->
+            helper.getBlockEntity(AT, com.itszuvalex.femtocraft.power.MhdGeneratorBlockEntity::class.java).let {
+                it.battery.setStorage(200_000.0)
+                it.storage.insert(0, IItemStack.of(ItemStack(IndustryContent.COAL_DUST.get(), 9)))
+            }
+        },
     )
 
     private fun homeState(helper: GameTestHelper): PackedState =

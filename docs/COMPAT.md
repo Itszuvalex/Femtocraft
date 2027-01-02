@@ -63,6 +63,18 @@ The demolisher grinds an item in `c:ores/<name>` into two of the first item in `
 the item tag `femtocraft:ore_crystals/<name>`: the crystallizer grows three of it from an ore, and the demolisher grinds each into one dust.
 Raw ore in `c:raw_materials/<name>` works in both, for two thirds as much.
 
+## Coal and magnets for generators
+
+- Steam generators burn whatever a furnace does, so other mods' fuels work already. Those in the item tag `femtocraft:hot_fuels` (coal, its block and
+  `c:dusts/coal`) give half again as much power.
+- The Magnetohydrodynamic Generator burns what is in `femtocraft:plasma_fuels`, which holds `c:dusts/coal`.
+- The Magnetic Induction Generator reads how strong a magnet a block is from the block data map `femtocraft:magnet`
+  (`data/femtocraft/data_maps/block/magnet.json`; iron ore is 5, an iron block 45):
+
+```json
+{ "values": { "othermod:steel_block": 60, "#c:storage_blocks/nickel": 30 } }
+```
+
 ## Nanite arts
 
 Four more folders of JSON files, in the format of Femtocraft's own (`data/femtocraft/femtocraft/...`):

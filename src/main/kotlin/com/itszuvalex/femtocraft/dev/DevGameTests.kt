@@ -51,6 +51,7 @@ object DevGameTests {
         PowerGameTests.register()
         PowerCubeGameTests.register()
         PowerGateGameTests.register()
+        GeneratorGameTests.register()
         OrbitalEqualizerGameTests.register()
         IndustryGameTests.register()
         NaniteGameTests.register()

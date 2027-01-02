@@ -36,7 +36,9 @@
     "femtocraft:lattice_head",
     "femtocraft:lattice_pit",
     "femtocraft:lattice_pump",
+    "femtocraft:magnetic_induction_generator",
     "femtocraft:mainframe",
+    "femtocraft:mhd_generator",
     "femtocraft:micro_cube",
     "femtocraft:microstructure_drawers",
     "femtocraft:nanite_extractor",
@@ -56,6 +58,7 @@
     "femtocraft:redstonereplacement",
     "femtocraft:refined_substrate",
     "femtocraft:riftiron",
+    "femtocraft:steam_generator",
     "femtocraft:substrate",
     "femtocraft:wary_lantern"
   ]

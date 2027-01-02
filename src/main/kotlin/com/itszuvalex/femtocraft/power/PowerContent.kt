@@ -2,6 +2,7 @@ package com.itszuvalex.femtocraft.power
 
 import com.itszuvalex.femtocraft.FemtoRegistries
 import com.itszuvalex.femtocraft.core.FemtoBlockEntity
+import com.itszuvalex.femtocraft.core.ResearchBlockItem
 import com.itszuvalex.femtocraft.industry.FrameMultiblocks
 import com.itszuvalex.femtocraft.industry.PackedMultiblockItem
 import com.itszuvalex.itszulib.core.ContentBlockItem
@@ -155,7 +156,42 @@ object PowerContent {
     @JvmField
     val ORBITAL_EQUALIZER_MENU = R.blockMenu<OrbitalEqualizerBlockEntity, OrbitalEqualizerMenu>("orbital_equalizer", ::OrbitalEqualizerMenu)
 
-    fun init() {
+    // The alpha's generators (DECISIONS D43).
+    @JvmField
+    val STEAM_GENERATOR = blockWithItem("steam_generator", ::SteamGeneratorBlock) { p ->
+        machine(p).noOcclusion().lightLevel { if (it.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT)) 10 else 0 }
+    }
+
+    @JvmField
+    val MHD_GENERATOR = R.BLOCKS.registerBlock("mhd_generator", ::MhdGeneratorBlock, UnaryOperator { machine(it).noOcclusion() })
+
+    @JvmField
+    val MHD_GENERATOR_ITEM: DeferredItem<PackedMultiblockItem> = R.ITEMS.registerItem("mhd_generator", { PackedMultiblockItem({ FrameMultiblocks.MHD_GENERATOR }, it) }, UnaryOperator { it.stacksTo(16) })
+
+    @JvmField
+    val INDUCTION_GENERATOR = R.BLOCKS.registerBlock("magnetic_induction_generator", ::InductionGeneratorBlock, UnaryOperator { machine(it).noOcclusion() })
+        .also { b -> R.ITEMS.registerItem("magnetic_induction_generator", { ResearchBlockItem(b.get(), it.useBlockDescriptionPrefix(), InductionGeneratorBlockEntity.TECHNOLOGY) }) }
+
+    @JvmField
+    val STEAM_GENERATOR_BE = R.blockEntity("steam_generator", ::SteamGeneratorBlockEntity, STEAM_GENERATOR::get)
+
+    @JvmField
+    val MHD_GENERATOR_BE = R.blockEntity("mhd_generator", ::MhdGeneratorBlockEntity, MHD_GENERATOR::get)
+
+    @JvmField
+    val INDUCTION_GENERATOR_BE = R.blockEntity("magnetic_induction_generator", ::InductionGeneratorBlockEntity, INDUCTION_GENERATOR::get)
+
+    @JvmField
+    val STEAM_GENERATOR_MENU = R.blockMenu<SteamGeneratorBlockEntity, SteamGeneratorMenu>("steam_generator", ::SteamGeneratorMenu)
+
+    @JvmField
+    val MHD_GENERATOR_MENU = R.blockMenu<MhdGeneratorBlockEntity, MhdGeneratorMenu>("mhd_generator", ::MhdGeneratorMenu)
+
+    @JvmField
+    val INDUCTION_GENERATOR_MENU = R.blockMenu<InductionGeneratorBlockEntity, InductionGeneratorMenu>("magnetic_induction_generator", ::InductionGeneratorMenu)
+
+    fun init(modBus: net.neoforged.bus.api.IEventBus) {
+        Magnets.register(modBus)
         PowerModules.init()
         PowerCrystals.COMPONENT
     }

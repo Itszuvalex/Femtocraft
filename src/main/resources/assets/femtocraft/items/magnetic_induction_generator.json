@@ -1,0 +1,12 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "femtocraft:block/magnetic_induction_generator_item",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -16121651
+      }
+    ]
+  }
+}

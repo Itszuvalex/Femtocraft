@@ -64,6 +64,8 @@ and with the 1.7.10 alpha's repository (`Itszuvalex/Femtocraft-alpha-1`):
   pictures cut from v3's six-sided ones, by `tools/gen_obj.py`), `particle/*.png` (slices of v3's
   sheet) and `models/block/obj/*.obj` (v3's models, converted by `tools/gen_obj.py`; but the hive's core, the chamber and the mount above),
   `block/orbital_equalizer*.png` (the alpha's, split into base and light),
+  `block/steam_generator*.png`, `block/mhd_generator_*.png` and `block/magnetic_induction_generator*.png` (the alpha's in `art/generators`, split the
+  same way; the steam generator's front is the alpha's Micro Furnace's), `item/dust_coal.png` (v3's iron dust in coal's greys),
   `block/obj/power_sink*.png` and `block/obj/power_pedestal.png` (v3's, their guide lines and holes filled, the sink's lights in grey).
 - **Looks written as code or JSON** rather than art files: screen layouts and theme colours, the box models, and effects
   drawn by renderers.
