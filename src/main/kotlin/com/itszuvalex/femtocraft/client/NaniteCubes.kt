@@ -2,13 +2,14 @@ package com.itszuvalex.femtocraft.client
 
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer
+import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.client.renderer.texture.TextureAtlasSprite
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.resources.Identifier
 import net.minecraft.world.phys.Vec3
 
-/** Draws what a vessel holds as small glowing cubes (DECISIONS D38). Sizes are in pixels, a sixteenth of a block. */
+/** Draws what vessels and drawers hold as small glowing cubes (DECISIONS D38). Sizes are in pixels, a sixteenth of a block. */
 object NaniteCubes {
     @JvmField
     val SPRITE: Identifier = Identifier.withDefaultNamespace("block/white_concrete")
@@ -53,5 +54,71 @@ object NaniteCubes {
         }
         // Dark behind the gaps between them.
         if (full > 0) for (face in sides) box(3.6f, FLOOR, 3.6f, 8.8f, full * STEP - .6f, .3f, face)
+    }
+
+    /** A picture of eight by eight cubes, for where there are too many to draw each. */
+    @JvmField
+    val PACKED: Identifier = Identifier.fromNamespaceAndPath("femtocraft", "block/microstructure_cubes")
+
+    /** Cubes side by side in a drawer's slot; two rows of them make a layer. */
+    private const val ROW = 8
+    private const val SLOT = 6.5f
+    private const val CUBE = SLOT / ROW
+    private const val FRONT = 14.9f
+
+    /**
+     * [amount] cubes in layers of [LAYER] on the shelf of a drawer's slot, which starts at ([x], [y]) with the front to the south, only their
+     * [sides]; none leaves a film. Whole rows are one piece each, showing [packed] ([PACKED]): a wall of drawers holds thousands.
+     */
+    fun shelf(pose: PoseStack.Pose, buffer: VertexConsumer, packed: TextureAtlasSprite, color: Int, x: Float, y: Float, amount: Int, sides: List<Direction>) {
+        val tint = color or (0xFF shl 24)
+        fun corner(dx: Float, dy: Float, back: Float, u: Float, v: Float, face: Direction) {
+            buffer.addVertex(pose, (x + dx * CUBE) / 16, (y + dy * CUBE) / 16, (FRONT - back * CUBE) / 16).setColor(tint).setUv(packed.getU(u / ROW), packed.getV(1 - v / ROW))
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(pose, face.stepX.toFloat(), face.stepY.toFloat(), face.stepZ.toFloat())
+        }
+        // All in cubes, from the left, the bottom and the front.
+        fun front(width: Float, from: Float, to: Float) {
+            corner(0f, from, 0f, 0f, from, Direction.SOUTH)
+            corner(width, from, 0f, width, from, Direction.SOUTH)
+            corner(width, to, 0f, width, to, Direction.SOUTH)
+            corner(0f, to, 0f, 0f, to, Direction.SOUTH)
+        }
+        fun top(from: Float, to: Float, row: Float, height: Float) {
+            if (from >= to) return
+            corner(from, height, row, from, row, Direction.UP)
+            corner(to, height, row, to, row, Direction.UP)
+            corner(to, height, row + 1, to, row + 1, Direction.UP)
+            corner(from, height, row + 1, from, row + 1, Direction.UP)
+        }
+        fun side(face: Direction, at: Float, row: Float, deep: Float, from: Float, to: Float) {
+            if (from >= to) return
+            val (near, far) = if (face == Direction.EAST) row to row + deep else row + deep to row
+            corner(at, from, near, near, from, face)
+            corner(at, from, far, far, from, face)
+            corner(at, to, far, far, to, face)
+            corner(at, to, near, near, to, face)
+        }
+        val wide = ROW.toFloat()
+        if (Direction.SOUTH !in sides) return
+        if (amount <= 0) return front(wide, 0f, .2f)
+        val layers = (amount / LAYER).toFloat()
+        // How many of the unfinished layer are in the front row, which fills first, and how many behind it.
+        val first = (amount % LAYER).coerceAtMost(ROW).toFloat()
+        val second = (amount % LAYER - ROW).coerceAtLeast(0).toFloat()
+        if (layers > 0) front(wide, 0f, layers)
+        if (first > 0) front(first, layers, layers + 1)
+        if (Direction.UP in sides) for ((row, n) in listOf(0f to first, 1f to second)) {
+            top(0f, n, row, layers + 1)
+            if (layers > 0) top(n, wide, row, layers)
+        }
+        if (Direction.WEST in sides) {
+            side(Direction.WEST, 0f, 0f, 2f, 0f, layers)
+            if (first > 0) side(Direction.WEST, 0f, 0f, if (second > 0) 2f else 1f, layers, layers + 1)
+        }
+        if (Direction.EAST in sides) {
+            side(Direction.EAST, wide, 0f, 2f, 0f, layers)
+            if (first > 0) side(Direction.EAST, first, 0f, 1f, layers, layers + 1)
+            if (second > 0) side(Direction.EAST, second, 1f, 1f, layers, layers + 1)
+        }
     }
 }

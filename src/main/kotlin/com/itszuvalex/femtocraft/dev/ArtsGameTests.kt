@@ -213,19 +213,35 @@ object ArtsGameTests {
         learn(helper, team, "growth/wheat", "growth/logs")
         lay(plate, player, Items.COBBLESTONE)
         helper.assertTrue(plate.held().isEmpty && player.mainHandItem.count == 1, "nor what nothing is known about")
-        lay(plate, player, Items.WHEAT, 2)
-        helper.assertTrue(plate.held().count == 2 && player.mainHandItem.isEmpty, "the rest is, all of it")
-        lay(plate, player, Items.OAK_LOG)
-        helper.assertTrue(plate.held().`is`(Items.WHEAT) && player.mainHandItem.count == 1, "one kind at a time")
-        work(helper, plate, 40)
-        helper.assertTrue(plate.held().count == 1, "one at a time")
-        work(helper, plate, 40)
-        helper.assertTrue(plate.held().isEmpty, "then the other")
+        repeat(2) {
+            lay(plate, player, Items.WHEAT, 5)
+            helper.assertTrue(plate.held().count == 1 && player.mainHandItem.count == 4, "a single one is")
+            plate.put(player, player.mainHandItem, InteractionHand.MAIN_HAND)
+            helper.assertTrue(plate.held().count == 1 && player.mainHandItem.count == 4, "no second one waits on it")
+            work(helper, plate, 40)
+            helper.assertTrue(plate.held().isEmpty, "gone")
+        }
         helper.assertValueEqual(plate.tank.contents(), mapOf(id("fibre_scaffold") to 2, id("gel_matrix") to 2), "what they leave")
         helper.assertValueEqual(before - NaniteHost.archiveNanites(player), 1, "one of the host's nanites did both")
-        lay(plate, player, Items.OAK_LOG, 3)
+        lay(plate, player, Items.OAK_LOG)
+        work(helper, plate, 10)
+        val pipe = helper.level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, plate.blockPos, net.minecraft.core.Direction.UP)!!
         plate.onUse(player)
-        helper.assertTrue(plate.held().isEmpty && player.inventory.countItem(Items.OAK_LOG) == 3, "an empty hand takes it back")
+        helper.assertTrue(plate.held().`is`(Items.OAK_LOG) && player.inventory.countItem(Items.OAK_LOG) == 0, "an empty hand does not get it back")
+        net.neoforged.neoforge.transfer.transaction.Transaction.openRoot().use { tx ->
+            val log = net.neoforged.neoforge.transfer.item.ItemResource.of(Items.OAK_LOG)
+            helper.assertTrue(pipe.extract(0, log, 1, tx) == 0 && pipe.insert(0, log, 1, tx) == 0, "nor does a pipe, or add to it")
+        }
+        helper.assertTrue(plate.held().count == 1, "it is still there")
+        helper.setBlock(AT, net.minecraft.world.level.block.Blocks.AIR)
+        helper.assertItemEntityNotPresent(Items.OAK_LOG)
+        val next = plate(helper, player)
+        net.neoforged.neoforge.transfer.transaction.Transaction.openRoot().use { tx ->
+            val handler = helper.level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, next.blockPos, net.minecraft.core.Direction.UP)!!
+            helper.assertValueEqual(handler.insert(0, net.neoforged.neoforge.transfer.item.ItemResource.of(Items.OAK_LOG), 5, tx), 1, "a pipe puts on one")
+            tx.commit()
+        }
+        helper.assertValueEqual(next.held().count, 1, "on it")
         leave(helper, player)
         helper.succeed()
     }
@@ -270,17 +286,20 @@ object ArtsGameTests {
         val plate = plate(helper, player)
         learn(helper, team, "growth/logs")
         NaniteHost.draw(player, 100)
-        lay(plate, player, Items.OAK_LOG, 64)
+        lay(plate, player, Items.OAK_LOG)
         work(helper, plate, 100)
-        helper.assertTrue(plate.held().count == 64, "nothing happens without nanites")
+        helper.assertTrue(plate.held().count == 1, "nothing happens without nanites")
         helper.assertValueEqual(plate.status, PlateStatus.NO_NANITES, "status")
         plate.nanites.fill(NaniteStack("Growth", 10), true)
         work(helper, plate, 40)
-        helper.assertValueEqual(plate.held().count, 63, "a hive's nanites do")
-        work(helper, plate, 40 * 40)
+        helper.assertTrue(plate.held().isEmpty, "a hive's nanites do")
+        repeat(16) {
+            lay(plate, player, Items.OAK_LOG)
+            work(helper, plate, 40)
+        }
         helper.assertValueEqual(plate.tank.amount, DismantlingPlateBlockEntity.CAPACITY, "it fills up")
         helper.assertValueEqual(plate.status, PlateStatus.FULL, "status")
-        helper.assertValueEqual(plate.held().count, 48, "and then leaves the rest alone")
+        helper.assertValueEqual(plate.held().count, 1, "and then leaves the rest alone")
         leave(helper, player)
         helper.succeed()
     }
@@ -293,8 +312,9 @@ object ArtsGameTests {
         val stone = drop(helper, Items.COBBLESTONE)
         helper.assertTrue(plate.slot.insert(0, IItemStack.of(ItemStack(Items.WHEAT))).stackSize() == 1, "pipes cannot put on what is not known")
         helper.runAfterDelay(20) {
-            helper.assertTrue(!log.isAlive && plate.held().`is`(Items.OAK_LOG) && plate.held().count in 4..5, "known things are taken: ${plate.held()}")
+            helper.assertTrue(log.item.count == 4 && plate.held().`is`(Items.OAK_LOG) && plate.held().count == 1, "one known thing is taken: ${plate.held()}")
             helper.assertTrue(stone.isAlive, "others lie there")
+            helper.assertTrue(!log.boundingBox.intersects(net.minecraft.world.phys.AABB(plate.blockPos)), "the rest slides off")
             leave(helper, player)
             helper.succeed()
         }

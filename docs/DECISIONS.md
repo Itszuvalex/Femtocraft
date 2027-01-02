@@ -1253,7 +1253,9 @@ different name/approach/way of interaciton". From drafts seen moving in game, th
 between claws, and a well) and the lattice for vessels.
 
 - **Dismantling Plate** (`arts/DismantlingPlate.kt`), instead of the Nanite Basin: a low plate. A thing put on it by hand, dropped there or piped in
-  hovers over it while nanites eat it from below. An empty hand takes back what is left. It holds one stack, and only what the team has discovered.
+  hovers over it while nanites eat it from below. It holds "only a single item at a time, so you can't queue a whole bunch", and using it
+  "shouldn't remove its contents, since it's actively being destroyed" (maintainer, 2027-01-02): neither do pipes, and breaking the plate loses what
+  was begun on. What is dropped on a busy plate slides off. It takes only what the team has discovered.
   Creatures that step on it are taken apart, or are put there on a lead; players and anyone's animals are safe, as before.
 - What is drawn (`client/Dismantling.kt`) is the real thing: a block as 8 x 8 x 8 cubes with their bits of its texture, an item as the pixels of its
   picture. Things with a model of another shape show as a cube of their texture; nothing that can be taken apart has one yet. All of it follows
@@ -1261,5 +1263,9 @@ between claws, and a well) and the lattice for vessels.
   16 blocks on the cubes are larger. On the slow cloud machine of D35, without a graphics card, 100 plates at work add 7 ms to a frame, 200
   half-full vessels 5 ms (8 ms before those two), and 100 plates 0.02 ms to a tick.
 - **Microstructure Vessel**: an open frame with one cube for each microstructure in it (`client/NaniteCubes.kt`), still with its screens.
+- **Microstructure Drawers**: each slot is a shelf with a cube for each one on it, over the screen that names them, like the vessel, instead of a
+  liquid behind the text. A wall holds thousands, so whole rows are one piece with a picture of cubes (`NaniteCubes.shelf`): a wall of 200 close by
+  costs what the liquid did (17 ms on that machine, nearly all of it icons and numbers, which now show from 14 blocks instead of 24); single
+  cubes cost twice that.
 - Basins in older worlds become plates (registry aliases). The recipe no longer takes a cauldron; the touch conversion still does.
 - Kept for later: the cartridge draft, a sealed vessel that stacks, as what logistics conduits could plug into (proposed).

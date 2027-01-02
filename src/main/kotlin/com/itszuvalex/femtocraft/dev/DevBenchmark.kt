@@ -268,6 +268,10 @@ object DevBenchmark {
         Section("2 lattice pits", ::pits),
         Section("100 dismantling plates at work") { level, at -> plates(level, at, true) },
         Section("200 vessels, half full") { level, at -> plates(level, at, false) },
+        Section("200 drawers, half full") { level, at ->
+            for (i in 0 until 200) level.place<com.itszuvalex.femtocraft.arts.DrawersBlockEntity>(at.offset(i % 20, i / 20, 0), ArtsContent.DRAWERS.get())
+                .tanks.forEach { it.fill(com.itszuvalex.femtocraft.industry.CrystallizerBlockEntity.TAILINGS, 40) }
+        },
     )
 
     /** Plates with more than enough to do, or vessels (D38). */

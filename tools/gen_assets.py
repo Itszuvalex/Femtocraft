@@ -94,6 +94,16 @@ CHIP_NODES = {"item": "itemlogisticsitemchipbasic", "fluid": "itemlogisticsfluid
 CHIP_BODY = (4, 5, 12, 11)  # x0, y0, x1, y1 of the chip in its item texture
 
 
+def packed_cubes():
+    """Eight by eight small cubes in grey, side by side with dark gaps: what drawers' slots show, tinted (client/NaniteCubes.shelf)."""
+    def pixel(x, y):
+        if x % 8 == 7 or y % 8 == 7:
+            return (40, 40, 40, 255)
+        shade = 180 + (x // 8 * 37 + y // 8 * 61 + x // 8 * (y // 8) * 23) % 60 + (15 if y % 8 == 0 else 0)
+        return (shade, shade, shade, 255)
+    write_png(os.path.join(ASSETS, "textures", "block", "microstructure_cubes.png"), [[pixel(x, y) for x in range(64)] for y in range(64)])
+
+
 def chip_nodes():
     for kind, item in CHIP_NODES.items():
         src = read_png(os.path.join(ASSETS, "textures", "item", f"{item}.png"))
@@ -346,13 +356,14 @@ BLOCKS = {
         ([2, 0, 2, 14, 4, 14], {"up": "top", "*": "base"}), *[(box, {"*": "side"}) for part in ([2, 4, 2, 3, 15.6, 3], [3, 14.6, 2, 13, 15.6, 3]) for box in around(part)],
         # A screen on each side (ArtsRenderers.VesselRenderer writes on them).
         *[(box, {"*": "screen"}) for box in around([4.5, .3, 1.9, 11.5, 3.7, 2])]]), "self", None),
-    # Front to the north: rails around four dark slots (ArtsRenderers.DrawersRenderer fills them). An edge has a trim, or half a
+    # Front to the north: rails around four dark slots, each a screen with a shelf over it (ArtsRenderers.DrawersRenderer fills them). An edge has a trim, or half a
     # rail where it runs on into other drawers (blockstate joined_<edge>; left and right as seen from the front).
     "microstructure_drawers": ("Microstructure Drawers", ("drawers", {"side": tex("blocknanoweave"), "trim": tex("substrate"), "screen": "minecraft:block/black_concrete"}, {
-        "body": [([0, 0, 2, 16, 16, 16], {"*": "side"}), ([.5, .5, 1.9, 15.5, 15.5, 2], {"*": "screen"}),
-                 ([7.5, .5, 0, 8.5, 15.5, 2], {"*": "side"}), *[([x, 7.5, 0, x + 7, 8.5, 2], {"*": "side"}) for x in (.5, 8.5)]],
+        "body": [([0, 0, 4, 16, 16, 16], {"*": "side"}), ([.5, .5, 3.9, 15.5, 15.5, 4], {"*": "screen"}),
+                 *[([x, y, .9, x + 7, top, 4], {"*": "screen", "up": "side"}) for x in (.5, 8.5) for y, top in ((.5, 3.8), (8.5, 11.3))],
+                 ([7.5, .5, 0, 8.5, 15.5, 4], {"*": "side"}), *[([x, 7.5, 0, x + 7, 8.5, 4], {"*": "side"}) for x in (.5, 8.5)]],
         **{f"{edge}{part}": [(box, {"*": slot})] for part, slot, w, z in (("", "trim", 1, -.4), ("_joined", "side", .5, 0)) for edge, box in {
-            "up": [0, 16 - w, z, 16, 16, 2], "down": [0, 0, z, 16, w, 2], "left": [16 - w, 0, z, 16, 16, 2], "right": [0, 0, z, w, 16, 2]}.items()}}), "self", "pickaxe"),
+            "up": [0, 16 - w, z, 16, 16, 4], "down": [0, 0, z, 16, w, 4], "left": [16 - w, 0, z, 16, 16, 4], "right": [0, 0, z, w, 16, 4]}.items()}}), "self", "pickaxe"),
     "drawer_port": ("Drawer Port", ("boxes", {"side": tex("blocknanoweave"), "trim": tex("substrate"), "gem": "minecraft:block/amethyst_block"}, [
         ([0, 0, 0, 16, 16, 16], {"*": "side"}),
         ([4, 4, -.4, 12, 12, 16.4], {"*": "trim"}), ([-.4, 4, 4, 16.4, 12, 12], {"*": "trim"}), ([4, -.4, 4, 12, 16.4, 12], {"*": "trim"}),
@@ -2292,6 +2303,7 @@ def main():
     hives(lang)
     arts(lang)
     chip_nodes()
+    packed_cubes()
     item_glyphs()
     ore_crystal_textures()
     machine_lights_textures()

@@ -15,6 +15,7 @@ files differ.
 | `block/crystal_focusing_chamber.png` | Crystal Focusing Chamber (every face) | Flat purple square with a darker border |
 | `block/crystallizer_front.png` | Crystallizer front | Glyph: crystals in a tank |
 | `block/mainframe_front.png` | Mainframe front | Glyph: a server rack |
+| `block/microstructure_cubes.png` | What is on the shelves of Microstructure Drawers, tinted | Grey cubes side by side, eight by eight |
 | `item/capillary_bucket.png` | Capillary Bucket | Glyph: a bucket with red channels |
 | `item/cutting_edge.png` | Cutting Edge | Glyph: a dark pickaxe with a lit edge |
 | `item/codex.png` | Archive Codex | Flat dark blue square with a cyan border |

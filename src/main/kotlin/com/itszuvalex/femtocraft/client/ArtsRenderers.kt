@@ -53,28 +53,8 @@ object ArtsRenderers {
         event.registerBlockEntityRenderer(ArtsContent.PIT_BE.get()) { WorldPit.Renderer(it) }
     }
 
-    private val WATER = Identifier.withDefaultNamespace("block/water_still")
-
     // Looked up each frame, so a resource reload's new atlas is used.
-    private fun sprite(id: Identifier = WATER): TextureAtlasSprite = Minecraft.getInstance().atlasManager.getAtlasOrThrow(AtlasIds.BLOCKS).getSprite(id)
-
-    /** A box of tinted liquid; [color] is ARGB. */
-    open class CloudState : BlockEntityRenderState() {
-        var sprite: TextureAtlasSprite? = null
-        var box: AABB? = null
-        var color = 0
-        var faces: Set<Direction> = emptySet()
-        var light = 0
-    }
-
-    private fun submitCloud(state: CloudState, poseStack: PoseStack, collector: SubmitNodeCollector) {
-        val sprite = state.sprite ?: return
-        val box = state.box ?: return
-        collector.submitCustomGeometry(poseStack, RenderTypes.translucentMovingBlock()) { pose, buffer ->
-            FemtoRenderers.Boxes.box(pose, buffer, sprite, box.minX.toFloat(), box.minY.toFloat(), box.minZ.toFloat(),
-                box.maxX.toFloat(), box.maxY.toFloat(), box.maxZ.toFloat(), state.color, state.light, state.faces)
-        }
-    }
+    private fun sprite(id: Identifier): TextureAtlasSprite = Minecraft.getInstance().atlasManager.getAtlasOrThrow(AtlasIds.BLOCKS).getSprite(id)
 
     private const val BRIGHT = 0xF000F0
 
@@ -174,8 +154,8 @@ object ArtsRenderers {
         }
 
         companion object {
-            /** Blocks from which screens are drawn. */
-            private const val RANGE = 24.0
+            /** Blocks from which screens are drawn: farther away they cannot be read. */
+            private const val RANGE = 14.0
             private const val ICON = 2.8f / 16
 
             /** The size of a letter's pixel. */
@@ -183,18 +163,6 @@ object ArtsRenderers {
 
             fun isNear(be: BlockEntity, camera: Vec3): Boolean = camera.distanceToSqr(be.blockPos.center) < RANGE * RANGE
         }
-    }
-
-    /** Fills [state] with [tank]'s cloud, rising in [inside]; an empty tank that is labelled shows its colour as a film on the bottom. */
-    private fun cloud(state: CloudState, tank: VesselTank, inside: AABB, level: Level, alpha: Int = 0xC0) {
-        state.box = null
-        val kind = tank.kind ?: return
-        state.sprite = sprite()
-        state.color = Microstructures.REGISTRY.of(level.registryAccess()).color(kind) or (alpha shl 24)
-        val height = maxOf(.02, inside.ysize * tank.amount / tank.capacity)
-        state.box = AABB(inside.minX, inside.minY, inside.minZ, inside.maxX, inside.minY + height, inside.maxZ)
-        state.faces = Direction.entries.toSet()
-        state.light = BRIGHT
     }
 
     class VesselState : BlockEntityRenderState() {
@@ -245,12 +213,16 @@ object ArtsRenderers {
     private val SCREENS = listOf(Direction.SOUTH, Direction.EAST, Direction.NORTH, Direction.WEST)
 
     class DrawersState : BlockEntityRenderState() {
-        val clouds = List(DrawersBlockEntity.SLOTS) { CloudState() }
+        /** What each slot holds, and its colour; an amount of -1 for a slot without a kind. */
+        val amounts = IntArray(DrawersBlockEntity.SLOTS)
+        val colors = IntArray(DrawersBlockEntity.SLOTS)
+        var sides: List<Direction> = emptyList()
+        var packed: TextureAtlasSprite? = null
         val screens = List(DrawersBlockEntity.SLOTS) { ScreenState() }
         var facing = Direction.NORTH
     }
 
-    /** On the front of drawers, each slot fills with its cloud, dim enough to read the screen in front of it. */
+    /** On the front of drawers, each slot has a screen with a shelf over it, which fills with a cube for each one in it (D38). */
     class DrawersRenderer(context: BlockEntityRendererProvider.Context) : BlockEntityRenderer<DrawersBlockEntity, DrawersState> {
         private val resolver: ItemModelResolver = context.itemModelResolver()
 
@@ -260,23 +232,36 @@ object ArtsRenderers {
             super.extractRenderState(be, state, partialTicks, cameraPosition, breakProgress)
             val level = be.level ?: return
             state.facing = HorizontalFacing.front(be.blockState)
+            state.packed = sprite(NaniteCubes.PACKED)
+            // As seen with the front to the south.
+            val seen = NaniteCubes.seen(be.blockPos, cameraPosition)
+            state.sides = Direction.entries.filter {
+                (if (it.axis == Direction.Axis.Y) it else Direction.from2DDataValue(it.get2DDataValue() + state.facing.get2DDataValue())) in seen
+            }
             val near = ScreenState.isNear(be, cameraPosition)
             for ((i, tank) in be.tanks.withIndex()) {
-                cloud(state.clouds[i], tank, INSIDE.move(i % 2 * SLOT, (1 - i / 2) * SLOT, 0.0), level, alpha = 0x90)
+                val kind = tank.kind
+                state.amounts[i] = if (kind == null) -1 else tank.amount
+                if (kind != null) state.colors[i] = Microstructures.REGISTRY.of(level.registryAccess()).color(kind)
                 state.screens[i].extract(tank, level, near, resolver)
             }
         }
 
         override fun submit(state: DrawersState, poseStack: PoseStack, collector: SubmitNodeCollector, camera: CameraRenderState) {
+            val packed = state.packed ?: return
+            if (Direction.SOUTH !in state.sides) return
             poseStack.pushPose()
             poseStack.translate(.5f, 0f, .5f)
             // From here the front is the south side.
             poseStack.mulPose(Axis.YP.rotationDegrees(-state.facing.toYRot()))
             poseStack.translate(-.5f, 0f, -.5f)
-            for (i in state.clouds.indices) {
-                submitCloud(state.clouds[i], poseStack, collector)
+            if (state.amounts.any { it >= 0 }) collector.submitCustomGeometry(poseStack, RenderTypes.entityCutout(packed.atlasLocation())) { pose, buffer ->
+                for ((i, n) in state.amounts.withIndex()) if (n >= 0)
+                    NaniteCubes.shelf(pose, buffer, packed, state.colors[i], 1 + i % 2 * 7.5f, 3.8f + (1 - i / 2) * 7.5f, n, state.sides)
+            }
+            for (i in state.screens.indices) {
                 poseStack.pushPose()
-                poseStack.translate(4.25 / 16 + i % 2 * SLOT, 4.25 / 16 + (1 - i / 2) * SLOT, 15.6 / 16)
+                poseStack.translate(4.25 / 16 + i % 2 * SLOT, 2.4 / 16 + (1 - i / 2) * SLOT, 15.12 / 16)
                 state.screens[i].submit(poseStack, collector)
                 poseStack.popPose()
             }
@@ -284,9 +269,8 @@ object ArtsRenderers {
         }
 
         private companion object {
-            /** From one slot to the next, and the inside of the one at the bottom left, with the front to the south. */
+            /** From one slot to the next. */
             const val SLOT = 7.5 / 16
-            val INSIDE = AABB(1.0 / 16, 1.0 / 16, 14.1 / 16, 7.5 / 16, 7.5 / 16, 15.0 / 16)
         }
     }
 

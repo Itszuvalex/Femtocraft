@@ -9,11 +9,12 @@ import com.itszuvalex.femtocraft.nanite.FragNaniteTank
 import com.itszuvalex.femtocraft.nanite.NaniteStack
 import com.itszuvalex.femtocraft.nanite.NaniteTank
 import com.itszuvalex.itszulib.api.adapters.IItemStack
+import com.itszuvalex.itszulib.api.storage.DynamicIItemStorage
 import com.itszuvalex.itszulib.api.storage.ItemStorageArray
 import com.itszuvalex.itszulib.api.utility.NBTSerializationScope
+import com.itszuvalex.itszulib.api.wrappers.WrapperResourceHandlerIItemStorage
 import com.itszuvalex.itszulib.core.BreakBehavior
 import com.itszuvalex.itszulib.core.frag.FragItemStorage
-import com.itszuvalex.itszulib.core.frag.addItemStorage
 import java.util.UUID
 import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
@@ -29,6 +30,7 @@ import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.item.ItemEntity
 import net.minecraft.world.entity.Mob
 import net.minecraft.world.entity.player.Player
+import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.BlockGetter
 import net.minecraft.world.level.Level
@@ -41,6 +43,7 @@ import net.minecraft.world.phys.Vec3
 import net.minecraft.world.phys.shapes.CollisionContext
 import net.minecraft.world.phys.shapes.Shapes
 import net.minecraft.world.phys.shapes.VoxelShape
+import net.neoforged.neoforge.capabilities.Capabilities
 
 /** What a plate is doing, for whoever asks it. */
 enum class PlateStatus { IDLE, WORKING, UNKNOWN, FULL, NO_NANITES, UNCLAIMED }
@@ -71,11 +74,18 @@ class DismantlingPlateBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlock
     @JvmField
     val tank = MicrostructureTank(CAPACITY) { markDirtyAndSync() }
 
-    /** What was put on it. It only takes what the team knows how to take apart. */
+    /** What was put on it: a single thing, and only what the team knows how to take apart. */
     @JvmField
     val slot = object : ItemStorageArray(1, { markDirtyAndSync() }) {
         override fun canInsert(index: Int, stack: IItemStack): Boolean = dissolution(stack.toMinecraft())?.isKnown(ownership.discovered()) == true
+        override fun maxStackSize(index: Int): Int = 1
     }
+
+    /** What pipes see of [slot]: a place to put things on, with nothing to take back. */
+    private val intake = WrapperResourceHandlerIItemStorage.of(object : DynamicIItemStorage({ slot }) {
+        override fun get(index: Int): IItemStack = IItemStack.Empty
+        override fun canInsert(index: Int, stack: IItemStack): Boolean = held().isEmpty && slot.canInsert(index, stack)
+    })
 
     var status = PlateStatus.IDLE
         private set
@@ -98,7 +108,8 @@ class DismantlingPlateBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlock
         fragList.addInternalFragment(ownership)
         fragList.addFragment(FragNaniteTank(nanites))
         fragList.addFragment(FragMicrostructureTank(tank, BreakBehavior.DISCARD))
-        fragList.addItemStorage(FragItemStorage(slot))
+        fragList.addFragment(FragItemStorage(slot))
+        fragList.addCapability(Capabilities.Item.BLOCK) { intake }
         fragList.addInternalFragment(FragData("Plate", FragData.LEVEL_AND_DESCRIPTION, { scope, output ->
             if (scope == NBTSerializationScope.DESCRIPTION) {
                 output.putInt("Dissolving", dissolving)
@@ -135,10 +146,16 @@ class DismantlingPlateBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlock
         if (level.gameTime % DECANT_TICKS == 0L) decant(level)
     }
 
-    /** One tick of taking things apart: a creature first, since it would leave. */
+    /** What the nanites have begun on is gone with the plate; anything else drops. */
+    override fun preRemoveSideEffects(pos: BlockPos, state: BlockState) {
+        if (target is Item && progress > 0) slot.setSlotQuietly(0, IItemStack.Empty)
+        super.preRemoveSideEffects(pos, state)
+    }
+
+    /** One tick of taking things apart: what it has begun on, else a creature, since that would leave. */
     fun work(level: ServerLevel) {
         status = PlateStatus.IDLE
-        val creature = creature(level)
+        val creature = creature(level).takeUnless { target is Item && progress > 0 }
         val item = if (creature == null) held() else ItemStack.EMPTY
         val dissolution = if (creature != null) Dissolutions.REGISTRY.of(level.registryAccess()).of(creature) else dissolution(item)
         val now: Any? = creature?.uuid ?: item.item.takeIf { dissolution != null }
@@ -218,27 +235,33 @@ class DismantlingPlateBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlock
         for ((kind, n) in tank.contents()) tank.drain(kind, NearbyStores.put(level, blockPos.center.add(0.0, -.2, 0.0), stores, kind, n))
     }
 
-    /** Puts [stack] on it, as much of it as fits. */
+    /** Puts one of [stack] on it, if there is nothing on it yet. */
     fun put(player: Player, stack: ItemStack, hand: InteractionHand): InteractionResult {
         val level = level as? ServerLevel ?: return InteractionResult.SUCCESS
         ownership.claim(player.uuid)
         val inside = held()
         if (!slot.canInsert(0, IItemStack.of(stack))) player.sendOverlayMessage(Component.translatable("message.femtocraft.plate.unknown", stack.hoverName))
-        else if (!inside.isEmpty && !ItemStack.isSameItemSameComponents(inside, stack)) player.sendOverlayMessage(Component.translatable("message.femtocraft.plate.busy", inside.hoverName))
+        else if (!inside.isEmpty) player.sendOverlayMessage(Component.translatable("message.femtocraft.plate.busy", inside.hoverName))
         else {
             val rest = slot.insert(0, IItemStack.of(stack.copy())).toMinecraft()
-            if (rest.count == stack.count) return InteractionResult.SUCCESS
             if (!player.hasInfiniteMaterials()) player.setItemInHand(hand, rest)
             level.playSound(null, blockPos, SoundEvents.SLIME_BLOCK_PLACE, SoundSource.BLOCKS, .5f, 1.4f)
         }
         return InteractionResult.SUCCESS
     }
 
-    /** Takes in an item that was dropped on it, if the team knows it. */
+    /** Takes in one of what was dropped on it, if the team knows it. What there is no place for slides off, so nothing waits its turn here. */
     fun take(entity: ItemEntity) {
         if (entity.isRemoved || !slot.canInsert(0, IItemStack.of(entity.item))) return
-        val rest = slot.insert(0, IItemStack.of(entity.item.copy())).toMinecraft()
-        if (rest.isEmpty) entity.discard() else if (rest.count < entity.item.count) entity.item = rest
+        if (held().isEmpty) {
+            val rest = slot.insert(0, IItemStack.of(entity.item.copy())).toMinecraft()
+            if (rest.isEmpty) return entity.discard()
+            entity.item = rest
+        }
+        val out = entity.position().subtract(blockPos.center).multiply(1.0, 0.0, 1.0)
+        val push = (if (out.lengthSqr() < 1e-4) Vec3(1.0, 0.0, 0.0) else out.normalize()).scale(SLIDE)
+        entity.setDeltaMovement(push.x, entity.deltaMovement.y, push.z)
+        entity.hurtMarked = true
     }
 
     /** Lets the nanites have a creature [player] leads here, if they know its kind. */
@@ -257,7 +280,7 @@ class DismantlingPlateBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlock
         return true
     }
 
-    /** Takes in a creature on a lead, gives an empty hand back what is left of the thing on it, and says how it goes. */
+    /** Takes in a creature on a lead, and says how it goes. What is on it stays there. */
     override fun onUse(player: Player): InteractionResult {
         val level = level as? ServerLevel ?: return InteractionResult.SUCCESS
         ownership.claim(player.uuid)
@@ -267,14 +290,10 @@ class DismantlingPlateBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlock
             PlateStatus.UNKNOWN -> Component.translatable("message.femtocraft.plate.unknown", stranger ?: Component.empty())
             PlateStatus.NO_NANITES -> Component.translatable("message.femtocraft.plate.no_nanites")
             PlateStatus.FULL -> Component.translatable("message.femtocraft.plate.full")
-            else -> if (contents.isEmpty()) Component.translatable("message.femtocraft.plate.empty")
+            else -> if (!held().isEmpty) Component.translatable("message.femtocraft.plate.busy", held().hoverName)
+            else if (contents.isEmpty()) Component.translatable("message.femtocraft.plate.empty")
             else Component.translatable("message.femtocraft.plate.holds", Microstructures.REGISTRY.of(level.registryAccess()).describe(contents), tank.capacity)
         })
-        if (player.mainHandItem.isEmpty && !held().isEmpty) {
-            val out = held().copy()
-            slot.setSlot(0, IItemStack.Empty)
-            player.inventory.placeItemBackInInventory(out)
-        }
         return InteractionResult.SUCCESS
     }
 
@@ -305,6 +324,9 @@ class DismantlingPlateBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlock
 
         /** By how many ticks a client may be ahead of the server before it is about the next thing. */
         private const val LAG = 5
+
+        /** How fast things slide off, in blocks a tick. */
+        private const val SLIDE = .12
 
         /** The height of the plate's top. */
         const val SURFACE = .25
