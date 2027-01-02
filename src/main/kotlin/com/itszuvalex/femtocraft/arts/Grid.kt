@@ -5,8 +5,10 @@ import com.mojang.serialization.Codec
 import com.mojang.serialization.codecs.RecordCodecBuilder
 import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.BuiltInRegistries
+import net.minecraft.core.registries.Registries
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
+import net.minecraft.tags.TagKey
 import net.minecraft.util.ExtraCodecs
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
@@ -58,10 +60,10 @@ enum class PieceKind(path: String, val itemName: String, val need: Int) {
 }
 
 /**
- * A node of a grid, which gives what is built what [adds] says. It needs [pressure] to wake, and takes [nanites] (by archetype) in the run.
+ * A node of a grid, which gives what is built the [weave]. It needs [pressure] to wake, and takes [nanites] (by archetype) in the run.
  * With a [catalyst], an item's id, it is a slot instead: it adds nothing, but the run needs it awake, with that item put in by hand, which is used up.
  */
-data class Node(val id: String, val pressure: Int, val nanites: Map<String, Int> = emptyMap(), val catalyst: Identifier? = null) {
+data class Node(val id: String, val pressure: Int, val nanites: Map<String, Int> = emptyMap(), val catalyst: Identifier? = null, val weave: Identifier? = null) {
     val catalystItem: Item? get() = catalyst?.let(BuiltInRegistries.ITEM::getValue)
     val adds: Component get() = Component.translatable("pit.femtocraft.adds.$id")
 
@@ -427,11 +429,20 @@ data class GridState(val grid: Identifier, val pieces: Map<Int, Piece> = emptyMa
 
 /** The grids there are. */
 object Grids {
+    private fun id(path: String) = Identifier.fromNamespaceAndPath(Femtocraft.ID, path)
+
+    /** The tools whose edge can be worked on in a pit. */
+    @JvmField val TAKES_CUTTING_EDGE: TagKey<Item> = TagKey.create(Registries.ITEM, id("takes_cutting_edge"))
+
+    /** What can be built into [stack]: always the same for the same item, and nothing while it is open on a bench. */
+    fun of(stack: ItemStack): Grid? = if (stack.`is`(TAKES_CUTTING_EDGE) && !Lattices.state(stack).open) CUTTING_EDGE else null
+
     // AI-DESIGN: arts-grid
     /** The first one: three nodes around the core and a slot. Links alone wake the first node; it can be laid out so that nothing goes wrong. */
     @JvmField
-    val CUTTING_EDGE = Grid(Identifier.fromNamespaceAndPath(Femtocraft.ID, "cutting_edge"),
-        listOf(Node("supple", 5), Node("keen", 8), Node("diamond", 11, mapOf("Industry" to 4)), Node("slot", 7, catalyst = Identifier.withDefaultNamespace("flint"))),
+    val CUTTING_EDGE = Grid(id("cutting_edge"),
+        listOf(Node("supple", 5, weave = id("supple_edge")), Node("swift", 8, weave = id("swift_edge")),
+            Node("crystalline", 11, mapOf("Industry" to 4), weave = id("crystalline_edge")), Node("slot", 7, catalyst = Identifier.withDefaultNamespace("flint"))),
         "..1..#.",
         ".....~.",
         ".#.....",
@@ -447,6 +458,9 @@ object Grids {
     ).flatMap { (kind, spots) -> spots.map { it to kind } }.toMap()
 
     private val all = listOf(CUTTING_EDGE).associateBy(Grid::id)
+
+    /** Everything some node gives. */
+    val weaves: Set<Identifier> get() = all.values.flatMap { it.nodes.values }.mapNotNullTo(HashSet()) { it.weave }
 
     operator fun get(id: Identifier): Grid? = all[id]
 }

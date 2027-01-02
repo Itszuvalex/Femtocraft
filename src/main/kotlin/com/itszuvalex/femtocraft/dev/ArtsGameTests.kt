@@ -19,7 +19,6 @@ import com.itszuvalex.femtocraft.arts.Grids
 import com.itszuvalex.femtocraft.arts.Lattice
 import com.itszuvalex.femtocraft.arts.LatticePitBlock
 import com.itszuvalex.femtocraft.arts.LatticePitBlockEntity
-import com.itszuvalex.femtocraft.arts.PartMake
 import com.itszuvalex.femtocraft.arts.PieceKind
 import com.itszuvalex.femtocraft.arts.PitAction
 import com.itszuvalex.femtocraft.arts.PitHands
@@ -113,6 +112,7 @@ object ArtsGameTests {
         DevGameTests.test("lattice_pit_builds_a_part", body = ::pitBuilds)
         DevGameTests.test("lattice_pit_by_hand", body = ::pitByHand)
         DevGameTests.test("lattice_pit_head", body = ::pitHead)
+        DevGameTests.test("lattice_pit_again", body = ::pitAgain)
         DevGameTests.test("integration_bench_holds_an_item", body = ::benchHolds)
         DevGameTests.test("pickaxe_is_opened_worked_on_and_closed", body = ::lattice)
         DevGameTests.test("rushing_a_lattice_leaves_flaws_then_shatters_it", body = ::rushes)
@@ -167,7 +167,7 @@ object ArtsGameTests {
             if (id !in used) problems += "$id: nothing is made of it"
             if (m.displayName(id).string == com.itszuvalex.femtocraft.arts.Microstructure.translationKey(id)) problems += "$id: no name"
         }
-        for (weave in Weaves.ids()) if (Integrations.REGISTRY.of(access).all.values.none { it.weave.orElse(null) == weave } && Lattices.PICKAXE.nodes.values.none { it.weave == weave }) problems += "$weave: nothing weaves it"
+        for (weave in Weaves.ids()) if (Integrations.REGISTRY.of(access).all.values.none { it.weave.orElse(null) == weave } && Lattices.PICKAXE.nodes.values.none { it.weave == weave } && weave !in Grids.weaves) problems += "$weave: nothing weaves it"
         helper.assertValueEqual(problems, emptyList<String>(), "problems")
         helper.succeed()
     }
@@ -715,14 +715,14 @@ object ArtsGameTests {
     private fun items(helper: GameTestHelper) =
         helper.level.getEntitiesOfClass(ItemEntity::class.java, net.minecraft.world.phys.AABB(helper.absolutePos(PIT)).inflate(7.0)).map { it.item }
 
-    /** From iron to a part, laid out without a flaw, paid for from the drawers. */
+    /** From an iron pickaxe to a better one, laid out without a flaw, paid for from the drawers. */
     private fun pitBuilds(helper: GameTestHelper) {
         val (player, team) = host(helper)
         val pit = pit(helper)
         helper.assertTrue(helper.getBlockState(PIT.offset(1, 0, 3)).getValue(LatticePitBlock.FLOOR) && !helper.getBlockState(PIT.offset(0, 0, 3)).getValue(LatticePitBlock.FLOOR), "a floor inside a rim")
-        helper.assertFalse(pit.start(player, Grids.CUTTING_EDGE), "not before nanite arts")
+        helper.assertFalse(pit.start(player, ItemStack(Items.IRON_PICKAXE)), "not before nanite arts")
         TechTree.unlock(helper.level.server, team, ARTS)
-        helper.assertTrue(pit.start(player, Grids.CUTTING_EDGE) && !pit.start(player, Grids.CUTTING_EDGE), "laid out once")
+        helper.assertTrue(pit.start(player, ItemStack(Items.IRON_PICKAXE)) && !pit.start(player, ItemStack(Items.IRON_PICKAXE)), "laid out once")
         helper.assertValueEqual(pit.home()!!.available.microstructures[PieceKind.CELL.microstructure] ?: 0, 64, "what clients are told there is")
         for ((spot, kind) in Grids.CUTTING_EDGE_SOLVED) helper.assertTrue(pit.put(spot, kind), "a piece at $spot")
         helper.assertFalse(pit.run(false), "not without the catalyst")
@@ -743,8 +743,17 @@ object ArtsGameTests {
         var beats = 0
         while (pit.grid() != null && beats++ < 100) pit.beat { 0 }
         helper.assertValueEqual(tank.amount, 6, "nanites left")
-        val part = items(helper).single { it.`is`(ArtsContent.CUTTING_EDGE.get()) }
-        helper.assertValueEqual(part.get(PartMake.COMPONENT.get())!!.nodes.toSet(), Grids.CUTTING_EDGE.nodes.values.filter { it.catalyst == null }.map { it.id }.toSet(), "what it gives")
+        val pick = items(helper).single()
+        helper.assertValueEqual(Weaves.of(pick).toSet(), Grids.CUTTING_EDGE.nodes.values.mapNotNull { it.weave }.toSet(), "what it gives")
+        val plain = ItemStack(Items.IRON_PICKAXE)
+        helper.assertTrue(pick.`is`(plain.item) && pick.maxDamage == 2 * plain.maxDamage && Lattices.digSpeed(pick) == 1.5f, "an iron pickaxe that lasts longer and digs faster")
+        for ((block, mines) in listOf(Blocks.OBSIDIAN to true, Blocks.STONE to true, Blocks.DIAMOND_ORE to true, Blocks.OAK_LOG to false)) {
+            helper.assertValueEqual(pick.isCorrectToolForDrops(block.defaultBlockState()), mines, "mines $block")
+            helper.assertValueEqual(pick.getDestroySpeed(block.defaultBlockState()), plain.getDestroySpeed(block.defaultBlockState()), "its own speed on $block")
+        }
+        val registry = helper.level.registryAccess().createSerializationContext(ops)
+        helper.assertTrue(ItemStack.matches(ItemStack.CODEC.parse(registry, ItemStack.CODEC.encodeStart(registry, pick).getOrThrow()).getOrThrow(), pick), "saved and loaded")
+        helper.assertFalse(pit.start(player, pick), "nothing left to give it")
         helper.assertValueEqual(items(helper).size, 1, "nothing thrown out")
         val left = drawersNear(helper).let(DrawersBlockEntity::contents)
         for ((kind, n) in Grids.CUTTING_EDGE_SOLVED.values.groupingBy { it }.eachCount()) helper.assertValueEqual(left[kind.microstructure] ?: 0, 64 - n * kind.need, "$kind left")
@@ -764,7 +773,7 @@ object ArtsGameTests {
         fun carried(kind: PieceKind) = player.inventory.countItem(kind.stack().item)
         hold(PieceKind.BRACE.stack(2))
         helper.assertFalse(act(PitAction.PUT, 0), "nothing laid out")
-        pit.start(player, Grids.CUTTING_EDGE)
+        pit.start(player, ItemStack(Items.IRON_PICKAXE))
         helper.assertTrue(act(PitAction.PUT, 48) && carried(PieceKind.BRACE) == 1, "one goes in")
         helper.assertFalse(act(PitAction.PUT, 48) || act(PitAction.PUT, 999) || act(PitAction.PUT, -4) || act(PitAction.TAKE, 3), "nonsense")
         helper.assertTrue(act(PitAction.TAKE, 48) && carried(PieceKind.BRACE) == 2, "and comes back")
@@ -795,17 +804,47 @@ object ArtsGameTests {
         val loose = pit.grid()!!.pieces.values.count { !it.fused }
         helper.assertTrue(loose < pit.grid()!!.pieces.size, "some is fused")
         helper.assertTrue(act(PitAction.CLEAR) && pit.grid() == null, "given up")
-        helper.assertValueEqual(player.inventory.countItem(Items.IRON_INGOT), 1, "the iron comes back")
+        helper.assertValueEqual(player.inventory.countItem(Items.IRON_PICKAXE), 1, "the pickaxe comes back")
         helper.assertValueEqual(player.inventory.countItem(Items.FLINT), 1, "and the catalyst, not used yet")
         helper.assertValueEqual(PieceKind.entries.sumOf { carried(it) }, loose, "and what was not fused")
-        pit.start(player, Grids.CUTTING_EDGE)
+        pit.start(player, ItemStack(Items.IRON_PICKAXE))
         pit.put(0, PieceKind.CELL)
         pit.fill(SLOT)
         helper.level.destroyBlock(helper.absolutePos(PIT.offset(2, 0, 4)), false)
         helper.assertBlockPresent(Blocks.AIR, PIT)
-        helper.assertValueEqual(items(helper).count { it.`is`(Items.IRON_INGOT) }, 1, "iron dropped by breaking it")
+        helper.assertValueEqual(items(helper).count { it.`is`(Items.IRON_PICKAXE) }, 1, "the pickaxe dropped by breaking it")
         helper.assertValueEqual(items(helper).count { it.`is`(PieceKind.CELL.stack().item) }, 1, "and the gel")
         helper.assertValueEqual(items(helper).count { it.`is`(Items.FLINT) }, 1, "and the catalyst")
+        leave(helper, player)
+        helper.succeed()
+    }
+
+    /** A pickaxe keeps what it has through the pit, and goes back in only for what it lacks. */
+    private fun pitAgain(helper: GameTestHelper) {
+        val (player, team) = host(helper)
+        TechTree.unlock(helper.level.server, team, ARTS)
+        val pit = pit(helper)
+        helper.assertFalse(pit.start(player, ItemStack(Items.WOODEN_PICKAXE)) || pit.start(player, ItemStack(Items.IRON_INGOT)), "not out of anything")
+        val used = Weaves.added(ItemStack(Items.IRON_PICKAXE), Weaves.SUPPLE_EDGE.id)
+        used.damageValue = 7
+        used.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Old Faithful"))
+        helper.assertTrue(pit.start(player, used), "it lacks some")
+        val solved = Grids.CUTTING_EDGE_SOLVED
+        val grid = Grids.CUTTING_EDGE
+        fun awake() = grid.awake(pit.grid()!!).mapNotNull { grid.nodes.getValue(it).weave }
+        pit.fill(SLOT)
+        for ((spot, kind) in solved) pit.put(spot, kind)
+        val saved = pit.state()!!
+        helper.assertTrue(ItemStack.matches(saved.base, used), "what is worked on")
+        helper.assertTrue(awake().size == 3 && pit.run(true), "it runs")
+        var beats = 0
+        while (pit.grid() != null && beats++ < 400) pit.beat { 0 }
+        val made = items(helper).single { it.`is`(Items.IRON_PICKAXE) }
+        helper.assertTrue(made.damageValue == 7 && made.maxDamage == used.maxDamage && made.hoverName.string == "Old Faithful", "kept as it was, not made to last longer twice")
+        helper.assertValueEqual(Weaves.of(made).size, 3, "with the rest")
+        val diamond = ItemStack(Items.DIAMOND_PICKAXE)
+        helper.assertFalse(Weaves.CRYSTALLINE_EDGE.isNewTo(diamond), "diamond mines that anyway")
+        helper.assertTrue(pit.start(player, diamond), "a diamond one goes in too")
         leave(helper, player)
         helper.succeed()
     }
@@ -816,7 +855,7 @@ object ArtsGameTests {
         TechTree.unlock(helper.level.server, team, ARTS)
         val pit = pit(helper)
         helper.setBlock(HEAD, Blocks.AIR)
-        pit.start(player, Grids.CUTTING_EDGE)
+        pit.start(player, ItemStack(Items.IRON_PICKAXE))
         for ((spot, kind) in Grids.CUTTING_EDGE_SOLVED) pit.put(spot, kind)
         pit.fill(SLOT)
         helper.assertFalse(pit.run(true), "no head")

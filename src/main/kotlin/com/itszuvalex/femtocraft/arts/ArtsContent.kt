@@ -48,7 +48,6 @@ object ArtsContent {
     @JvmField val WARY_LANTERN_ITEM = R.ITEMS.registerSimpleBlockItem("wary_lantern", WARY_LANTERN)
     @JvmField val CAPILLARY_BUCKET = R.ITEMS.registerItem("capillary_bucket", ::CapillaryBucketItem, UnaryOperator { it.stacksTo(1) })
 
-    @JvmField val CUTTING_EDGE = R.ITEMS.registerItem("cutting_edge", ::PartItem)
 
     /** The pieces a lattice pit is filled with. */
     @JvmField val PIECES = PieceKind.entries.associateWith { kind -> R.ITEMS.registerItem(kind.itemName) { PieceItem(kind, it) } }
@@ -78,7 +77,6 @@ object ArtsContent {
         Weaves.init()
         Lattices.init()
         BenchHands.init()
-        PartMake.COMPONENT
         PitHands.init()
         Conversions.init()
         modBus.addListener { event: RegisterCapabilitiesEvent ->

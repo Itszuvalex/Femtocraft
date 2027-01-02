@@ -979,13 +979,17 @@ back out whole:
 Locked spots are inclusions, which only close sides, and cracks, which count as two open sides. The catalyst slot takes a flint, needs pressure 7, and nothing
 can be run before it is awake. The run fills pieces from the core outward, a unit every half second from drawers and nanite ports in reach. An empty
 piece is a cage with some of its material in it; the material rises in it and then it locks down into the floor. Trouble warns for 2.5 s in which pressing it stops it. What is knocked out is an item to push back in. A gap holds the run up and goes on losing
-material. Several layouts wake everything with nothing going wrong (searched with a script: 12 pieces at the least it found). The part only says what its nodes
-add; nothing has that effect yet, and FLOPS are not taken yet.
+material. Several layouts wake everything with nothing going wrong (searched with a script: 12 pieces at the least it found). FLOPS are not taken yet.
+
+The pit starts from an iron pickaxe "or something similar" (Chris, 2027-01-01), not from iron: whatever is in the tag `femtocraft:takes_cutting_edge` (iron,
+diamond and netherite pickaxes). The pickaxe itself comes back out with everything it had and a weave for each node that was awake: it lasts twice as long,
+digs half as fast again, mines what diamond does. It can go back in for what it lacks; what it has already counts for nothing. This replaces the loose
+Cutting Edge part, which did nothing. Parts that plug into larger grids are still the plan for larger things.
 
 First version of the block above (`PitHead`, AI-DESIGN `arts-pit-head`): a run needs a Lattice Head two to four blocks over the pit, and using one
 on a block of the pit hangs it three over that block. What comes from ports flies to it, and it sends it down: microstructures as a beam in their colour, nanites as motes. Each
 head (four at most) fills a piece of its own, and a tower of Lattice Pumps on one (three at most) makes that head faster (Chris, 2027-01-01: more heads rather than
-a taller tower, which is for speed). What the part is made from hovers over the core until it is done (Chris, 2027-01-01). Proposed next, not decided: modules that press trouble back and that place a saved
+a taller tower, which is for speed). What is worked on hovers over the core and turns, like something in the world rather than facing whoever looks (Chris, 2027-01-01). Proposed next, not decided: modules that press trouble back and that place a saved
 pattern.
 
 Open: whether trees are generated from one shared pool of nodes, microstructures carried by the host's swarm as the cost, and trees for things that are not tools.
