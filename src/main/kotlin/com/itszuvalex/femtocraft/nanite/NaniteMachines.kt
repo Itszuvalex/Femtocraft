@@ -67,6 +67,9 @@ object NaniteInfusionRecipes {
 
     fun all(): List<Recipe> = recipes
 
+    /** Every kind some infusion uses. */
+    val microstructures: Set<Identifier> = recipes.flatMapTo(HashSet()) { it.microstructures.keys }
+
     fun uses(nanites: NaniteStack): Boolean = recipes.any { it.nanites.isSameNanite(nanites) }
 }
 
@@ -173,9 +176,16 @@ class InfuserTank(onChanged: Runnable) : NaniteTank(NaniteExtractorBlockEntity.T
     }
 }
 
+/** As [InfuserTank], for the microstructures infusions use. */
+class InfuserMicrostructures(onChanged: Runnable) :
+    com.itszuvalex.femtocraft.arts.MicrostructureTank(NaniteInfusionRecipes.microstructures.size * InfuserTank.EACH, onChanged = onChanged) {
+    override fun accepts(kind: Identifier): Boolean = kind in NaniteInfusionRecipes.microstructures
+    override fun roomFor(kind: Identifier): Int = if (accepts(kind)) InfuserTank.EACH - this[kind] else 0
+}
+
 /**
  * Infuses items with nanites and microstructures ([NaniteInfusionRecipes]), paying both when it starts; microstructures come
- * from [NearbyStores]. Port of v3's `TileNaniteInfuser` (battery 4000, 50-nanite tank, 20-second infusions).
+ * from conduits or [NearbyStores]. Port of v3's `TileNaniteInfuser` (battery 4000, 50-nanite tank, 20-second infusions).
  */
 class NaniteInfuserBlockEntity(pos: BlockPos, state: BlockState) :
     ItemProcessingMachineBlockEntity(NaniteContent.NANITE_INFUSER_BE.get(), pos, state, 2), NaniteMachine {
@@ -184,6 +194,10 @@ class NaniteInfuserBlockEntity(pos: BlockPos, state: BlockState) :
 
     @JvmField
     val leaf = FragWirelessPowerLeafNode({ battery }, PowerStorageNodeType.CONSUMER, rate = { 50.0 })
+
+    /** Microstructures that conduits brought; it takes what is missing from [NearbyStores]. */
+    @JvmField
+    val microstructures = InfuserMicrostructures { markDirty() }
 
     /** The microstructure there was too little of when it last looked, and when to look again (game time). */
     private var missing: Identifier? = null
@@ -194,6 +208,7 @@ class NaniteInfuserBlockEntity(pos: BlockPos, state: BlockState) :
         task.baseGoal = POWER_REQ.toDouble()
         addItemMachineFragments("block.femtocraft.nanite_infuser") { id, inv -> NaniteMachineMenu(id, inv, this) }
         addNaniteMachineFragments(fragList, this, naniteTank, leaf) { battery }
+        fragList.addFragment(com.itszuvalex.femtocraft.arts.FragMicrostructureTank(microstructures, com.itszuvalex.itszulib.core.BreakBehavior.DISCARD))
     }
 
     override fun canInsertSlot(index: Int, stack: ItemStack): Boolean = index == 0 && hasRecipe(stack)
@@ -206,7 +221,7 @@ class NaniteInfuserBlockEntity(pos: BlockPos, state: BlockState) :
         if (recipe.microstructures.isNotEmpty()) {
             val level = level as? ServerLevel ?: return false
             if (level.gameTime < nextLook) return false
-            missing = NearbyStores.take(level, blockPos, recipe.microstructures)
+            missing = NearbyStores.take(level, blockPos, recipe.microstructures, microstructures)
             if (missing != null) {
                 nextLook = level.gameTime + LOOK_TICKS
                 return false

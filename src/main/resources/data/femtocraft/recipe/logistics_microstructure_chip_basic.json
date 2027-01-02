@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " C ",
+    "RBR"
+  ],
+  "key": {
+    "R": "minecraft:amethyst_shard",
+    "C": "femtocraft:microstructure_cartridge",
+    "B": "femtocraft:basic_circuit"
+  },
+  "result": {
+    "id": "femtocraft:logistics_microstructure_chip_basic",
+    "count": 8
+  }
+}

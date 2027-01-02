@@ -3,7 +3,9 @@ package com.itszuvalex.femtocraft.client
 import com.itszuvalex.femtocraft.logistics.Chips
 import com.itszuvalex.femtocraft.logistics.ConduitMenu
 import com.itszuvalex.femtocraft.logistics.LogisticsConduit
+import com.itszuvalex.femtocraft.arts.Microstructures
 import com.itszuvalex.femtocraft.logistics.LogisticsContent
+import com.itszuvalex.femtocraft.logistics.MicrostructureStack
 import com.itszuvalex.itszulib.api.filter.ResourceFilter
 import com.itszuvalex.itszulib.client.screen.ButtonAccents
 import com.itszuvalex.itszulib.client.screen.ButtonComponent
@@ -32,7 +34,7 @@ import net.neoforged.neoforge.client.network.ClientPacketDistributor
  * The conduit's chips tab: every chip in the conduit, by face, where clicking a chip only selects it (taking chips in
  * and out is the main page's job); then the selected chip's direction and interface buttons (shift cycles backwards),
  * its current settings and its filter ([FilterRow], as in AE2: allow or deny, exact or any data, and nine cells set by
- * clicking with the item (item chips) or a filled container (fluid chips) held).
+ * clicking with the item (item chips), a filled container (fluid chips) or a cartridge (microstructure chips) held).
  */
 object ConduitChipsTab {
     fun panel(menu: ConduitMenu): SidePanel {
@@ -62,8 +64,15 @@ object ConduitChipsTab {
             FilterRow({ selection.filter() }, { action ->
                 if (selection.hasChip()) ClientPacketDistributor.sendToServer(MenuActionPayload(selection.containerId, ConduitMenu.ACTION_FILTER,
                     ConduitMenu.filterData(selection.index / LogisticsConduit.CHIPS_PER_FACE, selection.index % LogisticsConduit.CHIPS_PER_FACE, action)))
-            }, setHint = Component.translatable("gui.femtocraft.conduit.filter.set")),
+            }, drawEntry = { graphics, entry, x, y -> microstructure(entry)?.let { graphics.fakeItem(it.second.iconStack(), x, y) } },
+                nameOf = { entry -> microstructure(entry)?.let { (kind, it) -> it.displayName(kind).copy().withColor(it.color) } },
+                setHint = Component.translatable("gui.femtocraft.conduit.filter.set")),
         )
+
+    /** What a microstructure chip's filter [entry] lists; null for an empty one. */
+    private fun microstructure(entry: Any) = (entry as? MicrostructureStack)?.takeUnless { it.isEmpty }?.let { stack ->
+        Minecraft.getInstance().level?.let { Microstructures.REGISTRY.of(it.registryAccess())[stack.kind] }?.let { stack.kind to it }
+    }
 
     /**
      * The selected chip's slot (face * [LogisticsConduit.CHIPS_PER_FACE] + index), or -1, in menu [containerId];

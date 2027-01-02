@@ -109,8 +109,12 @@ class Microstructures(val all: Map<Identifier, Microstructure>) {
     }
 }
 
-/** Amounts of microstructures sharing one [capacity]. Pure but for saving. */
-open class MicrostructureTank(val capacity: Int, private val onChanged: Runnable = Runnable {}) {
+/**
+ * Amounts of microstructures sharing one [capacity]. Pure but for saving.
+ *
+ * @param givesOnly Conduits and cartridges take from it, and never put anything in: what a block made.
+ */
+open class MicrostructureTank(val capacity: Int, val givesOnly: Boolean = false, private val onChanged: Runnable = Runnable {}) {
     private val held = sortedMapOf<Identifier, Int>()
 
     val amount: Int get() = held.values.sum()
@@ -125,9 +129,15 @@ open class MicrostructureTank(val capacity: Int, private val onChanged: Runnable
 
     open fun accepts(kind: Identifier): Boolean = true
 
+    /** How much more of [kind] goes in. */
+    open fun roomFor(kind: Identifier): Int = if (accepts(kind)) room else 0
+
+    /** Which of several tanks to fill first: the lowest. */
+    open val fillOrder: Int get() = 0
+
     /** Puts up to [n] of [kind] in. @return How much went in. */
     fun fill(kind: Identifier, n: Int): Int {
-        val added = if (accepts(kind)) minOf(n, room) else 0
+        val added = minOf(n, roomFor(kind))
         if (added <= 0) return 0
         held.merge(kind, added, Int::plus)
         onChanged.run()

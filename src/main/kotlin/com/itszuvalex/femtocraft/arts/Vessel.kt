@@ -32,7 +32,7 @@ import net.minecraft.world.phys.shapes.CollisionContext
 import net.minecraft.world.phys.shapes.VoxelShape
 
 /** A tank for one kind of microstructure: the [label]'s, or else the first that is put in. */
-class VesselTank(capacity: Int, private val onChanged: Runnable = Runnable {}) : MicrostructureTank(capacity, onChanged) {
+class VesselTank(capacity: Int, private val onChanged: Runnable = Runnable {}) : MicrostructureTank(capacity, onChanged = onChanged) {
     var label: Identifier? = null
         private set
 
@@ -42,6 +42,9 @@ class VesselTank(capacity: Int, private val onChanged: Runnable = Runnable {}) :
     override val isBlank: Boolean get() = super.isBlank && label == null
 
     override fun accepts(kind: Identifier): Boolean = this.kind.let { it == null || it == kind }
+
+    /** Those that hold it already, then those labelled for it, then empty ones. */
+    override val fillOrder: Int get() = if (amount > 0) 0 else if (label != null) 1 else 2
 
     /** Sets what an empty vessel is for; null for anything. @return Whether it was empty. */
     fun label(kind: Identifier?): Boolean {

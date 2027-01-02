@@ -100,6 +100,7 @@ object DevBenchmark {
         Section("wireless power: 49 mounts, 147 machines", ::wireless),
         Section("wired power: 1000 conduits, 100 machines", ::wired),
         Section("logistics: 1000 conduits, 200 chips", ::logistics),
+        Section("microstructure logistics: 40 chips at the port of 200 full drawers", ::microstructures),
         Section("computation: 300 conduits, 20 mainframes, 20 autocrafters", ::computation),
         Section("hives: 16", ::hives),
         Section("lattice pits: one filling, one waiting", ::pits),
@@ -498,6 +499,25 @@ object DevBenchmark {
                     be.inventory.setSlot(0, IItemStack.of(ItemStack(ingot.get(), 64)))
                     be.inventory.setSlot(1, IItemStack.Empty)
                 }
+            }
+        }
+    }
+
+    /** The worst case: 20 chips always have something to bring and 20 look for room in a wall of drawers that has none. */
+    private fun microstructures(level: ServerLevel, at: BlockPos) {
+        val mesh = net.minecraft.resources.Identifier.fromNamespaceAndPath(com.itszuvalex.femtocraft.Femtocraft.ID, "mineral_mesh")
+        val kind = com.itszuvalex.femtocraft.logistics.MicrostructureChipKind
+        for (i in 0 until 200) level.place<com.itszuvalex.femtocraft.arts.DrawersBlockEntity>(at.offset(i % 20, 1 + i / 20, 1), ArtsContent.DRAWERS.get()).tanks.forEach { it.fill(mesh, 64) }
+        for (x in 0 until 20) {
+            level.put(at.offset(x, 0, 0), LogisticsContent.CONDUIT.get())
+            level.place<com.itszuvalex.femtocraft.arts.VesselBlockEntity>(at.offset(x, 0, -1), ArtsContent.VESSEL.get()).tank.fill(mesh, 64)
+            level.put(at.offset(x, 1, 0), ArtsContent.DRAWER_PORT.get())
+            val conduit = (level.getBlockEntity(at.offset(x, 0, 0)) as ConduitBlockEntity).conduit
+            for ((face, direction) in listOf(Direction.NORTH to com.itszuvalex.femtocraft.logistics.ConnectionDirection.INPUT, Direction.UP to com.itszuvalex.femtocraft.logistics.ConnectionDirection.OUTPUT)) {
+                val chip = ItemStack(LogisticsContent.MICROSTRUCTURE_CHIP.get())
+                val d = kind.defaults(face)
+                chip.set(kind.component, d.with(settings = d.settings.copy(direction = direction)))
+                conduit.chips[face.get3DDataValue()].setSlot(0, IItemStack.of(chip))
             }
         }
     }

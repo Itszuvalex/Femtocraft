@@ -133,6 +133,7 @@ object IndustryGameTests {
             helper.assertValueEqual(be.tank.get(0).amount(), 50, "water left")
             helper.assertValueEqual(be.boost.tank.amount, 0, "nanites left")
             helper.assertValueEqual(vessel.tank[CrystallizerBlockEntity.TAILINGS], 1, "mineral mesh left over")
+            helper.assertValueEqual(be.tailings.amount, 0, "none kept back")
         }
     }
 
@@ -154,6 +155,7 @@ object IndustryGameTests {
             helper.assertTrue(ticks++ < 500, "two ores in ${2 * CrystallizerBlockEntity.TICKS * 2 / 3} ticks")
         }
         helper.assertValueEqual(be.inventory.get(1).stackSize(), 6, "crystals of two ores")
+        helper.assertValueEqual(be.tailings[CrystallizerBlockEntity.TAILINGS], 2, "without a vessel the mesh waits for a conduit")
         helper.assertValueEqual(Math.round(5000 - be.battery.storage()).toInt(), CrystallizerBlockEntity.TICKS * 10, "half the power")
         be.serverTick()
         helper.assertValueEqual(be.waitingFor().first().string, "No Industry nanites", "the third needs another nanite")

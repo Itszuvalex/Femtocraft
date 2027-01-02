@@ -25,35 +25,38 @@ object NaniteCubes {
     }
 
     /**
-     * [amount] cubes in layers of [LAYER], from the bottom, only their [sides]; none leaves a film, for what the vessel is meant for.
-     * From [far] away each layer is one piece.
+     * [amount] cubes in layers, from the bottom, only their [sides]; none leaves a film, for what the vessel is meant for.
+     * From [far] away it is all one piece. A layer is [wide] cubes across.
      */
-    fun stack(pose: PoseStack.Pose, buffer: VertexConsumer, sprite: TextureAtlasSprite, color: Int, amount: Int, sides: List<Direction>, far: Boolean) {
+    fun stack(pose: PoseStack.Pose, buffer: VertexConsumer, sprite: TextureAtlasSprite, color: Int, amount: Int, sides: List<Direction>, far: Boolean, wide: Int = 4) {
+        val layer = wide * wide
+        val from = 8 - wide * STEP / 2 + .2f
+        val across = wide * STEP - .4f
         val quads = Dismantling.Quads(pose, buffer)
         fun box(x: Float, y: Float, z: Float, w: Float, h: Float, shade: Float, face: Direction) {
             fun channel(shift: Int) = ((color shr shift and 0xFF) * shade).toInt() shl shift
             quads.face(face, x / 16, y / 16, z / 16, w / 16, h / 16, sprite, 0f, 0f, 0f, 1f, channel(16) or channel(8) or channel(0) or (0xFF shl 24), 0xF000F0)
         }
-        if (amount == 0) return box(3.4f, 4.02f, 3.4f, 9.2f, .2f, .5f, Direction.UP)
-        val full = amount / LAYER
+        if (amount == 0) return box(from, 4.02f, from, across, .2f, .5f, Direction.UP)
+        val full = amount / layer
         if (far) {
-            for (face in sides) box(3.4f, FLOOR, 3.4f, 9.2f, amount * STEP / LAYER, .8f, face)
+            for (face in sides) box(from, FLOOR, from, across, amount * STEP / layer, .8f, face)
             return
         }
-        for (i in 0 until minOf(amount, 4 * LAYER)) {
-            val x = i % 4
-            val z = i / 4 % 4
-            val y = i / LAYER
+        for (i in 0 until minOf(amount, 4 * layer)) {
+            val x = i % wide
+            val z = i / wide % wide
+            val y = i / layer
             for (face in sides) {
                 val nx = x + face.stepX
                 val ny = y + face.stepY
                 val nz = z + face.stepZ
-                if (ny < 0 || nx in 0..3 && nz in 0..3 && ny * LAYER + nz * 4 + nx < amount) continue
-                box(3.4f + x * STEP, FLOOR + y * STEP, 3.4f + z * STEP, 2f, 2f, .7f + .3f * Dismantling.noise(i), face)
+                if (ny < 0 || nx in 0 until wide && nz in 0 until wide && ny * layer + nz * wide + nx < amount) continue
+                box(from + x * STEP, FLOOR + y * STEP, from + z * STEP, 2f, 2f, .7f + .3f * Dismantling.noise(i), face)
             }
         }
         // Dark behind the gaps between them.
-        if (full > 0) for (face in sides) box(3.6f, FLOOR, 3.6f, 8.8f, full * STEP - .6f, .3f, face)
+        if (full > 0) for (face in sides) box(from + .2f, FLOOR, from + .2f, across - .4f, full * STEP - .6f, .3f, face)
     }
 
     /** A picture of eight by eight cubes, for where there are too many to draw each. */

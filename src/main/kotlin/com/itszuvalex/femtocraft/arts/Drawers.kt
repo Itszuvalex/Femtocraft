@@ -36,14 +36,18 @@ import net.minecraft.world.phys.Vec3
 /** One place for one kind of microstructure, in the block [owner]. */
 class StoreSlot(val owner: BlockEntity, val tank: VesselTank)
 
-/** What plates fill and tables drink from at [pos] (DECISIONS D30): a vessel, or a drawer port with every drawer of its wall. */
+/** What plates fill and tables drink from at [pos] (DECISIONS D30): a vessel, a cartridge set down, or a drawer port with every drawer of its wall. */
 class MicrostructureStore(val pos: BlockPos, val slots: List<StoreSlot>) {
     companion object {
+        fun isStore(state: BlockState): Boolean = state.`is`(ArtsContent.DRAWER_PORT) || state.`is`(ArtsContent.VESSEL) || state.`is`(ArtsContent.CARTRIDGE)
+
         /** The store at [pos], which is loaded and is [state]; null if there is none. */
         fun at(level: Level, pos: BlockPos, state: BlockState): MicrostructureStore? {
             if (state.`is`(ArtsContent.DRAWER_PORT)) return MicrostructureStore(pos.immutable(), DrawerWalls.drawers(level, pos).flatMap { be -> be.tanks.map { StoreSlot(be, it) } })
-            if (!state.`is`(ArtsContent.VESSEL)) return null
-            return (level.getBlockEntity(pos) as? VesselBlockEntity)?.let { MicrostructureStore(it.blockPos, listOf(StoreSlot(it, it.tank))) }
+            if (!isStore(state)) return null
+            val be = level.getBlockEntity(pos) ?: return null
+            val tank = (be as? VesselBlockEntity)?.tank ?: (be as? CartridgeBlockEntity)?.tank ?: return null
+            return MicrostructureStore(be.blockPos, listOf(StoreSlot(be, tank)))
         }
 
         /** The stores within [radius] blocks of [center] in every direction, the nearest first. */
@@ -164,10 +168,12 @@ class DrawersBlock(properties: BlockBehaviour.Properties) : FemtoHorizontalEntit
     }
 
     /** The slot that was clicked, on the front only. */
-    private fun clicked(state: BlockState, level: Level, pos: BlockPos, hit: BlockHitResult): VesselTank? {
+    private fun clicked(state: BlockState, level: Level, pos: BlockPos, hit: BlockHitResult): VesselTank? = clicked(state, level, pos, hit.direction, hit.location)
+
+    fun clicked(state: BlockState, level: Level, pos: BlockPos, side: Direction, hit: Vec3): VesselTank? {
         val facing = state.getValue(HorizontalFacing.FACING)
-        if (hit.direction != facing) return null
-        return (level.getBlockEntity(pos) as? DrawersBlockEntity)?.tanks?.get(DrawersBlockEntity.slotAt(facing, hit.location.subtract(Vec3.atLowerCornerOf(pos))))
+        if (side != facing) return null
+        return (level.getBlockEntity(pos) as? DrawersBlockEntity)?.tanks?.get(DrawersBlockEntity.slotAt(facing, hit.subtract(Vec3.atLowerCornerOf(pos))))
     }
 
     override fun useItemOn(stack: ItemStack, state: BlockState, level: Level, pos: BlockPos, player: Player, hand: InteractionHand, hit: BlockHitResult): InteractionResult {

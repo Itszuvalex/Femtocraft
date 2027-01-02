@@ -276,7 +276,7 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   `CONVERSIONS` and `INTEGRATIONS` in gen_assets. `Conversions` turns blocks and held items into others by a host's
   sneaking touch. The plate dissolves what `Dissolutions` matches and the team has discovered (`Dissolution.isKnown`), never what
   `Dissolutions.isSpared`; keep that check for anything that takes creatures. `client/Dismantling` draws what is on it from the job's progress alone (D38). `IntegrationTableBlockEntity.look` finds stands,
-  vessels and the risk (`Integrations.instability`), `step` runs a tick and `roll` is its luck (set it in tests). Plates and tables reach microstructures through `MicrostructureStore`: a vessel, or a drawer port with every drawer of its wall (`DrawerWalls`). Catalysts go
+  vessels and the risk (`Integrations.instability`), `step` runs a tick and `roll` is its luck (set it in tests). Plates and tables reach microstructures through `MicrostructureStore`: a vessel, a cartridge, or a drawer port with every drawer of its wall (`DrawerWalls`). Hands and conduits reach them, and machines' own tanks, through `MicrostructureAccess` (DECISIONS D40): expose a `MicrostructureTank` with `FragMicrostructureTank`, `givesOnly` if nothing may be put in. Catalysts go
   at the end or on a slip. Lasting abilities on items are `Weave`s (`Weaves.register`, component `femtocraft:weaves`), ticked
   on the player. `Lattices` is the first draft of the integration table's replacement: a host opens a pickaxe on an integration bench
   (`IntegrationBenchBlockEntity`, a 3x3x1 frame multiblock), adds nodes and closes it, in `LatticeScreen` or by looking and clicking in the world (`client/WorldLattice` draws and picks, `BenchHands` checks and acts on the server; setting `FemtoClientConfig`). A picked node is an `Infusion`: the bench draws its microstructures and nanites one by one from ports nearby (`Supply`, every `Lattice.INFUSE_TICKS`) and locks it in once all are there. From then on the item is held open (`Holding`): nanites every `Lattice.HOLD_TICKS` (`Supply.hold`), else heat, and in the end it closes itself. `Lattice` holds the pure rules (strain, holds, room, infusing, haste); the item keeps a `LatticeState`
@@ -310,13 +310,13 @@ v3's ItszuLib "modules" map one-to-one onto fragments, and its capabilities onto
   (`ConduitBlend`, client side).
 - **Logistics**: conduits form a `LogisticsNetwork` (ItszuLib `TileNetwork`). Chips in a conduit face keep their state
   in a `femtocraft:<kind>_connection` component (`ChipData`: shared `ConnectionSettings` plus a buffer) and run one
-  operation per 5000 flops; a `ChipKind` (`ItemChipKind`, `FluidChipKind`, `NaniteChipKind`) says what moves and how
-  much (1 item, 250 mB, 5 nanites), and the network routes each kind separately by channel. A chip's countdown lives in the
+  operation per 5000 flops; a `ChipKind` (`ItemChipKind`, `FluidChipKind`, `NaniteChipKind`, `MicrostructureChipKind`) says what moves and how
+  much (1 item, 250 mB, 5 nanites, 4 microstructures), and the network routes each kind separately by channel. A chip's countdown lives in the
   conduit's `ChipSlots` while it is inserted and is written back to the chip whenever the slot is read from outside
   (`get`); the conduit itself uses `chip(index)`, which does not write. Add a kind by
   subclassing `ChipKind` and listing it in `Chips.KINDS`. Chips carry an ItszuLib `ResourceFilter` (`ChipData.filter`, nine entries, allow
   or deny; edited with ItszuLib's `FilterRow` in the conduit screen's chips tab, DECISIONS D24, D25); the conduit shows
-  its chips as cubes on its arms, faced with the chip (`chip_node_<kind>` textures from `gen_assets.py`) (`ChipNodes`, synced as `chipLayout`), and using one opens that chip's
+  its chips as cubes on its arms, faced with the chip (`chip_node_<kind>` textures from `gen_assets.py`) (`ChipNodes`: a base-6 digit per slot, so a sixth kind needs more room, synced as `chipLayout`), and using one opens that chip's
   `ChipMenu` (D27);
   item chips pull through a block's `LogisticsModules.ITEM_INDEX` (an ItszuLib `ItemStorageIndex`, e.g. the item
   vault's) when it has one. `DistributedManager` matches

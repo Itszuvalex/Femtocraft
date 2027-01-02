@@ -15,6 +15,17 @@ import com.itszuvalex.femtocraft.logistics.Connection
 import com.itszuvalex.femtocraft.logistics.FluidChipKind
 import com.itszuvalex.femtocraft.logistics.ItemChipKind
 import com.itszuvalex.femtocraft.logistics.NaniteChipKind
+import com.itszuvalex.femtocraft.logistics.MicrostructureChipKind
+import com.itszuvalex.femtocraft.logistics.MicrostructureFilterKind
+import com.itszuvalex.femtocraft.logistics.MicrostructureStack
+import com.itszuvalex.femtocraft.arts.ArtsContent
+import com.itszuvalex.femtocraft.arts.CartridgeBlockEntity
+import com.itszuvalex.femtocraft.arts.CartridgeItem
+import com.itszuvalex.femtocraft.arts.DismantlingPlateBlockEntity
+import com.itszuvalex.femtocraft.arts.DrawersBlockEntity
+import com.itszuvalex.femtocraft.arts.VesselBlockEntity
+import com.itszuvalex.femtocraft.nanite.NaniteInfuserBlockEntity
+import com.itszuvalex.femtocraft.nanite.InfuserTank
 import com.itszuvalex.femtocraft.logistics.ItemRepositoryBlockEntity
 import com.itszuvalex.femtocraft.logistics.LogisticsContent
 import com.itszuvalex.femtocraft.logistics.NanoPackMenu
@@ -57,6 +68,10 @@ object LogisticsGameTests {
         DevGameTests.test("conduit_channels_keep_items_apart", body = ::conduitChannels)
         DevGameTests.test("conduit_fluid_chips_move_fluid_between_tanks", body = ::conduitMovesFluid)
         DevGameTests.test("conduit_nanite_chips_move_nanites_between_tanks", body = ::conduitMovesNanites)
+        DevGameTests.test("conduit_microstructure_chips_feed_an_infuser", maxTicks = 200, body = ::conduitFeedsInfuser)
+        DevGameTests.test("conduit_microstructure_chips_reach_a_drawer_wall_through_its_port", maxTicks = 200, body = ::conduitReachesDrawers)
+        DevGameTests.test("conduits_take_microstructures_from_a_plate_and_give_it_none", body = ::plateOnlyGives)
+        DevGameTests.test("chip_layout_tells_every_kind_apart_in_every_slot", body = ::layouts)
         DevGameTests.test("conduit_drops_chips", body = ::conduitDrops)
         DevGameTests.test("conduit_arms_follow_connections", body = ::conduitArms)
         DevGameTests.test("conduit_chip_progress_moves_with_the_chip", body = ::chipProgress)
@@ -154,6 +169,7 @@ object LogisticsGameTests {
     private fun chipItem(kind: ChipKind<*>) = when (kind) {
         FluidChipKind -> LogisticsContent.FLUID_CHIP.get()
         NaniteChipKind -> LogisticsContent.NANITE_CHIP.get()
+        MicrostructureChipKind -> LogisticsContent.MICROSTRUCTURE_CHIP.get()
         else -> LogisticsContent.ITEM_CHIP.get()
     }
 
@@ -292,6 +308,78 @@ object LogisticsGameTests {
             helper.assertTrue(arrived != null && arrived.isSameNanite(NaniteRegistry.dumb(1)) && arrived.amount >= NaniteChipKind.perOp, "nanites arrived, at $arrived")
             helper.assertValueEqual(source.naniteTank.amount + target.naniteTank.amount + buffered(NaniteChipKind, conduits), 30, "nothing lost or duplicated")
         }
+    }
+
+    private fun structure(path: String) = net.minecraft.resources.Identifier.fromNamespaceAndPath(com.itszuvalex.femtocraft.Femtocraft.ID, path)
+
+    /** From a cartridge to the infuser, which takes only what infusions use and up to [InfuserTank.EACH], and runs on it without a vessel nearby. */
+    private fun conduitFeedsInfuser(helper: GameTestHelper) {
+        val mesh = structure("mineral_mesh")
+        val source = helper.place<CartridgeBlockEntity>(BlockPos(2, 1, 4), ArtsContent.CARTRIDGE.get())
+        val infuser = helper.place<NaniteInfuserBlockEntity>(BlockPos(5, 1, 4), com.itszuvalex.femtocraft.nanite.NaniteContent.NANITE_INFUSER.get())
+        source.tank.fill(mesh, 30)
+        helper.assertValueEqual(infuser.microstructures.fill(structure("gel_matrix"), 1), 0, "no infusion uses these")
+        infuser.microstructures.fill(mesh, 40)
+        helper.assertValueEqual(infuser.microstructures.amount, InfuserTank.EACH, "one kind has a limit")
+        infuser.microstructures.drain(mesh, InfuserTank.EACH)
+        val conduits = chipLine(helper, MicrostructureChipKind)
+        helper.succeedWhen {
+            val arrived = infuser.microstructures[mesh]
+            helper.assertTrue(arrived >= MicrostructureChipKind.perOp, "mesh arrived, at $arrived")
+            helper.assertValueEqual(source.tank.amount + arrived + buffered(MicrostructureChipKind, conduits), 30, "nothing lost or duplicated")
+            // Nothing else to draw from: it must come from its own tank.
+            source.tank.drain(mesh, 30)
+            infuser.battery.setStorage(4000.0)
+            infuser.naniteTank.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Industry", 1), true)
+            infuser.inventory.setSlot(0, IItemStack.of(ItemStack(com.itszuvalex.femtocraft.industry.IndustryContent.RIFTIRON_INGOT_DEVOID.get())))
+            infuser.serverTick()
+            helper.assertFalse(infuser.processing.isEmpty, "the infusion started")
+            helper.assertValueEqual(infuser.microstructures[mesh], arrived - 2, "on what the conduit brought")
+        }
+    }
+
+    /** What an output chip brings to a port goes to the slot of the wall that is for it. */
+    private fun conduitReachesDrawers(helper: GameTestHelper) {
+        val source = helper.place<VesselBlockEntity>(BlockPos(2, 1, 4), ArtsContent.VESSEL.get())
+        helper.setBlock(BlockPos(5, 1, 4), ArtsContent.DRAWER_PORT.get())
+        val drawers = listOf(BlockPos(6, 1, 4), BlockPos(7, 1, 4)).map { helper.place<DrawersBlockEntity>(it, ArtsContent.DRAWERS.get()) }
+        val mesh = structure("mineral_mesh")
+        source.tank.fill(mesh, 20)
+        drawers[1].tanks[2].label(mesh)
+        val conduits = chipLine(helper, MicrostructureChipKind)
+        helper.succeedWhen {
+            val arrived = drawers[1].tanks[2].amount
+            helper.assertTrue(arrived >= MicrostructureChipKind.perOp, "in the labelled slot, at $arrived")
+            helper.assertValueEqual(source.tank.amount + drawers.sumOf { be -> be.tanks.sumOf { it.amount } } + buffered(MicrostructureChipKind, conduits), 20, "nothing lost or duplicated")
+        }
+    }
+
+    private fun plateOnlyGives(helper: GameTestHelper) {
+        val plate = helper.place<DismantlingPlateBlockEntity>(CENTER, ArtsContent.PLATE.get())
+        val kind = structure("gel_matrix")
+        val offer = MicrostructureStack(kind, 4)
+        fun pull(filter: com.itszuvalex.itszulib.api.filter.ResourceFilter<MicrostructureStack>) = MicrostructureChipKind.pull(helper.level, plate.blockPos, Direction.UP, MicrostructureStack.EMPTY, 4, filter)
+        helper.assertFalse(MicrostructureChipKind.canAccept(helper.level, plate.blockPos, Direction.UP, offer), "refuses")
+        helper.assertValueEqual(MicrostructureChipKind.push(helper.level, plate.blockPos, Direction.UP, offer, 4), 0, "takes none")
+        plate.tank.fill(kind, 6)
+        // A filter is set with a cartridge that holds the kind.
+        val held = CartridgeItem.with(ItemStack(ArtsContent.CARTRIDGE.get()), structure("mineral_mesh"), 1)
+        helper.assertTrue(MicrostructureFilterKind.fromHeld(ItemStack(ArtsContent.CARTRIDGE.get())) == null, "an empty cartridge names none")
+        val other = MicrostructureChipKind.emptyFilter().apply(com.itszuvalex.itszulib.api.filter.FilterActions.set(0), held)!!
+        helper.assertTrue(pull(other).isEmpty, "the filter holds it back")
+        helper.assertValueEqual(pull(MicrostructureChipKind.emptyFilter()), offer, "gives")
+        helper.assertValueEqual(plate.tank.amount, 2, "the rest is there")
+        helper.succeed()
+    }
+
+    private fun layouts(helper: GameTestHelper) {
+        helper.assertTrue(Chips.KINDS.size < ChipNodes.KINDS, "each kind has a number")
+        val kinds = List(ChipNodes.SLOTS) { ((ChipNodes.KINDS - 1 - it).mod(ChipNodes.KINDS)).toInt() }
+        var layout = (0 until ChipNodes.SLOTS).fold(0L) { l, slot -> ChipNodes.withKind(l, slot, (ChipNodes.KINDS - 1).toInt()) }
+        helper.assertTrue(layout > 0, "full of the last kind it still fits")
+        kinds.forEachIndexed { slot, kind -> layout = ChipNodes.withKind(layout, slot, kind) }
+        helper.assertValueEqual(List(ChipNodes.SLOTS) { ChipNodes.kindAt(layout, it) }, kinds, "kinds by slot")
+        helper.succeed()
     }
 
     private fun conduitChannels(helper: GameTestHelper) {

@@ -69,7 +69,7 @@ object OreCrystals {
 
 /**
  * Grows ores into crystals ([OreCrystals]) in water, with an Industry nanite for each ore to seed them. What is left of the rock
- * goes into microstructure vessels nearby as mineral mesh, if there are any. More of the same nanites make it faster, as in
+ * goes into microstructure vessels nearby as mineral mesh, or waits for a conduit ([tailings]). More of the same nanites make it faster, as in
  * the other machines ([com.itszuvalex.femtocraft.hive.NaniteBoost]). It does not work without a machine core in its [CORE] slot, which says how well it
  * does ([MachineCores], DECISIONS D39).
  */
@@ -78,6 +78,10 @@ class CrystallizerBlockEntity(pos: BlockPos, state: BlockState) : PoweredItemMac
     val tank: FluidStorageArray = object : FluidStorageArray(1, TANK_SIZE, { markDirty() }) {
         override fun canFillFluidType(index: Int, resource: IFluidStack): Boolean = super.canFillFluidType(index, resource) && resource.toMinecraft().`is`(Fluids.WATER)
     }
+
+    /** Mineral mesh that found no room in stores nearby, for conduits to take; what does not fit in here either is lost. */
+    @JvmField
+    val tailings = com.itszuvalex.femtocraft.arts.MicrostructureTank(TAILINGS_ROOM, givesOnly = true) { markDirty() }
 
     /** Whether the last seed does for the next ore as well ([MachineCores.FERTILE]). */
     private var seeded = false
@@ -97,6 +101,7 @@ class CrystallizerBlockEntity(pos: BlockPos, state: BlockState) : PoweredItemMac
         ))
         fragList.addFluidStorage(FragFluidStorage(tank))
         fragList.addTickableFragment(FragFluidAutoIO())
+        fragList.addFragment(com.itszuvalex.femtocraft.arts.FragMicrostructureTank(tailings, com.itszuvalex.itszulib.core.BreakBehavior.DISCARD))
         fragList.addInternalFragment(FragData("Seed", FragData.LEVEL, { _, o -> o.putBoolean("Seeded", seeded) }, { _, i -> seeded = i.getBooleanOr("Seeded", false) }))
     }
 
@@ -135,7 +140,11 @@ class CrystallizerBlockEntity(pos: BlockPos, state: BlockState) : PoweredItemMac
 
     override fun computeResult(stack: ItemStack): Boolean {
         if (!super.computeResult(stack)) return false
-        (level as? ServerLevel)?.let { NearbyStores.put(it, blockPos.center, MicrostructureStore.near(it, blockPos, NearbyStores.RADIUS), TAILINGS, TAILINGS_EACH) }
+        val level = level as? ServerLevel ?: return true
+        val moved = NearbyStores.put(level, blockPos.center, MicrostructureStore.near(level, blockPos, NearbyStores.RADIUS), TAILINGS, tailings[TAILINGS] + TAILINGS_EACH)
+        // All that did not go is kept, as far as there is room.
+        val kept = tailings[TAILINGS] + TAILINGS_EACH - moved
+        if (kept > tailings[TAILINGS]) tailings.fill(TAILINGS, kept - tailings[TAILINGS]) else tailings.drain(TAILINGS, tailings[TAILINGS] - kept)
         return true
     }
 
@@ -151,6 +160,7 @@ class CrystallizerBlockEntity(pos: BlockPos, state: BlockState) : PoweredItemMac
         const val WATER_EACH = 250
         const val SEED_NANITES = 1
         const val TAILINGS_EACH = 1
+        const val TAILINGS_ROOM = 16
 
         @JvmField
         val TAILINGS: Identifier = Identifier.fromNamespaceAndPath(Femtocraft.ID, "mineral_mesh")
