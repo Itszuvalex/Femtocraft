@@ -115,6 +115,12 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
     var shown: GridState? = null
         private set
 
+    /** Client side, on the home block: the pressure in [shown] and the nodes awake in it, worked out once for all frames. */
+    var shownPressure: Map<Int, Int> = emptyMap()
+        private set
+    var shownAwake: Set<Int> = emptySet()
+        private set
+
     /** Client side, on the home block: what is worked on. */
     var shownBase: ItemStack = ItemStack.EMPTY
         private set
@@ -142,6 +148,9 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
             },
             { _, i ->
                 shown = i.read("Grid", GridState.CODEC).orElse(null)
+                val grid = shown?.let { Grids[it.grid] }
+                shownPressure = grid?.pressure(shown!!).orEmpty()
+                shownAwake = grid?.awake(shown!!).orEmpty()
                 shownBase = i.read("Base", ItemStack.CODEC).orElse(ItemStack.EMPTY)
                 available = i.read("Available", Materials.CODEC).orElse(Materials.NONE)
                 safe = i.getIntOr("Safe", Grid.CALM)
@@ -166,7 +175,15 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
     /** The heads over it with what is stacked on them, on both sides. */
     fun heads(): List<PitHead> = level?.let { PitHead.find(it, anchor()) }.orEmpty()
 
-    private fun supply(): Supply = Supply.near(level!!, anchor().offset(2, 0, 2), REACH + 2)
+    /** Where ports and vessels are, as last looked up. */
+    private var sites: List<BlockPos>? = null
+
+    /** Forgets which ports are around, so that the next beat looks for them again. */
+    fun rescan() {
+        sites = null
+    }
+
+    private fun supply(): Supply = Supply.at(level!!, sites ?: Supply.sites(level!!, anchor().offset(2, 0, 2), REACH + 2).also { sites = it })
 
     private fun clamps() = Gantry.clamps(level!!, anchor()).filter { it.works }
 
@@ -174,7 +191,9 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
     fun holds(): Int = Grid.CALM + PressureClampBlockEntity.HOLDS * clamps().size
 
     private fun look(): Boolean {
-        val now = if (state()?.grid == null) Materials.NONE else supply().available
+        val isIdle = state()?.grid == null
+        if (isIdle && available == Materials.NONE) return false
+        val now = if (isIdle) Materials.NONE else supply().available
         val holds = holds()
         return (now != available || holds != safe).also {
             available = now
@@ -330,7 +349,11 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
         // A spark jumps now and then from what is about to go wrong, or has.
         for (at in next.pieces.filterValues { it.burst }.keys + listOfNotNull(next.run?.trouble)) next.pieces[at]?.let { warn(level, place(grid, at), it.kind) }
         // With nothing gained it waits for more pressure, or to be given up.
-        if (next.run?.left(next.pieces) != null || gained(grid, next).isEmpty()) return set(next)
+        if (next.run?.left(next.pieces) != null || gained(grid, next).isEmpty()) {
+            // Clients do not count beats: while it only waits, they need not hear of it.
+            fun seen(s: GridState) = s.copy(run = s.run?.copy(beat = 0, wait = 0))
+            return if (seen(next) == seen(state)) state()!!.grid = next else set(next)
+        }
         state()?.grid = next
         finish(grid, next)
     }
@@ -393,6 +416,7 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
         if (!isHome) return
         val now = level!!.gameTime
         if (now % Run.BEAT_TICKS == 0L) beat()
+        if (now % SCAN_TICKS == 0L) rescan()
         if (now % LOOK_TICKS == 0L && look()) markDirtyAndSync()
     }
 
@@ -404,7 +428,7 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
         val grid = Grids[state.grid] ?: return
         val random = level.random
         val step = WIDTH / grid.size
-        for ((at, _) in grid.pressure(state)) {
+        for (at in shownPressure.keys) {
             val lost = grid.leak(state, at)
             if (lost == 0 || state.pieces[at]?.fused != false || random.nextInt(WISP_TICKS) >= lost) continue
             val sides = grid.neighbours(at).filter { it in grid.cracks || grid.canAdd(state, it) }
@@ -446,6 +470,9 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
         /** Within how many blocks players are told of what a failure cost. */
         private const val HEARD = 8.0
         private const val LOOK_TICKS = 20
+
+        /** How often it looks for new ports. */
+        private const val SCAN_TICKS = 60
 
         /** What escapes from a link, on average once in this many ticks for each pressure it loses. */
         private val WISP = DustParticleOptions(0xE8D890, .45f)

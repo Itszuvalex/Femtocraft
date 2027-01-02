@@ -284,6 +284,8 @@ object WorldPit {
         } else if (looked?.pit === pit) looked = null
 
         fun icon(stack: ItemStack, context: ItemDisplayContext) = ItemStackRenderState().also { resolver.updateForTopItem(it, stack, context, level, null, 0) }
+        // Most pieces are of the same few kinds: each is looked up once a frame.
+        val icons = HashMap<Any, ItemStackRenderState>()
         val step = LatticePitBlockEntity.WIDTH / grid.size
         val size = step * FILLS
         val floor = FLOOR + .004
@@ -295,11 +297,11 @@ object WorldPit {
         // Spot by spot: these are drawn from far to near, so one large quad would cover half of what lies on it.
         for (spot in 0 until grid.size * grid.size) rect(spot, step / 2 * motion.board, 0.0, BOARD)
         fun block(x: Double, z: Double, up: Double, stack: ItemStack, high: Double = 1.0, bright: Boolean = false) {
-            out.blocks += State.Block(x, FLOOR + size * (up * high - .5), z, size, icon(stack, ItemDisplayContext.NONE), bright)
+            out.blocks += State.Block(x, FLOOR + size * (up * high - .5), z, size, icons.getOrPut(stack.item) { icon(stack, ItemDisplayContext.NONE) }, bright)
         }
 
-        val pressure = inside?.let(grid::pressure).orEmpty()
-        val awake = inside?.let(grid::awake).orEmpty()
+        val pressure = if (inside != null) pit.shownPressure else emptyMap()
+        val awake = if (inside != null) pit.shownAwake else emptySet()
         val run = inside?.run
         // Redder the further it is pushed past what the pit holds.
         val hot = ARGB.srgbLerp(((inside?.let { grid.strain(it, pit.safe) } ?: 0) / 6f).coerceIn(0f, 1f), LINKED, TROUBLE)
@@ -356,7 +358,7 @@ object WorldPit {
             val bright = piece.glow > 0
             block(piece.x + shake, piece.z - shake, piece.up, piece.kind.stack(), bright = bright)
             if (piece.fill > 0) out.blocks += State.Block(piece.x + shake, FLOOR + size * (piece.up - .5 + FILL_HALF * (piece.fill - 1)), piece.z - shake, size,
-                icon(piece.kind.filling(), ItemDisplayContext.NONE), true, piece.fill)
+                icons.getOrPut(piece.kind) { icon(piece.kind.filling(), ItemDisplayContext.NONE) }, true, piece.fill)
             if (bright) (step * (.5 + .25 * (1 - piece.glow))).let { half ->
                 out.rects += State.Rect(piece.x - half, piece.z - half, piece.x + half, piece.z + half, floor + .07, ARGB.color((piece.glow * 200).toInt(), LOOKED))
             }

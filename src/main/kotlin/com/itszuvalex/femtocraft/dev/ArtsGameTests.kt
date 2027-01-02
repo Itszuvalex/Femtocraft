@@ -763,6 +763,7 @@ object ArtsGameTests {
         helper.setBlock(port, ArtsContent.NANITE_PORT.get())
         val tank = helper.place<NaniteRepositoryBlockEntity>(port.south(), LogisticsContent.NANITE_REPOSITORY.get()).naniteTank
         tank.fill(NaniteStack("Industry", 10), true)
+        pit.rescan()
         clamps.forEach { it.battery.setStorage(it.battery.maxStorage()) }
         var beats = 0
         while (pit.grid() != null && beats++ < 190) pit.beat { 0 }
