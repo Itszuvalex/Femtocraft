@@ -1013,15 +1013,15 @@ object DevShowcase {
                 val d = chips.defaults(face)
                 val filter = held?.let { d.filter.apply(com.itszuvalex.itszulib.api.filter.FilterActions.set(0), it) } ?: d.filter
                 stack.set(chips.component, d.with(settings = d.settings.copy(direction = direction), filter = filter))
-                (level.getBlockEntity(at) as? com.itszuvalex.femtocraft.logistics.ConduitBlockEntity)?.conduit?.chips?.get(face.get3DDataValue())?.setSlot(0, IItemStack.of(stack))
+                (level.getBlockEntity(at) as? com.itszuvalex.femtocraft.logistics.ConduitBlockEntity)?.conduit?.chips?.get(face.get3DDataValue())?.setSlot(3, IItemStack.of(stack))
             }
-            if (t == 5) {
+            if (t == 30) {
                 chip(conduits[0], net.minecraft.core.Direction.WEST, com.itszuvalex.femtocraft.logistics.ConnectionDirection.INPUT, cartridge("mineral_mesh", 1))
                 chip(conduits[2], net.minecraft.core.Direction.UP, com.itszuvalex.femtocraft.logistics.ConnectionDirection.OUTPUT)
                 chip(conduits[3], net.minecraft.core.Direction.EAST, com.itszuvalex.femtocraft.logistics.ConnectionDirection.OUTPUT)
             }
             if (view == PROGRESSION_VIEW + 6 && t == MENU_DELAY)
-                (level.getBlockEntity(conduits[0]) as? com.itszuvalex.femtocraft.logistics.ConduitBlockEntity)?.openChipMenu(p, net.minecraft.core.Direction.WEST.get3DDataValue() * com.itszuvalex.femtocraft.logistics.LogisticsConduit.CHIPS_PER_FACE)
+                (level.getBlockEntity(conduits[0]) as? com.itszuvalex.femtocraft.logistics.ConduitBlockEntity)?.openChipMenu(p, net.minecraft.core.Direction.WEST.get3DDataValue() * com.itszuvalex.femtocraft.logistics.LogisticsConduit.CHIPS_PER_FACE + 3)
         }
         if (view == PROGRESSION_VIEW + 3 && t == 1) framed(level, listOf(industry.IRON_ORE_CRYSTAL.get(), industry.RIFTIRON_ORE_CRYSTAL.get(), industry.PHASEMETAL_ORE_CRYSTAL.get()))
     }

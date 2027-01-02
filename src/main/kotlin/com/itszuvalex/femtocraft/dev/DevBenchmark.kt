@@ -100,7 +100,6 @@ object DevBenchmark {
         Section("wireless power: 49 mounts, 147 machines", ::wireless),
         Section("wired power: 1000 conduits, 100 machines", ::wired),
         Section("logistics: 1000 conduits, 200 chips", ::logistics),
-        Section("microstructure logistics: 40 chips at the port of 200 full drawers", ::microstructures),
         Section("computation: 300 conduits, 20 mainframes, 20 autocrafters", ::computation),
         Section("hives: 16", ::hives),
         Section("lattice pits: one filling, one waiting", ::pits),
@@ -108,6 +107,7 @@ object DevBenchmark {
         Section("light and crystals: 100 clusters, 4 poles", ::decoration),
         Section("progression: 50 crystallizers, 50 infusers, 25 vessels", ::progression),
         Section("100 dismantling plates at work") { level, at -> plates(level, at, true) },
+        Section("microstructure logistics: 40 chips at the port of 200 full drawers", ::microstructures),
     )
 
     /** What was sent, by what it was. */
@@ -589,13 +589,17 @@ object DevBenchmark {
         for (i in 0 until 2) {
             val anchor = at.offset(4 + i * 16, 0, 4)
             FrameMultiblocks.LATTICE_PIT.formAt(level, anchor)
-            level.put(anchor.offset(0, 3, 0), ArtsContent.PIT_HEAD.get())
+            repeat(com.itszuvalex.femtocraft.arts.Gantry.TOP) { com.itszuvalex.femtocraft.arts.Gantry.grow(level, anchor) }
+            level.put(anchor.offset(2, 3, 2), ArtsContent.PIT_HEAD.get())
+            val clamps = com.itszuvalex.femtocraft.arts.Gantry.CLAMPS.map { level.place<com.itszuvalex.femtocraft.arts.PressureClampBlockEntity>(anchor.offset(it), ArtsContent.CLAMP.get()) }
             val pit = level.getBlockEntity(anchor) as LatticePitBlockEntity
             // One that is filled, and one that waits for what it needs.
             fun start() {
+                clamps.forEach { it.battery.setStorage(it.battery.maxStorage()) }
                 if (pit.grid() != null) return
                 check(pit.start(player, ItemStack(Items.IRON_PICKAXE))) { "the pit does not start" }
                 for ((spot, kind) in Grids.CUTTING_EDGE_SOLVED) pit.put(spot, kind)
+                pit.push(Grids.SOLVED_PUSH - com.itszuvalex.femtocraft.arts.Grid.CALM)
                 pit.fill(CATALYST_SLOT)
                 check(pit.run(i == 0)) { "the pit does not run" }
             }

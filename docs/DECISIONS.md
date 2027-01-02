@@ -1324,9 +1324,11 @@ elsewhere. Two ways now, by hand first and by pipe after, as the plan has it for
 - The **Microstructure Cartridge**: one kind, up to 36. Use an empty one on a vessel, a drawer's slot, a drawer port or a machine's tank to fill it, a filled one
   to pour. From a mixed tank it takes the kind there is most of. Sneaking sets it down as a small block, which plates, tables and conduits
   use like a vessel. Empty ones stack to 16.
-- The **Microstructure Logistics Chip**: conduits move them like nanites, 4 an operation, with the same channels and filters. A filter entry is set by clicking
+- The **Basic Microstructure Chip**: conduits move them like nanites, 4 an operation, with the same channels and filters. A filter entry is set by clicking
   with a cartridge that holds the kind. A drawer port stands for its whole wall.
 - The Dismantling Plate gives to both and takes from neither. The Nanite Infuser keeps 16 of each kind some infusion uses, and uses those before it
   reaches for a vessel; the Crystallizer keeps up to 16 of its leftover mineral mesh for a conduit when there is no vessel. What a machine keeps is lost with it.
-- Networks ask every input and output each tick, so a port's wall is looked up once a second, not each time.
+- Networks ask every output for room each tick, so a port's wall is looked up every one to two seconds, and keeps which tank had room for a kind, or that
+  none had: 20 chips trying to fill a full wall of 200 drawers cost 6 ms a tick before, 0.16 ms now (`tools/bench.sh`). Chips notice within two seconds
+  that a full wall has room again.
 - To see it: `-Pshowcase=115` (a vessel into drawers and a cartridge), 116 (a chip's screen with its filter).

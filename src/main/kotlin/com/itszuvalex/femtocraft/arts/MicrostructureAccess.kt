@@ -18,6 +18,15 @@ object MicrostructureAccess {
 
     private class Wall(val until: Long, val drawers: List<DrawersBlockEntity>) {
         val tanks: List<MicrostructureTank> = drawers.flatMap { it.tanks }
+
+        /** For each kind asked about, a tank that had room for it; null for none, which holds until the wall is looked up again. */
+        private val room = HashMap<Identifier, MicrostructureTank?>()
+
+        fun accepts(kind: Identifier): Boolean {
+            val known = room[kind]
+            if (if (known == null) kind in room else known.hasRoom(kind)) return known != null
+            return tanks.firstOrNull { it.hasRoom(kind) }.also { room[kind] = it } != null
+        }
     }
 
     private val walls = WeakHashMap<Level, Long2ObjectOpenHashMap<Wall>>()
@@ -28,29 +37,35 @@ object MicrostructureAccess {
         return when {
             be is DrawersBlockEntity -> be.tanks
             be != null -> IBlockEntity.of(be)?.getModule(Microstructures.TANK, side)?.let(::listOf) ?: emptyList()
-            level.getBlockState(pos).`is`(ArtsContent.DRAWER_PORT) -> wall(level, pos)
+            level.getBlockState(pos).`is`(ArtsContent.DRAWER_PORT) -> if (level.isClientSide) DrawerWalls.drawers(level, pos).flatMap { it.tanks } else wall(level, pos).tanks
             else -> emptyList()
         }
     }
 
-    private fun wall(level: Level, port: BlockPos): List<MicrostructureTank> {
-        if (level.isClientSide) return DrawerWalls.drawers(level, port).flatMap { it.tanks }
+    private fun wall(level: Level, port: BlockPos): Wall {
         val known = walls.getOrPut(level) { Long2ObjectOpenHashMap() }
         val now = level.gameTime
-        known[port.asLong()]?.let { if (now < it.until && it.until <= now + KEEP_TICKS && it.drawers.none { be -> be.isRemoved }) return it.tanks }
+        known[port.asLong()]?.let { if (now < it.until && it.until < now + 2 * KEEP_TICKS && it.drawers.none { be -> be.isRemoved }) return it }
         known.values.removeIf { it.until <= now }
-        return Wall(now + KEEP_TICKS, DrawerWalls.drawers(level, port)).also { known.put(port.asLong(), it) }.tanks
+        // Not every port in the same tick.
+        val until = now + KEEP_TICKS + Math.floorMod(port.hashCode(), KEEP_TICKS.toInt())
+        return Wall(until, DrawerWalls.drawers(level, port)).also { known.put(port.asLong(), it) }
     }
 
     /** Whether something that passes microstructures on can join the block at [pos]. */
     fun isStore(level: Level, pos: BlockPos, side: Direction): Boolean = level.getBlockState(pos).`is`(ArtsContent.DRAWER_PORT) || tanks(level, pos, side).isNotEmpty()
 
-    fun canAccept(tanks: List<MicrostructureTank>, kind: Identifier): Boolean = tanks.any { !it.givesOnly && it.roomFor(kind) > 0 }
+    private fun MicrostructureTank.hasRoom(kind: Identifier) = !givesOnly && roomFor(kind) > 0
+
+    /** Whether the block at [pos] has room for [kind]; that a full wall of drawers has some again shows within two seconds. Cheap enough to ask many times a tick. */
+    fun canAccept(level: Level, pos: BlockPos, side: Direction, kind: Identifier): Boolean =
+        if (!level.isClientSide && level.isLoaded(pos) && level.getBlockState(pos).`is`(ArtsContent.DRAWER_PORT)) wall(level, pos).accepts(kind)
+        else tanks(level, pos, side).any { it.hasRoom(kind) }
 
     /** Puts up to [n] of [kind] into [tanks]: those that hold it already first, then those labelled for it, then empty ones. @return How much went in. */
     fun fill(tanks: List<MicrostructureTank>, kind: Identifier, n: Int): Int {
         var left = n
-        for (tank in tanks.filter { !it.givesOnly && it.roomFor(kind) > 0 }.sortedBy { it.fillOrder })
+        for (tank in tanks.filter { it.hasRoom(kind) }.sortedBy { it.fillOrder })
             if (left > 0) left -= tank.fill(kind, left)
         return n - left
     }

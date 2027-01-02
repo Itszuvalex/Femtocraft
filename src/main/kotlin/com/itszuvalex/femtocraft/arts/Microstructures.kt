@@ -122,6 +122,9 @@ open class MicrostructureTank(val capacity: Int, val givesOnly: Boolean = false,
 
     fun contents(): Map<Identifier, Int> = held.toMap()
 
+    /** What it holds some of, in order; a view. */
+    val kinds: Set<Identifier> get() = held.keys
+
     operator fun get(kind: Identifier): Int = held[kind] ?: 0
 
     /** Nothing about it is worth keeping. */

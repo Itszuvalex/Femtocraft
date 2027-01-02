@@ -49,7 +49,7 @@ class CartridgeBlock(properties: BlockBehaviour.Properties) : FemtoEntityBlock<C
     override fun getShape(state: BlockState, level: BlockGetter, pos: BlockPos, context: CollisionContext): VoxelShape = SHAPE
 
     companion object {
-        private val SHAPE: VoxelShape = box(3.5, 0.0, 3.5, 12.5, 13.0, 12.5)
+        private val SHAPE: VoxelShape = box(3.5, 0.0, 3.5, 12.5, 16.0, 12.5)
     }
 }
 

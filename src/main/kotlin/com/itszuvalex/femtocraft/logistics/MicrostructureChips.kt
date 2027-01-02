@@ -52,12 +52,12 @@ object MicrostructureChipKind : ChipKind<MicrostructureStack>("microstructure", 
     override val filterable: Boolean get() = true
 
     override fun canAccept(level: Level, pos: BlockPos, side: Direction, offer: MicrostructureStack): Boolean =
-        MicrostructureAccess.canAccept(MicrostructureAccess.tanks(level, pos, side), offer.kind)
+        MicrostructureAccess.canAccept(level, pos, side, offer.kind)
 
     override fun pull(level: Level, pos: BlockPos, side: Direction, buffer: MicrostructureStack, max: Int, filter: ResourceFilter<MicrostructureStack>): MicrostructureStack {
         val tanks = MicrostructureAccess.tanks(level, pos, side)
         val kind = if (!buffer.isEmpty) buffer.kind
-        else tanks.firstNotNullOfOrNull { tank -> tank.contents().keys.firstOrNull { filter.test(MicrostructureStack(it, 1)) } } ?: return buffer
+        else tanks.firstNotNullOfOrNull { tank -> tank.kinds.firstOrNull { filter.test(MicrostructureStack(it, 1)) } } ?: return buffer
         val got = MicrostructureAccess.drain(tanks, kind, max)
         return if (got <= 0) buffer else MicrostructureStack(kind, buffer.amount + got)
     }

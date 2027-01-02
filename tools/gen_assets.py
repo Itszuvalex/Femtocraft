@@ -326,8 +326,8 @@ def around(box):
 
 
 CARTRIDGE = [
-    ([3.5, 0, 3.5, 12.5, 4, 12.5], {"up": "top", "*": "base"}), ([3.5, 11, 3.5, 12.5, 12, 12.5], {"*": "base"}), ([5.5, 12, 5.5, 10.5, 13, 10.5], {"*": "side"}),
-    *[(box, {"*": "side"}) for box in around([3.5, 4, 3.5, 4.5, 11, 4.5])], *[(box, {"*": "screen"}) for box in around([4.5, .3, 3.4, 11.5, 3.7, 3.5])]]
+    ([3.5, 0, 3.5, 12.5, 4, 12.5], {"up": "top", "*": "base"}), ([3.5, 14, 3.5, 12.5, 15, 12.5], {"*": "base"}), ([5.5, 15, 5.5, 10.5, 16, 10.5], {"*": "side"}),
+    *[(box, {"*": "side"}) for box in around([3.5, 4, 3.5, 4.5, 14, 4.5])], *[(box, {"*": "screen"}) for box in around([4.5, .3, 3.4, 11.5, 3.7, 3.5])]]
 
 BLOCKS = {
     # name: (display name, model, drops, tool)
@@ -505,7 +505,7 @@ ITEMS = {
     "logistics_item_chip_basic": ("Basic Item Logistics Chip", "itemlogisticsitemchipbasic"),
     "logistics_fluid_chip_basic": ("Basic Fluid Logistics Chip", "itemlogisticsfluidchipbasic"),
     "logistics_nanite_chip_basic": ("Basic Nanite Logistics Chip", "itemlogisticsnanitechipbasic"),
-    "logistics_microstructure_chip_basic": ("Basic Microstructure Logistics Chip", "itemlogisticsmicrostructurechipbasic"),
+    "logistics_microstructure_chip_basic": ("Basic Microstructure Chip", "itemlogisticsmicrostructurechipbasic"),
     "nano_pack": ("Nano Pack", "itemnanopack"),
     "dumb_dust": ("Dumb Dust", "dust_dumb"),
     "cyberleaf": ("Cyberleaf", "itemcyberleaf"),
@@ -2425,7 +2425,7 @@ def main():
                 # What it holds, as a block in its colour (client/FemtoTints.CartridgeTint).
                 model = block_model(name, kind)
                 model["textures"]["fill"] = f"{NS}:block/microstructure_cubes"
-                model["elements"].append({"from": [4.8, 4, 4.8], "to": [11.2, 10.4, 11.2], "faces": {d: {"texture": "#fill", "tintindex": 0} for d in ("north", "south", "east", "west")}})
+                model["elements"].append({"from": [4.8, 4, 4.8], "to": [11.2, 13.6, 11.2], "faces": {d: {"texture": "#fill", "tintindex": 0} for d in ("north", "south", "east", "west")}})
                 write(os.path.join(ASSETS, "models", "item", f"{name}.json"), model)
                 item_model = {"type": "minecraft:model", "model": f"{NS}:item/{name}", "tints": [{"type": f"{NS}:cartridge"}]}
             if kind[0] == "lantern":
