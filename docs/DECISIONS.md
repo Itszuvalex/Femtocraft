@@ -1332,3 +1332,20 @@ elsewhere. Two ways now, by hand first and by pipe after, as the plan has it for
   none had: 20 chips trying to fill a full wall of 200 drawers cost 6 ms a tick before, 0.16 ms now (`tools/bench.sh`). Chips notice within two seconds
   that a full wall has room again.
 - To see it: `-Pshowcase=115` (a vessel into drawers and a cartridge), 116 (a chip's screen with its filter).
+
+## D41. Chips go into conduits by hand, and conduits say what they touch — PROPOSED (maintainer asked 2027-01-02; details proposed)
+
+The maintainer found putting chips into conduits clunky, and the conduit screen no longer told which faces touch a block, which made it guesswork.
+
+- **Use a chip on a conduit** and one goes in (`logistics/ChipPlacement.kt`). It goes to the face aimed at if the block there has something for that
+  kind of chip, otherwise to the nearest face whose block does: never towards another conduit, and a fluid chip finds the tank, not the chest. While a chip is held
+  the ends of the arms it could go to are wider to aim at, and the corner it would take is outlined (`client/Previews`).
+- **Using takes from the block, sneaking puts into it**, outlined blue and orange. The chip is set to the side of the block it touches; its filter stays.
+- **Nothing for the chip around the conduit**: the screen opens, as it did, so chips can still be put in ahead of the blocks.
+- **Sneak with empty hands on a chip** to take it out. A chip with no filter and nothing in its buffer is blank again, so it stacks.
+- **The screen** has a row per face: the side as the player sees it, the block there with its picture, and the four slots. Faces with something for a chip
+  have a green bar; the others' slots are dark, and a chip in one is ringed red. A bar over a chip is blue or orange, as above. Hovering a row
+  says which kinds of chip work there. Shift-click puts in one chip, into the face that uses it and has the fewest; it filled all 24 slots before.
+- **New chips take from the block** on every face. In v3 those in the top, south and east faces gave instead. Chips already set keep their settings.
+- The conduit works out which faces have something for which kind when a neighbour changes, and syncs it as one number (`LogisticsConduit.reach`). Nothing ticks for it.
+- To see it: `-Pshowcase=117` (a chip in hand), 118 (the screen), 119 (its chips tab).

@@ -81,16 +81,12 @@ data class ConnectionSettings(
         }
 
         /**
-         * A new chip's settings when first used in [face]: v3 made even-indexed faces (down, north, west) inputs and
-         * the others outputs, facing back into the inventory.
+         * A new chip's settings when first used in [face]: it takes from the block there, through the side it touches. (v3 made
+         * up, south and east faces outputs, which nobody could guess; DECISIONS D41.)
          */
         fun defaults(face: Direction?, flops: Double): ConnectionSettings = ConnectionSettings(
             flops, "default", false,
-            when {
-                face == null -> ConnectionDirection.DISABLED
-                face.get3DDataValue() % 2 == 0 -> ConnectionDirection.INPUT
-                else -> ConnectionDirection.OUTPUT
-            },
+            if (face == null) ConnectionDirection.DISABLED else ConnectionDirection.INPUT,
             face?.opposite ?: Direction.NORTH,
         )
     }
@@ -189,6 +185,9 @@ abstract class ChipKind<B : Any>(
     /** Orders output buffers in the network. */
     abstract fun sortKey(b: B): String
 
+    /** Whether the block at [pos], accessed from [side], holds the sort of thing this kind moves at all. */
+    abstract fun isStore(level: Level, pos: BlockPos, side: Direction): Boolean
+
     /** Whether the block at [pos], accessed from [side], would take some of [offer]. */
     abstract fun canAccept(level: Level, pos: BlockPos, side: Direction, offer: B): Boolean
 
@@ -217,6 +216,8 @@ object ItemChipKind : ChipKind<ItemStack>("item", ItemStack.OPTIONAL_CODEC, Item
     override fun sortKey(b: ItemStack) = BuiltInRegistries.ITEM.getKey(b.item).toString()
 
     private fun handler(level: Level, pos: BlockPos, side: Direction) = level.getCapability(Capabilities.Item.BLOCK, pos, side)
+
+    override fun isStore(level: Level, pos: BlockPos, side: Direction) = level.getBlockEntity(pos) != null && handler(level, pos, side) != null
 
     override fun canAccept(level: Level, pos: BlockPos, side: Direction, offer: ItemStack): Boolean {
         val handler = handler(level, pos, side) ?: return false
@@ -276,6 +277,8 @@ object FluidChipKind : ChipKind<FluidStack>("fluid", FluidStack.OPTIONAL_CODEC, 
 
     private fun handler(level: Level, pos: BlockPos, side: Direction) = level.getCapability(Capabilities.Fluid.BLOCK, pos, side)
 
+    override fun isStore(level: Level, pos: BlockPos, side: Direction) = level.getBlockEntity(pos) != null && handler(level, pos, side) != null
+
     override fun canAccept(level: Level, pos: BlockPos, side: Direction, offer: FluidStack): Boolean {
         val handler = handler(level, pos, side) ?: return false
         val resource = FluidResource.of(offer)
@@ -314,6 +317,8 @@ object NaniteChipKind : ChipKind<NaniteStack>("nanite", NaniteStack.CODEC, Nanit
         if (!level.isLoaded(pos)) return null
         return level.getBlockEntity(pos)?.let(IBlockEntity::of)?.getModule(NaniteModules.NANITE_TANK, side)
     }
+
+    override fun isStore(level: Level, pos: BlockPos, side: Direction) = tank(level, pos, side) != null
 
     override fun canAccept(level: Level, pos: BlockPos, side: Direction, offer: NaniteStack): Boolean {
         val tank = tank(level, pos, side) ?: return false
@@ -530,6 +535,31 @@ object Chips {
         return chip
     }
 
+    /**
+     * A copy of [chip] as put into conduit face [face] by hand: set to [direction] and to the side of the block it touches
+     * there. Its filter, channel and buffer stay.
+     */
+    fun placed(chip: ItemStack, face: Direction, direction: ConnectionDirection): ItemStack {
+        val kind = kindOf(chip) ?: return chip
+        return chip.copy().also { set(kind, it, face, direction) }
+    }
+
+    private fun <B : Any> set(kind: ChipKind<B>, chip: ItemStack, face: Direction, direction: ConnectionDirection) {
+        val d = kind.data(chip, face)
+        write(kind, chip, d.with(settings = d.settings.copy(direction = direction, interfaceDirection = face.opposite)))
+    }
+
+    /** [chip], made blank again (so it stacks) if all it holds is what [placed] sets anyway. */
+    fun blankIfUnset(chip: ItemStack): ItemStack = chip.also { kindOf(it)?.let { kind -> clear(kind, it) } }
+
+    private fun <B : Any> clear(kind: ChipKind<B>, chip: ItemStack) {
+        val d = chip.get(kind.component) ?: return
+        val blank = kind.defaults(null)
+        if (!kind.isEmpty(d.buffer) || d.filter != blank.filter || d.settings.channel != blank.settings.channel || d.settings.paused) return
+        chip.remove(kind.component)
+        chip.set(DataComponents.MAX_STACK_SIZE, chip.item.defaultMaxStackSize)
+    }
+
     private fun <B : Any> cycle(kind: ChipKind<B>, chip: ItemStack, face: Direction, mode: Boolean, forward: Boolean) {
         val d = kind.data(chip, face)
         write(kind, chip, d.with(settings = d.settings.cycled(mode, forward)))
@@ -541,6 +571,10 @@ object Chips {
  * tooltip the connection state.
  */
 class ChipItem(val kind: ChipKind<*>, properties: Properties) : Item(properties) {
+    /** A conduit takes the click even when sneaking ([ChipPlacement]). */
+    override fun doesSneakBypassUse(stack: ItemStack, level: net.minecraft.world.level.LevelReader, pos: BlockPos, player: net.minecraft.world.entity.player.Player): Boolean =
+        level.getBlockState(pos).`is`(LogisticsContent.CONDUIT.get())
+
     override fun isBarVisible(stack: ItemStack): Boolean = stack.has(kind.component)
 
     override fun getBarWidth(stack: ItemStack): Int {

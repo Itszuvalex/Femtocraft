@@ -81,7 +81,7 @@ object DevShowcaseClient {
         NeoForge.EVENT_BUS.addListener { _: ClientTickEvent.Post ->
             val mc = Minecraft.getInstance()
             val nanites = mc.player?.let { com.itszuvalex.femtocraft.nanite.PlayerNanites.tank(it).contents().isNotEmpty() } ?: false
-            mc.options.hideGui = !nanites && DevShowcase.currentView != 23
+            mc.options.hideGui = !nanites && DevShowcase.currentView != 23 && DevShowcase.currentView != DevShowcase.CHIP_VIEW
             shoot(mc)
             // Eating a core: the picture is taken while the key is held.
             if (DevShowcase.currentView == DevShowcase.EATING_VIEW) mc.options.keyUse.setDown(DevShowcase.viewTicks in 165..205)
@@ -114,6 +114,10 @@ object DevShowcaseClient {
                 panelOpenedFor = screen
                 val title = if (DevShowcase.currentView == DevShowcase.LINKS_VIEW) "gui.femtocraft.machine_hive.title" else "gui.femtocraft.hive.machines.title"
                 screen.panels().firstOrNull { it.title == net.minecraft.network.chat.Component.translatable(title) }?.let(screen::togglePanel)
+            }
+            if (screen != null && screen !== panelOpenedFor && DevShowcase.currentView == DevShowcase.CHIP_VIEW + 2) {
+                panelOpenedFor = screen
+                screen.panels().firstOrNull { it.title == net.minecraft.network.chat.Component.translatable("gui.femtocraft.conduit.chips.title") }?.let(screen::togglePanel)
             }
             // The lights view opens the colour tab.
             if (screen != null && screen !== panelOpenedFor && (DevShowcase.currentView == DevShowcase.LIGHTS_VIEW || DevShowcase.currentView > DevShowcase.CUBES_VIEW)) {
