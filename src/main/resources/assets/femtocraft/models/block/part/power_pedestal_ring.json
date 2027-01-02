@@ -11,8 +11,7 @@
   "visibility": {
     "Box001": false,
     "Box002": true,
-    "Box003": true,
-    "Box004": true,
-    "Box005": true
+    "Box003": false,
+    "Box004": false
   }
 }

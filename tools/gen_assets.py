@@ -1330,8 +1330,7 @@ def part_models():
         "crystal_mount_bottom_grip": ("crystal_mount", mount, ["BottomGripBase"]),
         "crystal_mount_top_grip": ("crystal_mount", mount, ["TopGripBase"]),
     }
-    for part, obj, groups in [("power_pedestal_rods", "power_pedestal", ["Box002", "Box003", "Box004", "Box005"]), ("power_sink_sphere", "power_sink", ["Sphere"]),
-                              ("power_sink_inner_ring", "power_sink", ["InnerTorus"]), ("power_sink_outer_ring", "power_sink", ["OuterTorus"])]:
+    for part, obj, groups in [("power_pedestal_ring", "power_pedestal", ["Box002"]), ("power_sink_ring", "power_sink", ["OuterTorus"])]:
         parts[part] = (obj, gate_textures(obj), groups)
     for i in range(1, 4):
         parts[f"germination_chamber_sprinkler{i}"] = ("germination_chamber", CHAMBER_TEXTURES, [f"Sprinkler{i}"])

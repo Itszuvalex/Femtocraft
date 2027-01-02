@@ -1132,8 +1132,8 @@ a consumer on one network and a producer on the other, with one small battery (2
   end in the air.
 - **Models** are v3's `power_pedestal` and `power_sink`, made for other blocks it never finished: placeholders, to be
   replaced (maintainer). The sink's texture still had the
-  guide lines of its UV map: `gen_obj.py` fills those of its cage from the texels beside them, and draws its sphere and
-  rings in grey, as light. Which model is which gate, and the numbers and recipes, are proposed.
+  guide lines of its UV map: `gen_obj.py` fills those of its cage from the texels beside them, and turns its light layer grey.
+  The moving parts of both are now square rings (D34). Which model is which gate, and the numbers and recipes, are proposed.
 
 **Orbital Equalizer** (`power/OrbitalEqualizer.kt`): one much more expensive block that evens out the two networks,
 kept at about half charge (maintainer). The name and texture are those of the 1.7.10 alpha's Orbital Equalizer, which did
@@ -1180,10 +1180,13 @@ texture (`square_chamber`). The sprinklers slide over the soil; v3's swung, whic
 maintainer's pick of three drafts), and the crystal a stepped box (`crystal_mount` in `tools/gen_obj.py`, in v3's texture). Nothing in it
 spins any more, v3's did ("if it's blocky, it probably shouldn't rotate"); the crystal floats up and down.
 
+**Power Sink and Power Pedestal** (the maintainer's pick of three drafts each): the sink's sphere and round rings are square rings that
+fall through its cage, shrinking, into the floor; the pedestal's circling rods are square rings that climb its waist. Each moves the way its
+power goes: into the wires, or out of them (`power_sink` and `power_pedestal` in `tools/gen_obj.py`, drawn by `PowerGateRenderer`). v3's cage and
+plates stay; the plates' 45 degree sides are allowed.
+
 **Blocks that still break this** (every block model and renderer checked 2027-01-01; not changed, each needs the maintainer's word):
 
 | Block | What is not blocky |
 |---|---|
-| Power Sink | A sphere inside two round rings. Its model is a placeholder already (D33) |
-| Power Pedestal | Its rods circle its waist, so they pass through every angle. Its shape is fine: boxes, and plates with 45 degree sides. Also a placeholder (D33) |
 | Crystal Cluster | Ten tapering, leaning crystals. Whether natural crystals count is the maintainer's call |

@@ -204,8 +204,8 @@ object FemtoRenderers {
     }
 
     /**
-     * The gates between wired and wireless power: the pedestal's rods circle its waist, and the
-     * sink's sphere spins inside two tumbling rings, all in the gate's colour, with a node's beams.
+     * The gates between wired and wireless power: square rings climb the pedestal's waist, out of the wires, and sink
+     * through the sink's cage, into them, all in the gate's colour, with a node's beams.
      */
     class PowerGateRenderer : BlockEntityRenderer<com.itszuvalex.femtocraft.power.PowerGateBlockEntity, PowerGateState> {
         override fun createRenderState() = PowerGateState()
@@ -222,18 +222,21 @@ object FemtoRenderers {
         }
 
         override fun submit(state: PowerGateState, poseStack: PoseStack, collector: SubmitNodeCollector, camera: CameraRenderState) {
-            fun turning(part: String, axis: Vector3f, degreesPerTick: Float) {
+            /** [part], whose middle is [from] pixels up, drawn [to] pixels up and [wide] times its width. */
+            fun ring(part: String, from: Float, to: Float, wide: Float) {
                 poseStack.pushPose()
-                rotateAbout(poseStack, Vector3f(.5f, .5f, .5f), axis, state.time * degreesPerTick)
+                poseStack.translate(.5f, (to - from) / 16, .5f)
+                poseStack.scale(wide, 1f, wide)
+                poseStack.translate(-.5f, 0f, -.5f)
                 draw(poseStack, collector, part, state.color, state.lightCoords)
                 poseStack.popPose()
             }
-            if (state.toWireless) {
-                turning(ObjParts.PEDESTAL_RODS, Vector3f(0f, 1f, 0f), 1f)
-            } else {
-                turning(ObjParts.SINK_SPHERE, Vector3f(0f, 1f, 0f), 1f)
-                turning(ObjParts.SINK_INNER_RING, Vector3f(1f, 0f, 0f), 2f)
-                turning(ObjParts.SINK_OUTER_RING, Vector3f(0f, 0f, 1f), 1f)
+            // The rings come and go inside the plates, and the sink's from under the cage's top edge.
+            if (state.toWireless) for (i in 0 until 3) {
+                ring(ObjParts.PEDESTAL_RING, 5.5f, 4f + 8f * Mth.frac(state.time / 60 + i / 3f), 1f)
+            } else for (i in 0 until 4) {
+                val fallen = Mth.frac(state.time / 100 + i / 4f)
+                ring(ObjParts.SINK_RING, 12.5f, 15f - 14f * fallen, 1f - .7f * fallen)
             }
             state.submitBeams(poseStack, collector, camera, state.color)
         }
