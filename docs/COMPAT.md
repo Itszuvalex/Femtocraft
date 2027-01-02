@@ -89,6 +89,20 @@ item does) are code: `Weaves.register`.
 The Mining Rig takes blocks in `c:ores`. It leaves the rock that `c:ores_in_ground/deepslate` or `c:ores_in_ground/netherrack` name, otherwise stone. Put an ore in the
 block tag `femtocraft:mining_rig_spares` to keep it from rigs.
 
+## Crops and the field tender
+
+The Field Tender harvests and plants every block that is a `CropBlock` or `StemBlock` by itself, and takes any fruit that an attached stem holds. For others there are block tags:
+
+| Tag | For |
+|---|---|
+| `femtocraft:tender_crops` | plants with an `age` that are ripe at its end and start over, such as nether wart |
+| `femtocraft:tender_stalks` | plants that grow as a column of one block, whose foot stays, such as sugar cane |
+| `femtocraft:tender_grown` | blocks taken whole once they stand on farmland, such as a torchflower |
+| `femtocraft:tender_tills` | ground it may turn into farmland |
+| `femtocraft:tender_spares` | plants it never touches |
+
+A seed is any item that places one of the first two kinds, a `CropBlock` or a `StemBlock`.
+
 ## Not open yet
 
 The list of archetypes is fixed in code (`NaniteArchetypes`), nothing founds Utility or Military hives yet, and other mods'

@@ -1369,3 +1369,29 @@ stone, deepslate or netherrack in its place, so the land above stays as it was.
 - 27 blocks cost little more than one: only the home block ticks, and every 20 ticks lets the others move things in and out (50 rigs: 0.5 to 0.7 ms a tick while all ticked, 0.25 ms now).
   Clients hear of a block once, when it begins (plain ground at most twice a second), and work out the rest. 50 rigs in sight with all their zones cost 6 ms a frame on a software renderer.
 - To see it: `-Pshowcase=117`, 118 (its screen), 119 (strip mining, sped up), 120 (all of the zone), 121 (looking at it).
+
+## D42. A field tender plants, tends and harvests — PROOF OF CONCEPT (maintainer, 2027-01-02: automated planting and harvesting as the next step; details proposed)
+
+The Field Tender is a mast of three blocks, a 1x3x1 frame multiblock built from 6 activated riftiron ingots, 2 basic circuits and a diamond hoe, behind the technology
+Machining. Growth nanites do the work, so a Growth hive, which eats plants, can be fed from the field it keeps going. Broken, it becomes one item that keeps what it holds.
+
+- **Its field** is centred on the mast, 9x9 plots or 15x15 (a button), at the height of its foot or a block above or below. It is marked as a rig's zone is (D41), in
+  the Growth nanites' green, which a button hides for everybody; the placement preview shows it too.
+- **The seed slots are a map of the field**, 3 by 3 with north at the top: each plants its ninth. An empty one leaves that part as it is, where whatever
+  a player planted is still harvested and replanted. Pipes top up a seed that is there, and never choose one.
+- **Three jobs**, a second each, for 200 power and some nanites: a harvest (one seed of the plant's own drops goes back into the ground), planting (dirt and grass are
+  tilled as it goes), and tending, which gives a growing plant and the four beside it one of vanilla's random ticks, so light, soil and neighbours still count. Harvests
+  and planting come first; tending can be turned off and stops while it has few nanites. A small field gains more from it than a large one.
+- **What it knows**: every crop and stem with its fruit, nether wart, cocoa, sweet berries, sugar cane, cactus, bamboo and torchflowers, and other mods' through tags
+  (docs/COMPAT.md). Stems go into every other column, so that their fruit has room.
+- The field stays wet without water while the tender has nanites and power.
+- It posts a block break and a block place event before it changes anything, so that mods that protect land can refuse.
+- **How it looks**: an arm of two straight rails slides out to each plot, lets its head down, and folds up when there is nothing to do; nanites work around the plot,
+  and a harvest comes back to the mast as a nanite trail.
+- Light on the server: it looks at 16 plots a tick and only between two jobs, never loads a chunk, and rests ten seconds after a pass that found nothing. Only the foot
+  ticks. Clients get one block event a job and work out the arm by themselves. 20 tenders at
+  work cost 0.02 to 0.03 ms a tick, and in sight with all their zones 4.7 ms a frame on a software renderer (about 0.24 ms each, as a mining rig).
+- The benchmark (D35) measured some sections at rest: taking the first one away stopped the supplies of all, the client run supplied nothing, and the outer plots were
+  too far from the player to tick. Fixed here, so its numbers from before are not comparable with new ones.
+- Not built: trees, crops taller than a block that do not grow as a stalk (pitcher plants), and anything done with the food. Food management on the magic side can build on it.
+- To see it: `-Pshowcase=122`, 123 (its screen), 124 (a large field), 125 (planting an empty one).

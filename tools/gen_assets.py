@@ -353,6 +353,19 @@ RIG_PARTS = {
 }
 
 
+# A mast three blocks tall, in pixels: a foot, the mast with lit grooves, and a housing that its arm comes out of. FieldTenderBlock.SHAPES has the solid ones of these.
+FIELD_TENDER = [
+    ([1, 0, 1, 15, 4, 15], {"*": "base", "up": "top"}), ([4, 4, 4, 12, 37, 12], {"*": "side"}),
+    *[(box, {"*": "gem"}) for box in around([7, 6, 3.6, 9, 34, 4])], *[(box, {"*": "base"}) for box in around([3, 15, 3, 13, 17, 4]) + around([3, 31, 3, 13, 33, 4])],
+    ([2, 37, 2, 14, 45, 14], {"*": "base", "up": "top"}), *[(box, {"*": "screen"}) for box in around([4, 39, 1.6, 12, 43, 2])], ([5, 45, 5, 11, 48, 11], {"*": "gem"})]
+# What moves: a block's length of its arm, and the head that hangs from it over a plot.
+TENDER_PARTS = {
+    "field_tender_rail": [([0, 7, 6, 16, 11, 10], {"*": "side"}), ([0, 8.4, 5.8, 16, 9.6, 10.2], {"*": "gem"})],
+    "field_tender_head": [([4, 6, 4, 12, 12, 12], {"*": "base", "up": "top"}), *[(box, {"*": "gem"}) for box in around([6, 8, 3.7, 10, 10, 4])],
+                          ([6.5, 3, 6.5, 9.5, 6, 9.5], {"*": "screen"}), *[(box, {"*": "metal"}) for box in around([4.5, 1, 4.5, 6, 6, 6])], ([5, 2, 5, 11, 3, 11], {"*": "metal"})],
+}
+
+
 def box_elements(boxes):
     """Elements of (box, {side: texture}) pairs; a side of None is left out."""
     els = []
@@ -412,6 +425,7 @@ BLOCKS = {
     "autocrafter": ("Autocrafter", ("machine", "autocrafter_front"), "self", "pickaxe"),
     # --- nanite ---
     "nanite_extractor": ("Nanite Extractor", ("machine", "naniteextractor_front"), "self", "pickaxe"),
+    "field_tender": ("Field Tender", ("tall_boxes", RIG_TEXTURES, FIELD_TENDER), "none", "pickaxe", False),
     "mining_rig": ("Mining Rig", ("big_boxes", RIG_TEXTURES, MINING_RIG), "none", "pickaxe", False),
     "crystallizer": ("Crystallizer", ("machine", "crystallizer_front"), "self", "pickaxe"),
     "nanite_infuser": ("Nanite Infuser", ("machine", "naniteinfuser_front"), "self", "pickaxe"),
@@ -557,6 +571,7 @@ ITEMS = {
     "nanite_vault": ("Nanite Vault", "packed:nanite_vault"),
     "nano_cube": ("Nano Cube", "packed:nano_cube"),
     "mining_rig": ("Mining Rig", "packed:mining_rig"),
+    "field_tender": ("Field Tender", "packed:field_tender"),
     "shift_test": ("Shift Device", "itemshifttest"),
     "nano_lash": ("Nano Lash", "itemnanolash"),
     "logistics_item_chip_basic": ("Basic Item Logistics Chip", "itemlogisticsitemchipbasic"),
@@ -1046,6 +1061,24 @@ LANG = {
     "multiblock.femtocraft.nanite_vault": "Nanite Vault",
     "multiblock.femtocraft.nano_cube": "Nano Cube",
     "multiblock.femtocraft.mining_rig": "Mining Rig",
+    "multiblock.femtocraft.field_tender": "Field Tender",
+    "gui.femtocraft.field_tender.tab": "Field",
+    "gui.femtocraft.field_tender.title": "The field",
+    "gui.femtocraft.field_tender.size": "%s by %s plots",
+    "gui.femtocraft.field_tender.size.tip": "How much land around it is its field. Click to change",
+    "gui.femtocraft.field_tender.tends_on": "Helps crops grow",
+    "gui.femtocraft.field_tender.tends_off": "Only harvests",
+    "gui.femtocraft.field_tender.tends.tip": "Between harvests its nanites help crops to grow, which takes power and nanites. It always harvests and plants",
+    "gui.femtocraft.field_tender.zone_on": "Field marked",
+    "gui.femtocraft.field_tender.zone_off": "Field not marked",
+    "gui.femtocraft.field_tender.zone.tip": "Marks the field with a glow stick at each corner and beams between them, for everybody near",
+    "gui.femtocraft.field_tender.north": "N",
+    "gui.femtocraft.field_tender.map": "The seed slots are a map of the field with north at the top. Each plants its ninth of it; an empty one leaves that part as it is, and what grows there is still harvested and replanted",
+    "gui.femtocraft.field_tender.harvested": "Harvests: %s",
+    "gui.femtocraft.field_tender.full": "No room",
+    "gui.femtocraft.field_tender.full.tip": "The harvest does not fit: empty it, or connect a chest or conduit",
+    "gui.femtocraft.field_tender.idle": "Nothing to do",
+    "gui.femtocraft.field_tender.idle.tip": "Nothing grows in the field that it can tend. Put seeds in the slots on the left: they need soil at about the height of its foot, and light",
     "gui.femtocraft.power_cube.stored": "%s / %s DE",
     "gui.femtocraft.power_cube.rate": "Up to %s DE/t",
     "gui.femtocraft.power_gate.to_wireless": "Wired to wireless",
@@ -1351,6 +1384,12 @@ TAGS = {
     ("item", NS, "takes_mining_head"): [f"{NS}:mining_head_blank", f"{NS}:mining_head"],
     # Ores that mining rigs leave alone (industry/MiningRig.kt).
     ("block", NS, "mining_rig_spares"): [],
+    # What field tenders know besides crops and stems (industry/Farming.kt, docs/COMPAT.md).
+    ("block", NS, "tender_crops"): ["minecraft:nether_wart", "minecraft:cocoa", "minecraft:sweet_berry_bush"],
+    ("block", NS, "tender_stalks"): ["minecraft:sugar_cane", "minecraft:cactus", "minecraft:bamboo"],
+    ("block", NS, "tender_grown"): ["minecraft:torchflower"],
+    ("block", NS, "tender_tills"): ["minecraft:dirt", "minecraft:grass_block"],
+    ("block", NS, "tender_spares"): [],
     ("item", NS, "takes_cutting_edge"): ["minecraft:iron_pickaxe", f"{NS}:cutting_edge"],
     ("item", "minecraft", "pickaxes"): [f"{NS}:cutting_edge"],
     # (registry, namespace, path): values
@@ -1592,7 +1631,7 @@ def part_models():
     for cell in range(27):
         if nano_cube_cell(cell):
             models[f"nano_cube_lights_{cell}"] = cube_model(cube_lights(nano_cube_cell(cell), 0.01), "nano_cube_port")
-    for name, boxes in RIG_PARTS.items():
+    for name, boxes in [*RIG_PARTS.items(), *TENDER_PARTS.items()]:
         models[name] = boxes_model(RIG_TEXTURES, boxes)
     models["zone_marker"] = block_model("glow_stick", ("glow_stick",))
     return models
@@ -1667,6 +1706,8 @@ def extra_models(name, kind):
         return {ITEM_MODELS[name]: cube_model(cube_base(lit_cube_faces(name)) + cube_lights(lit_cube_faces(name), 0.05), name)}
     if k == "big_boxes":
         return {f"{name}_{cell}": boxes_model(kind[1], boxes_cell(kind[2], cell)) for cell in range(27)}
+    if k == "tall_boxes":
+        return {f"{name}_{storey}": boxes_model(kind[1], boxes_cell(kind[2], storey * 3)) for storey in range(3)}
     if k == "nano_cube":
         return {f"{name}_{cell}": cube_model(cube_base(nano_cube_cell(cell)), "nano_cube_port") if nano_cube_cell(cell)
                 else {"textures": {"particle": tex("nano_cube_port")}} for cell in range(27)}
@@ -1877,6 +1918,9 @@ def block_model(name, kind):
     if k == "big_boxes":
         # The whole machine at the size of one block, for its item.
         return boxes_model(kind[1], [([v / 3 for v in box], sides) for box, sides in kind[2]])
+    if k == "tall_boxes":
+        # All of it in one block, for its item.
+        return boxes_model(kind[1], [([v / 3 + (0 if i % 3 == 1 else 16 / 3) for i, v in enumerate(box)], sides) for box, sides in kind[2]])
     if k == "boxes":
         def faces(sides):
             return {d: {"texture": f"#{sides.get(d, sides['*'])}"} for d in ["north", "south", "east", "west", "up", "down"]}
@@ -1899,6 +1943,8 @@ def blockstate(name, kind):
             {"when": {"top": "true"}, "apply": {"model": f"{m}_top"}}]}
     if kind[0] in ("nano_cube", "big_boxes"):
         return {"variants": {f"cell={cell}": {"model": f"{m}_{cell}"} for cell in range(27)}}
+    if kind[0] == "tall_boxes":
+        return {"variants": {f"storey={storey}": {"model": f"{m}_{storey}"} for storey in range(3)}}
     if kind[0] == "conduit_obj":
         return {"multipart": [{"apply": {"model": m}}] + [{"when": {d: "true"}, "apply": {"model": f"{m}_{d}"}} for d in CONDUIT_ARMS]}
     if kind[0] == "chamber_obj":
@@ -2593,7 +2639,7 @@ def main():
             continue
         if texture.startswith("packed:"):
             block = texture[7:]
-            if block == "mining_rig":
+            if block in ("mining_rig", "field_tender"):
                 write(os.path.join(ASSETS, "items", f"{name}.json"), {"model": {"type": "minecraft:model", "model": f"{NS}:block/{block}"}})
                 continue
             if block == "nano_cube":

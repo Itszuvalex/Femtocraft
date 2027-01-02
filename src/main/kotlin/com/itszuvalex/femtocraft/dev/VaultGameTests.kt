@@ -106,6 +106,12 @@ object VaultGameTests {
             state.inventory.setSlot(3, IItemStack.of(ItemStack(Items.RAW_GOLD, 12)))
             state.changeList(com.itszuvalex.itszulib.api.filter.FilterActions.set(2), ItemStack(Items.COAL))
         },
+        Packable("field tender", FrameMultiblocks.FIELD_TENDER) { helper ->
+            val state = helper.getBlockEntity(AT, com.itszuvalex.femtocraft.industry.FieldTenderBlockEntity::class.java).state()!!
+            state.inventory.setSlot(4, IItemStack.of(ItemStack(Items.WHEAT_SEEDS, 9)))
+            state.inventory.setSlot(com.itszuvalex.femtocraft.industry.FieldTenderState.PARTS, IItemStack.of(ItemStack(Items.WHEAT, 12)))
+            state.cycleSize()
+        },
         Packable("item vault", FrameMultiblocks.ITEM_VAULT) { helper ->
             val home = helper.getBlockEntity(AT, ItemVaultBlockEntity::class.java)
             home.storage.insert(0, IItemStack.of(ItemStack(Items.EMERALD, 7)))
@@ -145,6 +151,7 @@ object VaultGameTests {
         for (case in PACKABLES) {
             val multi = case.multiblock
             val packedItem = multi.packedItem!!()
+            val far = multi.size.let { (x, y, z) -> AT.offset(x - 1, y - 1, z - 1) }
             multi.technology?.let { com.itszuvalex.itszulib.research.TechTree.unlock(helper.level.server, com.itszuvalex.itszulib.ItszuLib.TEAMS.state.teamOf(player.uuid)!!.id, it) }
             helper.assertTrue(multi.formAt(helper.level, helper.absolutePos(AT)), "${case.name} formed")
             case.fill(helper)
@@ -152,7 +159,7 @@ object VaultGameTests {
             helper.assertTrue(homeState(helper).isPackedEmpty().not(), "${case.name} holds something")
 
             for (how in listOf("by hand", "with a wrench")) {
-                val corner = helper.absolutePos(AT.offset(2, 2, 2))
+                val corner = helper.absolutePos(far)
                 if (how == "by hand") {
                     helper.level.destroyBlock(corner, true)
                 } else {
@@ -171,11 +178,11 @@ object VaultGameTests {
 
                 val result = stack.copy().useOn(UseOnContext(helper.level, player, InteractionHand.MAIN_HAND, stack.copy(), hit))
                 helper.assertTrue(result.consumesAction(), "${case.name}'s item places: $result")
-                helper.assertBlockPresent(multi.block, AT.offset(2, 2, 2))
+                helper.assertBlockPresent(multi.block, far)
                 helper.assertValueEqual(homeState(helper).describe().map { it.string }, before, "${case.name} holds the same after placing its item ($how)")
             }
             // An empty machine drops a plain item, so empty ones stack.
-            helper.level.destroyBlock(helper.absolutePos(AT.offset(1, 1, 1)), true)
+            helper.level.destroyBlock(helper.absolutePos(multi.size.let { (x, y, z) -> AT.offset(x / 2, y / 2, z / 2) }), true)
             helper.level.getEntitiesOfClass(ItemEntity::class.java, AABB(helper.absolutePos(AT)).inflate(6.0)).forEach { it.discard() }
             helper.assertTrue(multi.formAt(helper.level, helper.absolutePos(AT)), "${case.name} formed again, empty")
             helper.assertTrue(homeState(helper).isPackedEmpty(), "a fresh ${case.name} is empty")

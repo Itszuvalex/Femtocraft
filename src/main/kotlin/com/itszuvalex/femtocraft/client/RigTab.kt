@@ -51,10 +51,10 @@ object RigTab {
         ), gap = 3)), icon = ItemStack(Items.IRON_PICKAXE), accent = ButtonAccents.UPGRADE)
     }
 
-    private data class Look(val text: Component, val tip: Component, val active: Boolean)
+    data class Look(val text: Component, val tip: Component, val active: Boolean)
 
     /** A button that says what is so, and changes it. */
-    private class Switch(private val look: () -> Look, private val accent: String, private val click: () -> Unit) : ScreenComponent(WIDTH, 13) {
+    class Switch(private val look: () -> Look, private val accent: String, private val click: () -> Unit) : ScreenComponent(WIDTH, 13) {
         private var button: ThemedButton? = null
         private var shown: Look? = null
 

@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "storey=0": {
+      "model": "femtocraft:block/field_tender_0"
+    },
+    "storey=1": {
+      "model": "femtocraft:block/field_tender_1"
+    },
+    "storey=2": {
+      "model": "femtocraft:block/field_tender_2"
+    }
+  }
+}

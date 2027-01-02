@@ -67,6 +67,8 @@ object IndustryContent {
     @JvmField val CRYSTALLIZER_ITEM = R.ITEMS.registerItem("crystallizer") { ResearchBlockItem(CRYSTALLIZER.get(), it.useBlockDescriptionPrefix(), CrystallizerBlockEntity.TECHNOLOGY) }
     @JvmField val MINING_RIG = block("mining_rig", false, ::MiningRigBlock) { machine(it).noOcclusion() }
     @JvmField val MINING_RIG_ITEM: DeferredItem<PackedMultiblockItem> = R.ITEMS.registerItem("mining_rig", { PackedMultiblockItem({ FrameMultiblocks.MINING_RIG }, it) }, UnaryOperator { it.stacksTo(16) })
+    @JvmField val FIELD_TENDER = block("field_tender", false, ::FieldTenderBlock) { machine(it).noOcclusion() }
+    @JvmField val FIELD_TENDER_ITEM: DeferredItem<PackedMultiblockItem> = R.ITEMS.registerItem("field_tender", { PackedMultiblockItem({ FrameMultiblocks.FIELD_TENDER }, it) }, UnaryOperator { it.stacksTo(16) })
     @JvmField val AUTOCRAFTER = block("autocrafter", true, ::AutocrafterBlock, ::machine)
 
     // Frames and frame-built multiblocks (placed by the frame item; no block items, DECISIONS D8)
@@ -78,6 +80,7 @@ object IndustryContent {
     @JvmField val DEMOLISHER_BE = R.blockEntity("demolisher", ::DemolisherBlockEntity, DEMOLISHER::get)
     @JvmField val CRYSTALLIZER_BE = R.blockEntity("crystallizer", ::CrystallizerBlockEntity, CRYSTALLIZER::get)
     @JvmField val MINING_RIG_BE = R.blockEntity("mining_rig", ::MiningRigBlockEntity, MINING_RIG::get)
+    @JvmField val FIELD_TENDER_BE = R.blockEntity("field_tender", ::FieldTenderBlockEntity, FIELD_TENDER::get)
     @JvmField val AUTOCRAFTER_BE = R.blockEntity("autocrafter", ::AutocrafterBlockEntity, AUTOCRAFTER::get)
     @JvmField val FRAME_BE = R.blockEntity("frame", ::FrameBlockEntity, FRAME::get)
     @JvmField val GERMINATION_CHAMBER_BE = R.blockEntity("germination_chamber", ::GerminationChamberBlockEntity, GERMINATION_CHAMBER::get)
@@ -85,6 +88,7 @@ object IndustryContent {
 
     @JvmField val MACHINE_MENU = R.blockMenu<ProcessingMachineBlockEntity, MachineMenu>("machine", ::MachineMenu)
     @JvmField val MINING_RIG_MENU = R.blockMenu<MiningRigBlockEntity, MiningRigMenu>("mining_rig", ::MiningRigMenu)
+    @JvmField val FIELD_TENDER_MENU = R.blockMenu<FieldTenderBlockEntity, FieldTenderMenu>("field_tender", ::FieldTenderMenu)
     @JvmField val AUTOCRAFTER_MENU = R.blockMenu<AutocrafterBlockEntity, AutocrafterMenu>("autocrafter", ::AutocrafterMenu)
     @JvmField val FRAME_MENU = R.blockMenu<FrameBlockEntity, FrameMenu>("frame", ::FrameMenu)
     @JvmField val GERMINATION_CHAMBER_MENU = R.blockMenu<GerminationChamberBlockEntity, GerminationChamberMenu>("germination_chamber", ::GerminationChamberMenu)
