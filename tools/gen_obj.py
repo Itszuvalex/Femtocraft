@@ -174,12 +174,32 @@ def power_pedestal():
     return {**dict(zip(("Box002", "Box003", "Box004"), square_rings(((3, 1, 5), (3, 1, 7.5), (3, 1, 10)), (12.4, 61.4)))), "Box005": []}
 
 
+def crystal_cluster():
+    """
+    The crystal cluster's ten crystals upright, where v3's leaning ones hang: each a square shaft with a narrower tip at both
+    ends, in v3's texture.
+    """
+    def crystal(i, x, y, z, width, tall, tip):
+        """Its middle at (x, z), its shaft from [y] up."""
+        half, top = width / 2, width / 4
+        boxes = [((x - half, y, z - half), (x + half, y + tall, z + half))]
+        if tip:
+            boxes += [((x - top, a, z - top), (x + top, a + tip, z + top)) for a in (y + tall, y - tip)]
+        return [q for lo, hi in boxes for j, side in enumerate(SIDES)
+                for q in quads(lo, hi, side, (0, 0, 64, 64), start=(7 * i + 11 * j, 13 * i + 5 * j))]
+
+    crystals = [(8, 3, 8, 4, 10, 2), (6, 3, 11, 2, 5, 1), (11.5, 5, 6, 2, 5, 1), (4.5, 8, 6, 2, 5, 1), (4.5, 6, 9.5, 2, 4, 1),
+                (11.5, 10, 9, 2, 4, 1), (8.5, 2, 4.5, 2, 4, 1), (8.5, 7, 11.5, 2, 4, 1), (6.5, 8, 4.5, 1, 7, 0), (10.5, 2, 11.5, 1, 8, 0)]
+    return {f"Gengon{i + 1:03d}": crystal(i, *row) for i, row in enumerate(crystals)}
+
+
 # model -> group -> the quads that replace it (see [quads]); units a side of the model's texture.
 BOXES = {"nanite_hive": {"Sphere001": hive_core()}, "swarm_cluster": {"Sphere001": hive_core()}, "germination_chamber": chamber(),
-         "crystal_mount": crystal_mount(), "power_sink": power_sink(), "power_pedestal": power_pedestal()}
+         "crystal_mount": crystal_mount(), "power_sink": power_sink(), "power_pedestal": power_pedestal(),
+         "crystal_cluster": crystal_cluster()}
 CENTRE = {"nanite_hive": (.5, 0, .5), "swarm_cluster": (.5, 0, .5), "germination_chamber": (1, 0, 1), "crystal_mount": (.5, 0, .5),
-          "power_sink": (.5, 0, .5), "power_pedestal": (.5, 0, .5)}
-UNITS = {"nanite_hive": 64, "swarm_cluster": 64, "germination_chamber": 128, "crystal_mount": 64, "power_sink": 64, "power_pedestal": 64}
+          "power_sink": (.5, 0, .5), "power_pedestal": (.5, 0, .5), "crystal_cluster": (.5, 0, .5)}
+UNITS = {"nanite_hive": 64, "swarm_cluster": 64, "germination_chamber": 128, "crystal_mount": 64, "power_sink": 64, "power_pedestal": 64, "crystal_cluster": 64}
 
 # Base textures whose holes and unused texels are filled: texture name -> the model whose UVs say what is used.
 FILLED = {"nanite_hive": "nanite_hive", "germination_chamber": "germination_chamber",
@@ -379,10 +399,11 @@ def convert(name, src, offset, scale, material, color_groups):
     v, vt, vn, groups = parse(os.path.join(ART, src))
     replaced = {}  # group -> [(material, face)]
     for gname, boxes in BOXES.get(name, {}).items():
-        # Boxes count pixels from the model's corner; v3's models are centred on x/z = 0.
+        # Boxes count pixels from the model's corner; v3's models are centred on x/z = 0, and the cluster's is 100 times too big.
+        unit = scale if name == "crystal_cluster" else 1
         replaced[gname] = []
         for kind, corners, uvs in boxes:
-            v += [tuple(c / 16 - o for c, o in zip(at, CENTRE[name])) for at in corners]
+            v += [tuple((c / 16 - o) / unit for c, o in zip(at, CENTRE[name])) for at in corners]
             vt += [(u / UNITS[name], 1 - w / UNITS[name]) for u, w in uvs]
             replaced[gname].append((kind, [(len(v) - 4 + i, len(vt) - 4 + i, None) for i in range(4)]))
     v = [tuple(c * scale + offset[i] for i, c in enumerate(p)) for p in v]

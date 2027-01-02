@@ -1202,8 +1202,7 @@ fall through its cage, shrinking, into the floor; the pedestal's circling rods a
 power goes: into the wires, or out of them (`power_sink` and `power_pedestal` in `tools/gen_obj.py`, drawn by `PowerGateRenderer`). v3's cage and
 plates stay; the plates' 45 degree sides are allowed.
 
-**Blocks that still break this** (every block model and renderer checked 2027-01-01; not changed, each needs the maintainer's word):
+**Crystal Cluster** (the maintainer's pick of three drafts): its ten crystals hang where v3's did, but upright and square with stepped tips
+(`crystal_cluster` in `tools/gen_obj.py`, in v3's texture). Each still bobs; the big one no longer turns.
 
-| Block | What is not blocky |
-|---|---|
-| Crystal Cluster | Ten tapering, leaning crystals. Whether natural crystals count is the maintainer's call |
+Every block model and renderer was checked on 2027-01-01, and no older block breaks this any more.
