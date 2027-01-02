@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "III",
+    "PRP",
+    "III"
+  ],
+  "key": {
+    "I": "minecraft:iron_block",
+    "P": "minecraft:piston",
+    "R": "minecraft:redstone_block"
+  },
+  "result": {
+    "id": "femtocraft:pressure_clamp",
+    "count": 1
+  }
+}

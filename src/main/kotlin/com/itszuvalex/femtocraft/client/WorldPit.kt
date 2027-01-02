@@ -1,8 +1,8 @@
 package com.itszuvalex.femtocraft.client
 
 import com.itszuvalex.femtocraft.archive.NaniteHost
-import com.itszuvalex.femtocraft.arts.ArtsContent
 import com.itszuvalex.femtocraft.arts.BenchHands
+import com.itszuvalex.femtocraft.arts.Gantry
 import com.itszuvalex.femtocraft.arts.Grid
 import com.itszuvalex.femtocraft.arts.GridState
 import com.itszuvalex.femtocraft.arts.Grids
@@ -301,18 +301,20 @@ object WorldPit {
         val pressure = inside?.let(grid::pressure).orEmpty()
         val awake = inside?.let(grid::awake).orEmpty()
         val run = inside?.run
+        // Redder the further it is pushed past what the pit holds.
+        val hot = ARGB.srgbLerp(((inside?.let { grid.strain(it, pit.safe) } ?: 0) / 6f).coerceIn(0f, 1f), LINKED, TROUBLE)
         if (motion.board >= 1) {
             for (spot in 0 until grid.size * grid.size) rect(spot, step * .46, .002, GROOVE)
             // The weaker, the darker, with a wave running outward.
             for ((spot, p) in pressure) if (spot !in grid.nodes) {
                 val wave = .8f + .2f * Mth.sin(now * .25 - 1.1 * (abs(spot % grid.size - grid.core % grid.size) + abs(spot / grid.size - grid.core / grid.size)))
-                rect(spot, step * .46, .004, ARGB.srgbLerp((p.toFloat() / Grid.PRESSURE * wave).coerceIn(0f, 1f), WEAK, LINKED))
+                rect(spot, step * .46, .004, ARGB.srgbLerp((p.toFloat() / maxOf(1, grid.source(inside!!)) * wave).coerceIn(0f, 1f), WEAK, hot))
             }
             for (spot in grid.cracks) {
                 rect(spot, step * .4, .004, RIFT)
                 rect(spot, step * .32, .006, VOID)
             }
-            for (spot in grid.nodes.keys) rect(spot, step * .49, .004, if (spot in awake && (run == null || spot in run.done)) AWAKE else if (spot in pressure) LINKED else ASLEEP)
+            for (spot in grid.nodes.keys) rect(spot, step * .49, .004, if (spot in awake && run == null || run != null && spot in run.done) AWAKE else if ((pressure[spot] ?: 0) > grid.nodes.getValue(spot).most) TROUBLE else if (spot in pressure) LINKED else ASLEEP)
         }
         val flash = Mth.sin(now * .9) > 0
         for (spot in inside?.pieces.orEmpty().filterValues { it.burst }.keys + listOfNotNull(run?.trouble)) if (flash) rect(spot, step * .5, .006, TROUBLE)
@@ -361,7 +363,7 @@ object WorldPit {
         }
 
         if (!near || inside == null) return
-        val lines = describe(pit.shownBase, grid, inside, target, player, pit.available, pressure, awake, heads.isNotEmpty())
+        val lines = describe(pit.shownBase, grid, inside, target, player, pit.available, pit.safe, pressure, awake, heads.isNotEmpty())
         val where = FemtoClientConfig.pitTexts()
         if (where == PitTexts.SCREEN) {
             if (target != null) {
@@ -391,7 +393,7 @@ object WorldPit {
     private fun name(unit: Materials): Component = unit.microstructures.keys.firstOrNull()?.let { Component.translatable("microstructure.femtocraft.${it.path}") }
         ?: Component.translatable("pit.femtocraft.say.nanites", NaniteArchetypes.byId(unit.nanites.keys.first())?.displayName ?: unit.nanites.keys.first())
 
-    private fun describe(base: ItemStack, grid: Grid, state: GridState, at: Int?, player: Player, available: Materials, pressure: Map<Int, Int>, awake: Set<Int>, hasHead: Boolean): List<Component> {
+    private fun describe(base: ItemStack, grid: Grid, state: GridState, at: Int?, player: Player, available: Materials, safe: Int, pressure: Map<Int, Int>, awake: Set<Int>, hasHead: Boolean): List<Component> {
         fun say(key: String, vararg args: Any) = Component.translatable("pit.femtocraft.say.$key", *args)
         fun hint(key: String, vararg args: Any) = say(key, *args).withStyle(ChatFormatting.AQUA)
         fun bad(key: String, vararg args: Any) = say(key, *args).withStyle(ChatFormatting.RED)
@@ -405,13 +407,19 @@ object WorldPit {
             at == grid.core -> buildList {
                 add(grid.displayName)
                 add(say("into", base.hoverName).withStyle(ChatFormatting.GRAY))
-                add(say("gives", Grid.PRESSURE))
+                val strain = grid.strain(state, safe)
+                add(say("push", state.push, safe).withStyle(if (strain > 0) ChatFormatting.RED else ChatFormatting.GREEN))
+                if (strain > 0) add(bad("strain"))
+                val locked = grid.locked(state).filter { LatticePitBlockEntity.isNew(grid.nodes.getValue(it), base) }.size
+                if (strain > 0 && locked == 0 && (run?.lost ?: 0) > 0) add(bad("last", base.hoverName))
+                add(hint("scroll"))
                 val adding = grid.nodes.filterValues { LatticePitBlockEntity.isNew(it, base) }.keys
                 if (!hasHead) add(bad("no_head"))
                 add(progress ?: if (awake.none { it in adding }) bad("nothing_awake") else if (grid.waiting(state).isNotEmpty()) bad("slot_waits") else hint("run", awake.count { it in adding }, adding.size))
                 // What the pit cannot reach enough of.
                 val lacking = if (run?.free ?: player.abilities.instabuild) emptyList() else grid.cost(state).let { cost -> cost.units().filter { available.of(it) < cost.of(it) }.map { it to cost.of(it) } }
                 for ((unit, n) in lacking) add(bad("lacking", name(unit), available.of(unit), n))
+                if (locked > 0) add(hint("stop", locked))
                 add(less("clear"))
             }
             at in grid.nodes -> buildList {
@@ -420,12 +428,14 @@ object WorldPit {
                 add(if (item == null) node.adds else say("slot", item.hoverName))
                 if (item == null && !LatticePitBlockEntity.isNew(node, base)) add(less("has"))
                 val isIn = at in state.catalysts
-                add(say("pressure", pressure[at] ?: 0, node.pressure).withStyle(if ((pressure[at] ?: 0) >= node.pressure) ChatFormatting.GREEN else ChatFormatting.GOLD))
+                val here = pressure[at] ?: 0
+                add((if (node.most == Int.MAX_VALUE) say("pressure", here, node.pressure) else say("pressure.range", here, node.pressure, node.most))
+                    .withStyle(if (here > node.most) ChatFormatting.RED else if (here >= node.pressure) ChatFormatting.GREEN else ChatFormatting.GOLD))
                 for ((archetype, n) in node.nanites) add(say("takes", n, name(Materials(nanites = mapOf(archetype to 1)))).withStyle(ChatFormatting.GOLD))
                 add(if (run != null && at in run.done) say("done").withStyle(ChatFormatting.GREEN)
-                    else if (run != null && at in filling) say("filling", run.filled[at] ?: 0, node.units.size).withStyle(ChatFormatting.AQUA)
+                    else if (run != null && at in filling) (run.filled[at] ?: 0).let { n -> if (n < node.units.size) say("filling", n, node.units.size) else say("setting", n - node.units.size, grid.setting(at)) }.withStyle(ChatFormatting.AQUA)
                     else if (item != null && !isIn) if (player.mainHandItem.`is`(item.item)) hint("put", item.hoverName) else bad("slot_empty")
-                    else if (at in awake) say("awake").withStyle(ChatFormatting.GREEN) else if (at in pressure) hint("too_little") else hint("unlinked"))
+                    else if (at in awake) say("awake").withStyle(ChatFormatting.GREEN) else if (here > node.most) bad("too_much") else if (at in pressure) hint("too_little") else hint("unlinked"))
                 if (isIn && run == null) add(hint("take"))
             }
             at in grid.inclusions -> listOf(say("inclusion"), less("inclusion.about"))
@@ -496,6 +506,19 @@ object WorldPit {
         v(r.x1, r.z0)
     }
 
+    /** Scrolling while looking at the core sets its pressure. */
+    fun scroll(event: InputEvent.MouseScrollingEvent) {
+        val minecraft = Minecraft.getInstance()
+        val player = minecraft.player ?: return
+        val level = minecraft.level ?: return
+        val looked = looked?.takeIf { level.gameTime - lookedAt <= 2 && !it.pit.isRemoved && mayUse(player) } ?: return
+        val grid = looked.pit.shown?.let { Grids[it.grid] } ?: return
+        val by = Mth.sign(event.scrollDeltaY)
+        if (looked.spot != grid.core || by == 0) return
+        event.isCanceled = true
+        ClientPacketDistributor.sendToServer(PitPayload(looked.pit.blockPos, PitAction.PUSH, by))
+    }
+
     /** Using what the player looks at, before the game uses the block or item behind it. */
     fun click(event: InputEvent.InteractionKeyMappingTriggered) {
         if (!event.isUseItem || event.hand != InteractionHand.MAIN_HAND) return
@@ -503,7 +526,7 @@ object WorldPit {
         val player = minecraft.player ?: return
         val level = minecraft.level ?: return
         // That goes over the pit.
-        if (player.mainHandItem.`is`(ArtsContent.PIT_HEAD_ITEM.get())) return
+        if (Gantry.takes(player.mainHandItem)) return
         val looked = looked?.takeIf { level.gameTime - lookedAt <= 2 && !it.pit.isRemoved && mayUse(player) } ?: return
         val state = looked.pit.shown ?: return
         val grid = Grids[state.grid] ?: return
@@ -512,15 +535,16 @@ object WorldPit {
         val at = looked.spot
         val piece = state.pieces[at]
         val action = when {
-            at == grid.core -> if (player.isShiftKeyDown) PitAction.CLEAR else if (state.run == null) PitAction.RUN else return
+            at == grid.core -> if (player.isShiftKeyDown) PitAction.CLEAR else if (state.run == null) PitAction.RUN else PitAction.STOP
             at in grid.nodes -> {
                 val item = grid.nodes.getValue(at).catalystItem
                 if (item == null || state.run != null) return
                 if (at in state.catalysts) PitAction.TAKE else if (player.mainHandItem.`is`(item)) PitAction.PUT else return
             }
+            state.run?.trouble == at -> PitAction.PRESS
             grid.isTaken(at) || piece?.fused == true -> return
             piece == null -> if (PieceItem.kind(player.mainHandItem) != null) PitAction.PUT else return
-            piece.burst || state.run?.trouble == at -> PitAction.PRESS
+            piece.burst -> PitAction.PRESS
             else -> PitAction.TAKE
         }
         ClientPacketDistributor.sendToServer(PitPayload(looked.pit.blockPos, action, at))

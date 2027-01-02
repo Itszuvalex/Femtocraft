@@ -964,33 +964,50 @@ The pit (maintainer, 2027-01-01): picking a path through a tree "just doesn't fe
 - A block over the middle of the pit, two or three blocks up, from which particles and beams (power, logistics) go to what is being filled, with
   further blocks on it, for example to serve more at once. It may become a multiblock of its own, and is what in the end automates the pit.
 
-First draft built (`Grid`, `LatticePit`, AI-DESIGN `arts-grid`): one 7x7 grid, the Cutting Edge. The core gives pressure 10 and nodes wake when 5, 8 or 11
-reach them; the last also takes four Industry nanites. Branches do not share pressure. Pieces (`PieceItem`) have crafting recipes, go in from the hand and come
+First draft built (`Grid`, `LatticePit`, AI-DESIGN `arts-grid`): one 7x7 grid, the Cutting Edge. Nodes wake by the pressure that reaches them (numbers below); the last also takes four Industry nanites. Branches do not share pressure. Pieces (`PieceItem`) have crafting recipes, go in from the hand and come
 back out whole:
 
 | Piece | Good for | Goes wrong |
 | --- | --- | --- |
 | Lattice link | Carries pressure, and leaks 1 for each open side beyond its way in and out (branches are open sides too) | A loose end knocks a neighbour out |
-| Lattice brace | Closes the sides it touches | Never |
+| Lattice brace | Closes the sides it touches, takes 1 off the core | Never |
 | Gel cell | Links touching it do not leak | Creeps into an empty spot |
 | Lattice channel | Carries without leaking | Bursts without a brace beside it |
-| Crystal seed | Adds 3 to each node touching it | Without an empty spot beside it, pushes a neighbour out |
+| Crystal seed | Adds 1 to each node touching it | Without an empty spot beside it, pushes a neighbour out |
 
-Locked spots are inclusions, which only close sides, and cracks, which count as two open sides. The catalyst slot takes a flint, needs pressure 7, and nothing
+Locked spots are inclusions, which only close sides, and cracks, which count as two open sides. The catalyst slot takes a flint, and nothing
 can be run before it is awake. The run fills pieces from the core outward, a unit every half second from drawers and nanite ports in reach. An empty
 piece is a cage with some of its material in it; the material rises in it and then it locks down into the floor. Trouble warns for 2.5 s in which pressing it stops it. What is knocked out is an item to push back in. A gap holds the run up and goes on losing
-material. Several layouts wake everything with nothing going wrong (searched with a script: 12 pieces at the least it found). FLOPS are not taken yet.
+material. FLOPS are not taken yet.
 
 The pit starts from an iron pickaxe "or something similar" (Chris, 2027-01-01), not from iron: whatever is in the tag `femtocraft:takes_cutting_edge`. A
 finished run makes an item of its own of it, the Cutting Edge, rather than only adding to the pickaxe (Chris, same day, "for now"). It is a pickaxe as good as an iron one
 and keeps the name, enchantments and wear, with a weave for each node that was awake: it lasts twice as long, digs half as fast again, mines what diamond does.
 One that lacks some can go back in. Parts that plug into larger grids are still the plan for larger things.
 
-First version of the block above (`PitHead`, AI-DESIGN `arts-pit-head`): a run needs a Lattice Head two to four blocks over the pit, and using one
-on a block of the pit hangs it three over that block. What comes from ports flies to it, and it sends it down: microstructures as a beam in their colour, nanites as motes. Each
-head (four at most) fills a piece of its own, and a tower of Lattice Pumps on one (three at most) makes that head faster (Chris, 2027-01-01: more heads rather than
-a taller tower, which is for speed). What is worked on hovers over the core and turns, like something in the world rather than facing whoever looks (Chris, 2027-01-01). Proposed next, not decided: modules that press trouble back and that place a saved
+First version of the block above (`PitHead`, AI-DESIGN `arts-pit-head`): a run needs a Lattice Head over the pit. What comes from ports flies to it, and it sends it down: microstructures as a beam in their colour, nanites as motes. Each
+head fills a piece of its own, and a tower of Lattice Pumps on one (three at most) makes that head faster (Chris, 2027-01-01: more heads rather than
+a taller tower, which is for speed). What is worked on hovers over the core and turns, like something in the world rather than facing whoever looks (Chris, 2027-01-01). Proposed next, not decided: one that places a saved
 pattern.
+
+Pressure as the gamble (2027-01-01). The maintainer was "not a fan" of how "preventing failures is just a matter of materials, versus risk/reward and/or heftier
+investments". So, built as a first version (numbers and details proposed, AI-DESIGN `arts-grid`):
+
+- The core's pressure is set by hand, 4 to 14, before a run and during it. A pit holds 6 safely, and up to there only pieces with a reason to go wrong do.
+- Past that is strain. Every piece but a brace can go wrong, also a fused one, which comes loose and has to be filled again; the more strain, the more often and
+  with the less warning. A piece beside a brace goes wrong half as often as others, but each brace takes 1 pressure off the core.
+- What a failure under strain costs (decided): "Materials first, losing a locked effect if worse, pickaxe if lost all locked effects and another failure occurs".
+  How often it is worse grows with the strain: always from 8 on. Effects the item came with count as locked in, after those of this run.
+- Nodes lock in after 8 seconds of enough pressure. Using the core ends a run early and keeps what is locked in, which is the other half of the gamble.
+- Too much pressure is a problem too (decided), depending on the node: the first wakes at 5 to 6 and the slot at 4 to 7, so a design for the strong nodes (10 and 12)
+  has to lose pressure on the way to these. Seeds add 1, not 3. All of it can be awake at 11 with nothing loose.
+- The large investment is a Pressure Clamp on each corner of the gantry: 2 more pressure held for 100 power a second, while that is needed. Four hold all there is.
+- A head that presses trouble down by itself is not wanted until it shows that players need the help (decided).
+
+The topper (decided): heads that "just hang in the world" are out; it "should build upwards from the 4 corners and then provide a place to mount the upgrades". That is the
+Lattice Gantry (`Gantry`, AI-DESIGN `arts-pit-head`): one item used on the pit raises it layer by layer from the rim. Heads hang under its five mounts, pumps
+stand over their head, clamps on the corners; using any of them on the pit or the gantry puts it in the nearest free place, and they fall with it. This replaces the
+heads placed anywhere above.
 
 Open: whether trees are generated from one shared pool of nodes, microstructures carried by the host's swarm as the cost, and trees for things that are not tools.
 

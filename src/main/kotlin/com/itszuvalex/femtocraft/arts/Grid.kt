@@ -16,14 +16,14 @@ import java.util.Optional
 
 /**
  * A piece of a grid: crafted empty, put in by hand, and filled with [need] units of its [microstructure] in the run. It always does the same, in every grid (DECISIONS D30): each goes wrong its own way while the
- * grid is being fused ([Grid.canMisbehave]), and a good layout gives it no reason to.
+ * grid is being fused ([Grid.canMisbehave]). A good layout gives it no reason to, until the pit is pushed harder than it holds ([Grid.strain]).
  */
 enum class PieceKind(path: String, val itemName: String, val need: Int) {
     // AI-DESIGN: arts-grid
     /** Carries pressure from the core, and leaks through sides that are not closed ([Grid.leak]). A loose end sparks and knocks a neighbour out. */
     LINK("conductive_filaments", "lattice_link", 4),
 
-    /** Only closes the sides of what touches it, and nothing moves it. Braces channels and boxes in cells. */
+    /** Only closes the sides of what touches it, and nothing moves it. Braces channels, boxes in cells and steadies what touches it, but each takes [Grid.BRACING] pressure off the core. */
     BRACE("mineral_mesh", "lattice_brace", 8),
 
     /** Seals links: those touching it leak nothing. Its gel creeps into an empty spot next to it. */
@@ -60,10 +60,10 @@ enum class PieceKind(path: String, val itemName: String, val need: Int) {
 }
 
 /**
- * A node of a grid, which gives what is built the [weave]. It needs [pressure] to wake, and takes [nanites] (by archetype) in the run.
+ * A node of a grid, which gives what is built the [weave]. It needs [pressure] to wake but no more than [most], and takes [nanites] (by archetype) in the run.
  * With a [catalyst], an item's id, it is a slot instead: it adds nothing, but the run needs it awake, with that item put in by hand, which is used up.
  */
-data class Node(val id: String, val pressure: Int, val nanites: Map<String, Int> = emptyMap(), val catalyst: Identifier? = null, val weave: Identifier? = null) {
+data class Node(val id: String, val pressure: Int, val nanites: Map<String, Int> = emptyMap(), val catalyst: Identifier? = null, val weave: Identifier? = null, val most: Int = Int.MAX_VALUE) {
     val catalystItem: Item? get() = catalyst?.let(BuiltInRegistries.ITEM::getValue)
     val adds: Component get() = Component.translatable("pit.femtocraft.adds.$id")
 
@@ -107,6 +107,23 @@ class Grid(val id: Identifier, nodes: List<Node>, vararg rows: String) {
         (spot - 1).takeIf { spot % size > 0 }, (spot + 1).takeIf { spot % size < size - 1 },
         (spot - size).takeIf { spot >= size }, (spot + size).takeIf { it < size * size })
 
+    /** How much pressure goes out from the core: what it is set to, less what the braces take. */
+    fun source(state: GridState): Int = maxOf(0, state.push - BRACING * state.pieces.values.count { it.kind == PieceKind.BRACE })
+
+    /** How far [state] is pushed past what the pit [holds]: nothing is safe then, however well it is laid out. */
+    fun strain(state: GridState, holds: Int): Int = maxOf(0, state.push - holds)
+
+    /** Sets the core's pressure, also during a run, which then goes for the nodes that it wakes. */
+    fun push(state: GridState, to: Int): GridState? {
+        if (to == state.push || to !in LEAST..MOST) return null
+        val next = state.copy(push = to)
+        val run = state.run ?: return next
+        // By what was laid out, whatever is missing from it just now.
+        val whole = next.copy(pieces = run.plan.filter { it.kind != null }.associate { it.at to Piece(0, it.kind!!) })
+        val plan = order(whole, awake(whole) + run.nodes.filter { it in run.done || nodes.getValue(it).catalyst != null })
+        return next.copy(run = run.copy(plan = plan, filled = run.filled.filterKeys { at -> plan.any { it.at == at } }))
+    }
+
     private fun carries(state: GridState, spot: Int) = state.pieces[spot]?.kind?.carries == true
 
     /**
@@ -123,9 +140,10 @@ class Grid(val id: Identifier, nodes: List<Node>, vararg rows: String) {
 
     /** The pressure behind each link, channel and node it gets to, by the best way from the core; branches do not share it. A node passes on what it gets. */
     fun pressure(state: GridState): Map<Int, Int> {
-        val flow = hashMapOf(core to PRESSURE)
+        val source = source(state)
+        val flow = hashMapOf(core to source)
         val open = java.util.PriorityQueue<Pair<Int, Int>>(compareBy({ -it.second }, { it.first }))
-        open += core to PRESSURE
+        open += core to source
         while (open.isNotEmpty()) {
             val (at, here) = open.remove()
             if (here < flow.getValue(at)) continue
@@ -143,8 +161,8 @@ class Grid(val id: Identifier, nodes: List<Node>, vararg rows: String) {
         return flow.mapValues { (at, p) -> if (at in nodes) p + PUSH * neighbours(at).count { state.pieces[it]?.kind == PieceKind.SEED } else p }
     }
 
-    /** The nodes with enough pressure, and what goes into them. */
-    fun awake(state: GridState): Set<Int> = pressure(state).filter { (at, p) -> nodes[at]?.let { p >= it.pressure && (it.catalyst == null || at in state.catalysts) } ?: false }.keys
+    /** The nodes with enough pressure and not too much, and what goes into them. */
+    fun awake(state: GridState): Set<Int> = pressure(state).filter { (at, p) -> nodes[at]?.let { p in it.pressure..it.most && (it.catalyst == null || at in state.catalysts) } ?: false }.keys
 
     /** The slots a run still waits for. */
     fun waiting(state: GridState): Set<Int> = nodes.filterValues { it.catalyst != null }.keys - awake(state)
@@ -188,44 +206,67 @@ class Grid(val id: Identifier, nodes: List<Node>, vararg rows: String) {
     /** Starts filling and fusing what is laid out, [free] of cost in creative mode; null unless every slot and a node that adds something is awake. */
     fun start(state: GridState, free: Boolean = false): GridState? {
         if (state.run != null || waiting(state).isNotEmpty() || awake(state).all { nodes.getValue(it).catalyst != null }) return null
-        return state.copy(run = Run(order(state), free))
+        return state.copy(run = Run(order(state, awake(state)), free))
     }
 
-    /** From the core outward through what touches, with the nodes that are awake, then whatever touches nothing. */
-    private fun order(state: GridState): List<Step> {
+    /** From the core outward through what touches, with the nodes in [awake], then whatever touches nothing. */
+    private fun order(state: GridState, awake: Set<Int>): List<Step> {
         val seen = linkedSetOf(core)
         val open = ArrayDeque(seen)
         while (open.isNotEmpty()) for (next in neighbours(open.removeFirst())) if ((next in state.pieces || next in nodes) && seen.add(next)) open += next
-        val awake = awake(state)
         return (seen + state.pieces.keys.sorted()).mapNotNull { at -> if (at in awake) Step(at, null) else state.pieces[at]?.let { Step(at, it.kind) } }
     }
 
     /** What [step] is filled with, unit by unit. */
     private fun units(step: Step): List<Materials> = step.kind?.let { kind -> List(kind.need) { kind.unit } } ?: nodes[step.at]?.units.orEmpty()
 
+    /** How many beats a node has to stay awake, once it has what it takes, until its effect is locked in. */
+    fun setting(at: Int): Int = if (nodes[at]?.weave == null) 0 else Run.SETTING
+
+    /** The nodes whose effects are locked in, in that order. */
+    fun locked(state: GridState): List<Int> = state.run?.done.orEmpty().filter { nodes[it]?.weave != null }
+
+    /** What can go wrong: what has a reason to, and under strain everything but braces, fused or not. Each as often as it is likely: least beside a brace. */
+    private fun risks(state: GridState, strain: Int): List<Int> = state.pieces.keys.sorted().flatMap { at ->
+        val times = if (canMisbehave(state, at)) 3 else if (strain == 0 || !canShake(state, at)) 0 else if (neighbours(at).any { state.pieces[it]?.kind == PieceKind.BRACE }) 1 else 2
+        List(times) { at }
+    }
+
+    private fun canShake(state: GridState, at: Int) = state.pieces[at]?.let { !it.burst && it.kind != PieceKind.BRACE } == true
+
     /**
      * One beat of a run, in which each of [heads] works on a step of its own, bringing as many units as it says. [roll] gives a number below the one it gets; [take] brings one unit to a spot and says whether there was one.
-     * What happened goes to [tell].
+     * What happened goes to [tell]; [RunEvent.Shattered] ends it all. The pit [holds] that much pressure safely, and [kept] are the nodes whose effects the item had before.
      */
-    fun beat(state: GridState, roll: (Int) -> Int, take: (Materials, Int) -> Boolean, tell: (RunEvent) -> Unit, heads: List<Int> = listOf(1)): GridState {
-        var run = state.run?.assign(state.pieces, heads.size) ?: return state
+    fun beat(state: GridState, roll: (Int) -> Int, take: (Materials, Int) -> Boolean, tell: (RunEvent) -> Unit, heads: List<Int> = listOf(1), holds: Int = MOST, kept: Set<Int> = emptySet()): GridState {
+        val strain = strain(state, holds)
+        val pause = maxOf(1, Run.PAUSE - strain)
+        var run = state.run ?: return state
         var pieces = state.pieces
         fun now() = state.copy(pieces = pieces, run = run)
+        /** Nodes that what is missing has put to sleep wait, and leave their head to the rest. */
+        fun assign() = awake(now()).let { awake -> run.assign(pieces, heads.size, run.nodes.filterTo(HashSet()) { it !in awake }) }
+        run = assign()
 
         // What is about to go wrong does, unless somebody pressed it, mended the layout, or it was fused just in time.
         val trouble = run.trouble
-        if (trouble != null && !canMisbehave(now(), trouble)) run = run.copy(trouble = null, wait = Run.PAUSE + roll(Run.PAUSE))
+        if (trouble != null && !canMisbehave(now(), trouble) && !(strain > 0 && canShake(now(), trouble))) run = run.copy(trouble = null, wait = pause + roll(pause))
         else if (run.wait > 0) run = run.copy(wait = run.wait - 1)
         else if (trouble == null) {
-            val spots = pieces.keys.filter { canMisbehave(now(), it) }.sorted()
+            val spots = risks(now(), strain)
             if (spots.isNotEmpty()) {
                 val at = spots[roll(spots.size)]
-                run = run.copy(trouble = at, wait = Run.WARNING)
+                run = run.copy(trouble = at, wait = warning(strain))
                 tell(RunEvent.Warned(at, pieces.getValue(at).kind))
             }
         } else {
             val piece = pieces.getValue(trouble)
-            when (piece.kind) {
+            if (!canMisbehave(now(), trouble)) {
+                // Shaken loose: what was in it is lost, and it has to be filled again.
+                pieces = pieces + (trouble to piece.copy(fused = false))
+                run = run.copy(filled = run.filled - trouble, done = run.done - trouble)
+                tell(RunEvent.Loosened(trouble))
+            } else when (piece.kind) {
                 PieceKind.CELL -> neighbours(trouble).filter { isEmpty(now(), it) }.let { to ->
                     val at = to[roll(to.size)]
                     pieces = pieces - trouble + (at to piece)
@@ -241,12 +282,24 @@ class Grid(val id: Identifier, nodes: List<Node>, vararg rows: String) {
                     pieces = pieces - out
                 }
             }
-            run = run.copy(trouble = null, wait = Run.PAUSE + roll(Run.PAUSE))
+            run = run.copy(trouble = null, wait = pause + roll(pause))
+            if (strain > 0) {
+                // Materials first, then what was locked in, the last of it first, and once all of that is gone the item itself.
+                val last = locked(now()).lastOrNull { it !in kept } ?: kept.maxOrNull()
+                if (last == null && run.lost > 0) {
+                    tell(RunEvent.Shattered)
+                    return now()
+                }
+                if (last != null && roll(Run.WORST) < strain) {
+                    run = run.copy(done = run.done - last, filled = run.filled - last, lost = run.lost + 1)
+                    tell(RunEvent.Lost(last))
+                }
+            }
         }
 
         run = run.copy(beat = run.beat + 1)
         if (run.beat % Run.SPILL == 0) pieces.filterValues { it.burst }.keys.forEach { take(PieceKind.CHANNEL.unit, it) }
-        run = run.assign(pieces, heads.size)
+        run = assign()
         for ((head, step) in run.next(pieces)) {
             val piece = pieces[step.at]
             val units = units(step)
@@ -262,41 +315,52 @@ class Grid(val id: Identifier, nodes: List<Node>, vararg rows: String) {
             }
             if (piece?.burst == true) continue
             val before = run.filled[step.at] ?: 0
+            val whole = units.size + if (step.kind == null) setting(step.at) else 0
             var filled = before
             while (filled < minOf(units.size, before + heads[head]) && take(units[filled], step.at)) filled++
+            // Time does the rest, however fast the head.
+            if (before >= units.size && filled < whole) filled++
             if (filled > before) run = run.copy(filled = run.filled + (step.at to filled))
             else if (filled < units.size && stall) tell(RunEvent.Stalled(step.at))
-            if (filled >= units.size) {
+            if (filled >= whole) {
                 if (piece != null) pieces = pieces + (step.at to piece.copy(fused = true))
                 run = run.copy(filled = run.filled - step.at, done = run.done + step.at)
                 tell(RunEvent.Fused(step.at))
             }
         }
-        run = run.assign(pieces, heads.size)
+        run = assign()
         return now()
     }
 
     /** Calms the piece at [spot], or shuts it if it has burst. */
-    fun press(state: GridState, spot: Int): GridState? {
+    fun press(state: GridState, spot: Int, holds: Int = MOST): GridState? {
         val run = state.run ?: return null
         val piece = state.pieces[spot] ?: return null
         return when {
             piece.burst -> state.copy(pieces = state.pieces + (spot to piece.copy(burst = false)))
-            run.trouble == spot -> state.copy(run = run.copy(trouble = null, wait = Run.PAUSE))
+            run.trouble == spot -> state.copy(run = run.copy(trouble = null, wait = maxOf(1, Run.PAUSE - strain(state, holds))))
             else -> null
         }
     }
 
     companion object {
         // AI-DESIGN: arts-grid
-        /** What the core gives. */
-        const val PRESSURE = 10
+        /** What the core can be set to, and what it is set to at first, which any pit holds. */
+        const val LEAST = 4
+        const val MOST = 14
+        const val CALM = 6
+
+        /** What each brace takes off that. */
+        const val BRACING = 1
 
         /** What a seed adds to each node touching it. */
-        const val PUSH = 3
+        const val PUSH = 1
 
         /** For how many open sides a crack counts. */
         const val CRACK = 2
+
+        /** Beats in which something can still be stopped: fewer the further the pit is pushed. */
+        fun warning(strain: Int): Int = maxOf(3, Run.WARNING - strain / 3)
     }
 }
 
@@ -310,6 +374,15 @@ sealed interface RunEvent {
     /** The piece at [by] threw the one at [out] out of the grid. */
     data class Popped(val by: Int, val out: Int, val kind: PieceKind) : RunEvent
     data class Fused(val at: Int) : RunEvent
+
+    /** Strain shook the piece at [at] out of its place: it has to be filled again. */
+    data class Loosened(val at: Int) : RunEvent
+
+    /** The effect of the node at [at] is gone again. */
+    data class Lost(val at: Int) : RunEvent
+
+    /** Nothing was left to lose but the item itself. */
+    data object Shattered : RunEvent
 
     /** What belongs at [at] is missing, or no more of what fills it came. */
     data class Stalled(val at: Int) : RunEvent
@@ -329,10 +402,10 @@ data class Step(val at: Int, val kind: PieceKind?) {
 /**
  * A run under way: the [plan] is what was laid out, in the order it is filled, [done] what is, and [filled] how many units are in each
  * of those being worked on. [heads] are the spots they work on, [IDLE] for none: a head stays with its spot until that is done.
- * [trouble] goes wrong in [wait] beats.
+ * [trouble] goes wrong in [wait] beats. [lost] counts the effects lost to strain.
  */
 data class Run(
-    val plan: List<Step>, val free: Boolean = false, val done: Set<Int> = emptySet(), val filled: Map<Int, Int> = emptyMap(), val beat: Int = 0, val trouble: Int? = null, val wait: Int = PAUSE, val heads: List<Int> = emptyList(),
+    val plan: List<Step>, val free: Boolean = false, val done: Set<Int> = emptySet(), val filled: Map<Int, Int> = emptyMap(), val beat: Int = 0, val trouble: Int? = null, val wait: Int = PAUSE, val heads: List<Int> = emptyList(), val lost: Int = 0,
 ) {
     private fun isLeft(step: Step, pieces: Map<Int, Piece>) = if (step.kind == null) step.at !in done else pieces[step.at]?.fused != true
 
@@ -342,14 +415,14 @@ data class Run(
     /** What is being filled, by the head that does. */
     fun next(pieces: Map<Int, Piece>): Map<Int, Step> = heads.withIndex().mapNotNull { (head, at) -> plan.firstOrNull { it.at == at && isLeft(it, pieces) }?.let { head to it } }.toMap()
 
-    /** Gives each of [count] heads something to do: what it was at, or else the next that nobody works on. */
-    fun assign(pieces: Map<Int, Piece>, count: Int): Run {
-        val left = plan.filter { isLeft(it, pieces) }.mapTo(ArrayList()) { it.at }
+    /** Gives each of [count] heads something to do: what it was at, or else the next that nobody works on. None works on [waiting]. */
+    fun assign(pieces: Map<Int, Piece>, count: Int, waiting: Set<Int> = emptySet()): Run {
+        val left = plan.filter { it.at !in waiting && isLeft(it, pieces) }.mapTo(ArrayList()) { it.at }
         val kept = List(count) { i -> heads.getOrNull(i)?.takeIf(left::remove) }
         return copy(heads = kept.map { it ?: left.removeFirstOrNull() ?: IDLE })
     }
 
-    /** How many nodes it wakes. */
+    /** The nodes it goes for. */
     val nodes: List<Int> get() = plan.filter { it.kind == null }.map { it.at }
 
     companion object {
@@ -369,8 +442,14 @@ data class Run(
         /** Beats between troubles, up to twice as many. */
         const val PAUSE = 6
 
-        /** Beats in which something can still be stopped. */
+        /** Beats in which something can still be stopped, without strain. */
         const val WARNING = 5
+
+        /** Beats in which a node sets. */
+        const val SETTING = 16
+
+        /** With this much strain, every failure costs an effect; with less, as much less often. */
+        const val WORST = 8
 
         private val FILLED: Codec<Pair<Int, Int>> = RecordCodecBuilder.create { i ->
             i.group(ExtraCodecs.NON_NEGATIVE_INT.fieldOf("spot").forGetter { it.first }, ExtraCodecs.NON_NEGATIVE_INT.fieldOf("units").forGetter { it.second }).apply(i) { spot, units -> spot to units }
@@ -381,13 +460,14 @@ data class Run(
             i.group(
                 Step.CODEC.listOf().fieldOf("steps").forGetter(Run::plan),
                 Codec.BOOL.optionalFieldOf("free", false).forGetter(Run::free),
-                Codec.INT.listOf().xmap({ it.toSet() }, { it.sorted() }).optionalFieldOf("done", emptySet()).forGetter(Run::done),
+                Codec.INT.listOf().xmap({ it.toSet() }, { it.toList() }).optionalFieldOf("done", emptySet()).forGetter(Run::done),
                 FILLED.listOf().xmap({ it.toMap() }, { it.toList() }).optionalFieldOf("filling", emptyMap()).forGetter(Run::filled),
                 ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("beat", 0).forGetter(Run::beat),
                 ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("trouble").forGetter { Optional.ofNullable(it.trouble) },
                 ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("wait", PAUSE).forGetter(Run::wait),
                 Codec.INT.listOf().optionalFieldOf("heads", emptyList()).forGetter(Run::heads),
-            ).apply(i) { plan, free, done, filled, beat, trouble, wait, heads -> Run(plan, free, done, filled, beat, trouble.orElse(null), wait, heads) }
+                ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("lost", 0).forGetter(Run::lost),
+            ).apply(i) { plan, free, done, filled, beat, trouble, wait, heads, lost -> Run(plan, free, done, filled, beat, trouble.orElse(null), wait, heads, lost) }
         }
     }
 }
@@ -407,8 +487,8 @@ data class Piece(val id: Int, val kind: PieceKind, val fused: Boolean = false, v
     }
 }
 
-/** What is being built in the [grid], by spot, with the slots that have their [catalysts], and the [run] once it is being fused. */
-data class GridState(val grid: Identifier, val pieces: Map<Int, Piece> = emptyMap(), val next: Int = 0, val run: Run? = null, val catalysts: Set<Int> = emptySet()) {
+/** What is being built in the [grid], by spot, with the slots that have their [catalysts], the core set to the pressure [push], and the [run] once it is being fused. */
+data class GridState(val grid: Identifier, val pieces: Map<Int, Piece> = emptyMap(), val next: Int = 0, val run: Run? = null, val catalysts: Set<Int> = emptySet(), val push: Int = Grid.CALM) {
     companion object {
         private val PLACED: Codec<Pair<Int, Piece>> = RecordCodecBuilder.create { i ->
             i.group(ExtraCodecs.NON_NEGATIVE_INT.fieldOf("spot").forGetter { it.first }, Piece.CODEC.fieldOf("piece").forGetter { it.second }).apply(i) { spot, piece -> spot to piece }
@@ -422,7 +502,8 @@ data class GridState(val grid: Identifier, val pieces: Map<Int, Piece> = emptyMa
                 ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("next", 0).forGetter(GridState::next),
                 Run.CODEC.optionalFieldOf("run").forGetter { Optional.ofNullable(it.run) },
                 Codec.INT.listOf().xmap({ it.toSet() }, { it.sorted() }).optionalFieldOf("catalysts", emptySet()).forGetter(GridState::catalysts),
-            ).apply(i) { grid, pieces, next, run, catalysts -> GridState(grid, pieces, next, run.orElse(null), catalysts) }
+                ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("push", Grid.CALM).forGetter(GridState::push),
+            ).apply(i) { grid, pieces, next, run, catalysts, push -> GridState(grid, pieces, next, run.orElse(null), catalysts, push) }
         }
     }
 }
@@ -438,11 +519,12 @@ object Grids {
     fun of(stack: ItemStack): Grid? = if (stack.`is`(TAKES_CUTTING_EDGE) && !Lattices.state(stack).open) CUTTING_EDGE else null
 
     // AI-DESIGN: arts-grid
-    /** The first one: three nodes around the core and a slot. Links alone wake the first node; it can be laid out so that nothing goes wrong. */
+    /** The first one: three nodes around the core and a slot. What any pit holds wakes the first node; the others take pushing it, which the first and the slot do not
+     * stand: on the way to those, pressure has to be lost. */
     @JvmField
     val CUTTING_EDGE = Grid(id("cutting_edge"),
-        listOf(Node("supple", 5, weave = id("supple_edge")), Node("swift", 8, weave = id("swift_edge")),
-            Node("crystalline", 11, mapOf("Industry" to 4), weave = id("crystalline_edge")), Node("slot", 7, catalyst = Identifier.withDefaultNamespace("flint"))),
+        listOf(Node("supple", 5, weave = id("supple_edge"), most = 6), Node("swift", 10, weave = id("swift_edge")),
+            Node("crystalline", 12, mapOf("Industry" to 4), weave = id("crystalline_edge")), Node("slot", 4, catalyst = Identifier.withDefaultNamespace("flint"), most = 7)),
         "..1..#.",
         ".....~.",
         ".#.....",
@@ -451,11 +533,13 @@ object Grids {
         ".2...#.",
         "....4..")
 
-    /** One way to lay it out with no trouble at all, for tests and the showcase. */
+    /** One way to lay it out that gives no piece a reason to go wrong, and wakes all of it at [SOLVED_PUSH]; for tests and the showcase. */
     internal val CUTTING_EDGE_SOLVED: Map<Int, PieceKind> = mapOf(
-        PieceKind.LINK to listOf(9, 16, 17, 26, 37, 38, 39), PieceKind.CHANNEL to listOf(25, 31), PieceKind.BRACE to listOf(32, 35),
-        PieceKind.SEED to listOf(34, 43), PieceKind.CELL to listOf(42),
+        PieceKind.LINK to listOf(9, 16, 23, 25, 26, 31, 37, 38, 45),
+        PieceKind.SEED to listOf(18, 20, 29, 32, 35, 43), PieceKind.CELL to listOf(19, 44),
     ).flatMap { (kind, spots) -> spots.map { it to kind } }.toMap()
+
+    internal const val SOLVED_PUSH = 11
 
     private val all = listOf(CUTTING_EDGE).associateBy(Grid::id)
 

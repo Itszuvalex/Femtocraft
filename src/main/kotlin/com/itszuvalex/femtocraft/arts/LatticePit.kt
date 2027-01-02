@@ -123,6 +123,10 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
     var available: Materials = Materials.NONE
         private set
 
+    /** On the home block, both sides, while there is a grid: how much pressure the pit holds safely ([holds]). */
+    var safe: Int = Grid.CALM
+        private set
+
     init {
         fragList.addFragment(part)
         fragList.addInternalFragment(FragData("Shown", setOf(NBTSerializationScope.DESCRIPTION),
@@ -133,12 +137,14 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
                         if (s.grid != null && !s.base.isEmpty) o.store("Base", ItemStack.CODEC, s.base)
                     }
                     if (available != Materials.NONE) o.store("Available", Materials.CODEC, available)
+                    o.putInt("Safe", safe)
                 }
             },
             { _, i ->
                 shown = i.read("Grid", GridState.CODEC).orElse(null)
                 shownBase = i.read("Base", ItemStack.CODEC).orElse(ItemStack.EMPTY)
                 available = i.read("Available", Materials.CODEC).orElse(Materials.NONE)
+                safe = i.getIntOr("Safe", Grid.CALM)
             }))
     }
 
@@ -157,14 +163,23 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
         return Vec3.atLowerCornerOf(anchor()).add(x, FLOOR, z)
     }
 
-    /** The head over the middle with what is stacked on it, on both sides; null while there is none. */
+    /** The heads over it with what is stacked on them, on both sides. */
     fun heads(): List<PitHead> = level?.let { PitHead.find(it, anchor()) }.orEmpty()
 
     private fun supply(): Supply = Supply.near(level!!, anchor().offset(2, 0, 2), REACH + 2)
 
+    private fun clamps() = Gantry.clamps(level!!, anchor()).filter { it.works }
+
+    /** How much pressure the pit holds safely just now, with the clamps that have power. Server side. */
+    fun holds(): Int = Grid.CALM + PressureClampBlockEntity.HOLDS * clamps().size
+
     private fun look(): Boolean {
         val now = if (state()?.grid == null) Materials.NONE else supply().available
-        return (now != available).also { available = now }
+        val holds = holds()
+        return (now != available || holds != safe).also {
+            available = now
+            safe = holds
+        }
     }
 
     private fun set(grid: GridState?) {
@@ -193,6 +208,9 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
         return true
     }
 
+    /** Puts a gantry up over this pit, or something on that; null if [stack] is no such thing. */
+    fun mount(player: Player, stack: ItemStack, near: BlockPos): InteractionResult? = if (part.isFormed) Gantry.mount(level!!, anchor(), player, stack, near) else null
+
     /** Puts a piece of [kind] at [spot]. */
     fun put(spot: Int, kind: PieceKind): Boolean =
         change { grid, state -> grid.add(state, spot, kind)?.also { sound(place(grid, spot), SoundEvents.PISTON_EXTEND, 1.4f, .4f) } }
@@ -220,10 +238,13 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
     }
 
     /** Calms a piece that is about to go wrong, or shuts one that has burst. */
-    fun press(spot: Int): Boolean = change { grid, state -> grid.press(state, spot)?.also { sound(place(grid, spot), SoundEvents.PISTON_CONTRACT, 1.9f, .4f) } }
+    fun press(spot: Int): Boolean = change { grid, state -> grid.press(state, spot, holds())?.also { sound(place(grid, spot), SoundEvents.PISTON_CONTRACT, 1.9f, .4f) } }
 
     /** Starts the run, [free] of cost in creative mode. It takes a head to send things down, and something new to give. */
     fun run(free: Boolean): Boolean = heads().isNotEmpty() && grid()?.let { state -> Grids[state.grid]?.let { grid -> grid.awake(state).any { isNew(grid.nodes.getValue(it), base()) } } } == true && change { grid, state -> grid.start(state, free)?.also { sound(center(), SoundEvents.BEACON_ACTIVATE, 1.5f, .6f) } }
+
+    /** Sets the core's pressure [by] so much higher or lower. */
+    fun push(by: Int): Boolean = change { grid, state -> grid.push(state, state.push + by)?.also { sound(center(), SoundEvents.LEVER_CLICK, .5f + it.push * .08f, .5f) } }
 
     private fun change(by: (Grid, GridState) -> GridState?): Boolean {
         val state = state()?.grid ?: return false
@@ -242,6 +263,49 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
         return true
     }
 
+    /** What a run has locked in that the base did not have. */
+    private fun gained(grid: Grid, state: GridState): List<Identifier> = grid.locked(state).map { grid.nodes.getValue(it) }.filter { isNew(it, base()) }.mapNotNull { it.weave }
+
+    /** Ends the run here, if something is locked in: that stays, and what is not fused comes back. */
+    fun stop(): Boolean {
+        val state = state()?.grid ?: return false
+        val grid = Grids[state.grid] ?: return false
+        if (state.run == null || gained(grid, state).isEmpty()) return false
+        finish(grid, state)
+        return true
+    }
+
+    private fun finish(grid: Grid, state: GridState) {
+        val level = level as? ServerLevel ?: return
+        // An item of its own, which keeps the name, the enchantments and the wear of what it was.
+        val made = gained(grid, state).fold(base().transmuteCopy(ArtsContent.CUTTING_EDGE.get()), Weaves::added)
+        val left = leftovers()
+        set(null)
+        val out = center().add(0.0, .6, 0.0)
+        sound(out, SoundEvents.PISTON_CONTRACT, .5f, .7f)
+        sound(out, SoundEvents.BEACON_POWER_SELECT, 1.6f, .7f)
+        FemtoParticles.naniteBurst(level, out, 0x9FE8FF, 60)
+        for (stack in listOf(made) + left) drop(level, out, stack, Vec3.ZERO)
+    }
+
+    private fun leftovers() = state()?.contents().orEmpty().drop(1).filterNot(ItemStack::isEmpty)
+
+    /** The end of what was worked on. */
+    private fun shatter(level: ServerLevel) {
+        val left = leftovers()
+        announce(level, Component.translatable("message.femtocraft.pit.shattered", base().hoverName))
+        set(null)
+        val at = center().add(0.0, .6, 0.0)
+        sound(at, SoundEvents.ITEM_BREAK.value(), .6f, 1f)
+        sound(at, SoundEvents.GENERIC_EXPLODE.value(), 1.4f, .7f)
+        level.sendParticles(ParticleTypes.EXPLOSION, at.x, at.y, at.z, 1, .0, .0, .0, .0)
+        level.sendParticles(ParticleTypes.CRIT, at.x, at.y, at.z, 40, .3, .2, .3, .4)
+        for (stack in left) drop(level, at, stack, Vec3.ZERO)
+    }
+
+    private fun announce(level: ServerLevel, text: Component) =
+        level.players().filter { it.distanceToSqr(center()) < HEARD * HEARD }.forEach { it.sendOverlayMessage(text) }
+
     /** One beat of the run, which stands still without a head; the last one leaves what the base became on the pit. [roll] is its luck. */
     fun beat(roll: (Int) -> Int = { level!!.random.nextInt(it) }) {
         val level = level as? ServerLevel ?: return
@@ -252,20 +316,23 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
         val supply = supply()
         // All of it goes to the head that fills that spot, which sends it down.
         fun to(spot: Int) = (heads.getOrNull(run.heads.indexOf(spot)) ?: heads.first()).middle
+        val holds = holds()
+        // Only what is needed: clamps rest as long as the pit holds by itself.
+        if (state.push > Grid.CALM) clamps().take((state.push - Grid.CALM + PressureClampBlockEntity.HOLDS - 1) / PressureClampBlockEntity.HOLDS).forEach { it.spend() }
+        val kept = grid.nodes.filterValues { it.weave != null && !isNew(it, base()) }.keys
+        var shattered = false
         val next = grid.beat(state, roll, { unit, at ->
             if (run.free) true.also { supply.show(level, unit, to(at)) } else supply.take(level, unit, to(at))
-        }, { tell(level, grid, it) }, heads.map { it.speed })
+        }, {
+            if (it == RunEvent.Shattered) shattered = true else tell(level, grid, it)
+        }, heads.map { it.speed }, holds, kept)
+        if (shattered) return shatter(level)
         // A spark jumps now and then from what is about to go wrong, or has.
         for (at in next.pieces.filterValues { it.burst }.keys + listOfNotNull(next.run?.trouble)) next.pieces[at]?.let { warn(level, place(grid, at), it.kind) }
-        if (next.run?.left(next.pieces) != null) return set(next)
-        // An item of its own, which keeps the name, the enchantments and the wear of what it was.
-        val made = run.nodes.mapNotNull { grid.nodes.getValue(it).weave }.fold(base().transmuteCopy(ArtsContent.CUTTING_EDGE.get())) { stack, weave -> if (Weaves[weave]?.isNewTo(stack) == true) Weaves.added(stack, weave) else stack }
-        set(null)
-        val out = center().add(0.0, .6, 0.0)
-        sound(out, SoundEvents.PISTON_CONTRACT, .5f, .7f)
-        sound(out, SoundEvents.BEACON_POWER_SELECT, 1.6f, .7f)
-        FemtoParticles.naniteBurst(level, out, 0x9FE8FF, 60)
-        drop(level, out, made, Vec3.ZERO)
+        // With nothing gained it waits for more pressure, or to be given up.
+        if (next.run?.left(next.pieces) != null || gained(grid, next).isEmpty()) return set(next)
+        state()?.grid = next
+        finish(grid, next)
     }
 
     private fun warn(level: ServerLevel, at: Vec3, kind: PieceKind) {
@@ -300,6 +367,20 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
                 drop(level, at.add(0.0, .5, 0.0), event.kind.stack(), away.scale(.16).add(0.0, .3, 0.0))
             }
             is RunEvent.Fused -> sound(place(grid, event.at), SoundEvents.PISTON_CONTRACT, 1.1f, .35f)
+            is RunEvent.Loosened -> {
+                val at = place(grid, event.at)
+                sound(at, SoundEvents.PISTON_EXTEND, .6f, .7f)
+                level.sendParticles(ParticleTypes.CRIT, at.x, at.y + .2, at.z, 8, .1, .05, .1, .1)
+            }
+            is RunEvent.Lost -> {
+                val node = grid.nodes.getValue(event.at)
+                node.weave?.let { weave -> state()?.let { it.base = Weaves.removed(it.base, weave) } }
+                val at = place(grid, event.at)
+                sound(at, SoundEvents.BEACON_DEACTIVATE, 1.4f, 1f)
+                level.sendParticles(ParticleTypes.SMOKE, at.x, at.y + .2, at.z, 15, .1, .1, .1, .02)
+                announce(level, Component.translatable("message.femtocraft.pit.lost", node.adds))
+            }
+            RunEvent.Shattered -> Unit
             is RunEvent.Stalled -> sound(place(grid, event.at), SoundEvents.DISPENSER_FAIL, .8f, .5f)
         }
     }
@@ -361,6 +442,9 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
         // AI-DESIGN: arts-grid
         /** How far from its edges ports and vessels may be, in blocks. */
         const val REACH = 4
+
+        /** Within how many blocks players are told of what a failure cost. */
+        private const val HEARD = 8.0
         private const val LOOK_TICKS = 20
 
         /** What escapes from a link, on average once in this many ticks for each pressure it loses. */
@@ -375,36 +459,24 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
     }
 }
 
-/** A head hanging over a pit at [at]: it fills one piece at a time, sending down [speed] units a beat from its [nozzle]. */
+/** A head hanging under a pit's [Gantry] at [at]: it fills one piece at a time, sending down [speed] units a beat from its [nozzle]. */
 data class PitHead(val at: BlockPos, val speed: Int) {
     val middle: Vec3 get() = at.center
     val nozzle: Vec3 get() = Vec3.atBottomCenterOf(at)
 
     companion object {
-        /** How far over the pit's bottom a head may be. Used on a pit it goes to [PLACED_AT]. */
-        private val HEIGHTS = 2..4
-        const val PLACED_AT = 3
-
         // AI-DESIGN: arts-pit-head
-        /** How many heads over a pit work, and how many pumps stacked on one. */
-        const val MOST = 4
+        /** How many pumps work for one head. */
         const val PUMPS = 3
 
         /** The heads over the pit whose lowest corner is [anchor], always in the same order. */
-        fun find(level: Level, anchor: BlockPos): List<PitHead> {
-            val found = ArrayList<PitHead>()
-            for (z in 0 until LatticePitBlockEntity.SIDE) for (x in 0 until LatticePitBlockEntity.SIDE) for (y in HEIGHTS) {
-                val at = anchor.offset(x, y, z)
-                if (!level.getBlockState(at).`is`(ArtsContent.PIT_HEAD.get())) continue
-                found += PitHead(at, 1 + (1..PUMPS).takeWhile { level.getBlockState(at.above(it)).`is`(ArtsContent.PIT_PUMP.get()) }.size)
-                if (found.size == MOST) return found
-            }
-            return found
-        }
+        fun find(level: Level, anchor: BlockPos): List<PitHead> = Gantry.MOUNTS.map { anchor.offset(it) }
+            .filter { Gantry.isMount(level, it) && level.getBlockState(it.below()).`is`(ArtsContent.PIT_HEAD.get()) }
+            .map { mount -> PitHead(mount.below(), 1 + (1..PUMPS).takeWhile { level.getBlockState(mount.above(it)).`is`(ArtsContent.PIT_PUMP.get()) }.size) }
     }
 }
 
-/** Use it with an iron pickaxe to make a cutting edge of it, or with a head to hang that over the block it is used on. */
+/** Use it with an iron pickaxe to make a cutting edge of it, or with a gantry and what goes on that to put them up. */
 class LatticePitBlock(properties: BlockBehaviour.Properties) : FemtoEntityBlock<LatticePitBlockEntity>(properties, { ArtsContent.PIT_BE.get() }) {
     override fun createBlockStateDefinition(builder: StateDefinition.Builder<Block, BlockState>) {
         builder.add(FLOOR)
@@ -414,20 +486,7 @@ class LatticePitBlock(properties: BlockBehaviour.Properties) : FemtoEntityBlock<
 
     override fun useItemOn(itemStack: ItemStack, state: BlockState, level: Level, pos: BlockPos, player: Player, hand: InteractionHand, hitResult: BlockHitResult): InteractionResult {
         val be = level.getBlockEntity(pos) as? LatticePitBlockEntity ?: return InteractionResult.PASS
-        if (itemStack.`is`(ArtsContent.PIT_HEAD_ITEM.get())) {
-            val at = pos.above(PitHead.PLACED_AT)
-            if (be.heads().size >= PitHead.MOST) {
-                if (player is ServerPlayer) player.sendOverlayMessage(Component.translatable("message.femtocraft.pit.heads", PitHead.MOST))
-                return InteractionResult.FAIL
-            }
-            if (!level.getBlockState(at).canBeReplaced() || !level.mayInteract(player, at)) return InteractionResult.FAIL
-            if (!level.isClientSide) {
-                level.setBlockAndUpdate(at, ArtsContent.PIT_HEAD.get().defaultBlockState())
-                level.playSound(null, at, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, .6f, .9f)
-                itemStack.consume(1, player)
-            }
-            return InteractionResult.SUCCESS
-        }
+        be.mount(player, itemStack, pos)?.let { return it }
         if (Grids.of(itemStack) == null || be.grid() != null) return InteractionResult.TRY_WITH_EMPTY_HAND
         if (player is ServerPlayer && be.start(player, itemStack)) itemStack.consume(1, player)
         return InteractionResult.SUCCESS
@@ -448,7 +507,7 @@ class LatticePitBlock(properties: BlockBehaviour.Properties) : FemtoEntityBlock<
 }
 
 /** What a host does to a pit by looking at it in the world and clicking. */
-enum class PitAction { PUT, TAKE, PRESS, RUN, CLEAR }
+enum class PitAction { PUT, TAKE, PRESS, RUN, CLEAR, PUSH, STOP }
 
 /** Works on pits for players who click in them (`client/WorldPit`); the server checks everything again. */
 object PitHands {
@@ -468,6 +527,9 @@ object PitHands {
             PitAction.PRESS -> pit.press(spot)
             PitAction.RUN -> pit.run(player.abilities.instabuild)
             PitAction.CLEAR -> pit.clear(player)
+            // Here the spot is how far.
+            PitAction.PUSH -> pit.push(spot.coerceIn(-1, 1))
+            PitAction.STOP -> pit.stop()
         }
     }
 }
