@@ -4,7 +4,7 @@
       "minecraft:cauldron"
     ]
   },
-  "to": "femtocraft:nanite_basin",
+  "to": "femtocraft:dismantling_plate",
   "nanites": 6,
   "ticks": 80,
   "technology": "femtocraft:nanite_arts"

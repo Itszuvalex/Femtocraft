@@ -20,13 +20,13 @@ import net.minecraft.world.entity.item.ItemEntity
 import net.minecraft.world.entity.player.Player
 
 /**
- * What a nanite basin makes of an item or a creature (DECISIONS D30). A synced datapack entry,
+ * What a dismantling plate makes of an item or a creature (DECISIONS D30). A synced datapack entry,
  * `data/<ns>/femtocraft/dissolution/<path>.json`.
  *
  * @param match The items and entity types it is about; the most specific entry applies.
  * @param microstructures What one of them leaves.
  * @param subjects The hive subjects it belongs to: a team knows how to take it apart once its hives have discovered any of
- * them. A basin leaves alone what its team does not know.
+ * them. A plate leaves alone what its team does not know.
  * @param ticks How long one takes.
  */
 data class Dissolution @JvmOverloads constructor(
@@ -56,7 +56,7 @@ data class Dissolution @JvmOverloads constructor(
     }
 }
 
-/** Every [Dissolution], and which one something in a basin has. */
+/** Every [Dissolution], and which one something in a plate has. */
 class Dissolutions(val all: Map<Identifier, Dissolution>) {
     val index = MatcherIndex(all, Dissolution::match)
 
@@ -71,9 +71,9 @@ class Dissolutions(val all: Map<Identifier, Dissolution>) {
     fun problems(subjects: HiveSubjects, microstructures: Microstructures): List<String> = all.toSortedMap().flatMap { (id, d) ->
         buildList {
             addAll(d.match.problems())
-            if (d.match.blocks.isNotEmpty() || d.match.blockTags.isNotEmpty()) add("matches blocks, which cannot fall into a basin: name their items")
+            if (d.match.blocks.isNotEmpty() || d.match.blockTags.isNotEmpty()) add("matches blocks, which cannot fall into a plate: name their items")
             if (d.microstructures.isEmpty()) add("leaves nothing")
-            if (d.size > NaniteBasinBlockEntity.CAPACITY) add("leaves more than a basin holds")
+            if (d.size > DismantlingPlateBlockEntity.CAPACITY) add("leaves more than a plate holds")
             for (m in d.microstructures.keys) if (microstructures[m] == null) add("unknown microstructure $m")
             if (d.subjects.isEmpty()) add("no subject makes it known")
             for (s in d.subjects) if (subjects[s] == null) add("unknown hive subject $s")
@@ -89,7 +89,7 @@ class Dissolutions(val all: Map<Identifier, Dissolution>) {
             d.problems(HiveSubjects.REGISTRY.of(access), Microstructures.REGISTRY.of(access))
         })
 
-        /** Whatever the data says, a basin never takes players, anyone's animal, a named one, one kept in a bucket, or what carries a player. */
+        /** Whatever the data says, a plate never takes players, anyone's animal, a named one, one kept in a bucket, or what carries a player. */
         @JvmStatic
         fun isSpared(entity: Entity): Boolean =
             entity is Player || entity.hasCustomName() && entity !is ItemEntity || entity is OwnableEntity && entity.ownerReference != null ||

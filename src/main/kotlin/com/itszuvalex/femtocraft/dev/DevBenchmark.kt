@@ -106,6 +106,7 @@ object DevBenchmark {
         Section("multiblocks: 9 storage, 9 chambers", ::multiblocks),
         Section("light and crystals: 100 clusters, 4 poles", ::decoration),
         Section("progression: 50 crystallizers, 50 infusers, 25 vessels", ::progression),
+        Section("100 dismantling plates at work") { level, at -> plates(level, at, true) },
     )
 
     /** What was sent, by what it was. */
@@ -265,7 +266,24 @@ object DevBenchmark {
         Section("9 storage multiblocks, 9 chambers", ::multiblocks),
         Section("25 empty frames") { level, at -> for (i in 0 until 25) FrameMultiblocks.ITEM_VAULT.let { com.itszuvalex.femtocraft.industry.FrameItem.place(level, at.offset(i % 5 * 5, 0, i / 5 * 5), it) } },
         Section("2 lattice pits", ::pits),
+        Section("100 dismantling plates at work") { level, at -> plates(level, at, true) },
+        Section("200 vessels, half full") { level, at -> plates(level, at, false) },
     )
+
+    /** Plates with more than enough to do, or vessels (D38). */
+    private fun plates(level: ServerLevel, at: BlockPos, working: Boolean) {
+        val mesh = com.itszuvalex.femtocraft.industry.CrystallizerBlockEntity.TAILINGS
+        if (!working) for (i in 0 until 200) level.place<com.itszuvalex.femtocraft.arts.VesselBlockEntity>(at.offset(i % 20, 0, i / 20 * 2), ArtsContent.VESSEL.get()).tank.fill(mesh, 40)
+        else for (i in 0 until 100) level.place<com.itszuvalex.femtocraft.arts.DismantlingPlateBlockEntity>(at.offset(i % 10 * 2, 0, i / 10 * 2), ArtsContent.PLATE.get()).let {
+            it.nanites.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Archive", 20), true)
+            it.slot.setSlot(0, IItemStack.of(ItemStack(if (i % 2 == 0) Items.OAK_LOG else Items.REDSTONE, 64)))
+            upkeep += {
+                for ((kind, n) in it.tank.contents()) it.tank.drain(kind, n)
+                it.nanites.fill(com.itszuvalex.femtocraft.nanite.NaniteStack("Archive", 20), true)
+                it.slot.setSlot(0, IItemStack.of(it.held().copyWithCount(64)))
+            }
+        }
+    }
 
     private fun lit(level: ServerLevel, at: BlockPos, mode: com.itszuvalex.itszulib.api.color.ColorMode) {
         for (i in 0 until 200) {

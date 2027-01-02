@@ -67,7 +67,7 @@ Raw ore in `c:raw_materials/<name>` works in both, for two thirds as much.
 
 Four more folders of JSON files, in the format of Femtocraft's own (`data/femtocraft/femtocraft/...`):
 
-- `data/<ns>/femtocraft/dissolution/<name>.json`: what a nanite basin makes of an item or creature. `subjects` are the hive
+- `data/<ns>/femtocraft/dissolution/<name>.json`: what a dismantling plate makes of an item or creature. `subjects` are the hive
   subjects any one of which makes it known to a team; what matches no file is left alone.
 
   ```json

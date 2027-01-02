@@ -44,7 +44,7 @@ import net.minecraft.world.level.storage.ValueOutput
 
 /**
  * Nanite infusion recipes. Port of v3's `NaniteInfusionRecipeRegistry`: one dumb nanite makes the replacement dusts.
- * Devoid ingots take trained nanites, which hives breed, and microstructures, which basins make (DECISIONS D37).
+ * Devoid ingots take trained nanites, which hives breed, and microstructures, which plates make (DECISIONS D37).
  */
 object NaniteInfusionRecipes {
     /** @param microstructures Taken from vessels and drawer ports nearby. */

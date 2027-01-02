@@ -6,8 +6,8 @@ import com.itszuvalex.femtocraft.arts.DrawersBlockEntity
 import com.itszuvalex.femtocraft.arts.IntegrationBenchBlockEntity
 import com.itszuvalex.femtocraft.arts.IntegrationTableBlockEntity
 import com.itszuvalex.femtocraft.arts.Microstructures
-import com.itszuvalex.femtocraft.arts.NaniteBasinBlockEntity
-import com.itszuvalex.femtocraft.arts.VesselBlock
+import com.itszuvalex.femtocraft.arts.DismantlingPlateBlockEntity
+import com.itszuvalex.femtocraft.arts.Dissolutions
 import com.itszuvalex.femtocraft.arts.VesselBlockEntity
 import com.itszuvalex.femtocraft.arts.VesselTank
 import com.itszuvalex.femtocraft.host.NaniteArchetypes
@@ -41,10 +41,10 @@ import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import net.neoforged.neoforge.client.event.EntityRenderersEvent
 
-/** What moves in the nanite arts' blocks (DECISIONS D30): the pool in a basin, the cloud in a vessel, and items floating over stands and tables. */
+/** What moves in the nanite arts' blocks (DECISIONS D30): what a plate takes apart, what a vessel holds, and items floating over stands and tables. */
 object ArtsRenderers {
     fun register(event: EntityRenderersEvent.RegisterRenderers) {
-        event.registerBlockEntityRenderer(ArtsContent.BASIN_BE.get()) { BasinRenderer() }
+        event.registerBlockEntityRenderer(ArtsContent.PLATE_BE.get()) { PlateRenderer() }
         event.registerBlockEntityRenderer(ArtsContent.VESSEL_BE.get()) { VesselRenderer(it) }
         event.registerBlockEntityRenderer(ArtsContent.DRAWERS_BE.get()) { DrawersRenderer(it) }
         event.registerBlockEntityRenderer(ArtsContent.STAND_BE.get()) { FloatingItemRenderer(it, .95f, CatalystStandBlockEntity::stack) }
@@ -56,7 +56,7 @@ object ArtsRenderers {
     private val WATER = Identifier.withDefaultNamespace("block/water_still")
 
     // Looked up each frame, so a resource reload's new atlas is used.
-    private fun sprite(): TextureAtlasSprite = Minecraft.getInstance().atlasManager.getAtlasOrThrow(AtlasIds.BLOCKS).getSprite(WATER)
+    private fun sprite(id: Identifier = WATER): TextureAtlasSprite = Minecraft.getInstance().atlasManager.getAtlasOrThrow(AtlasIds.BLOCKS).getSprite(id)
 
     /** A box of tinted liquid; [color] is ARGB. */
     open class CloudState : BlockEntityRenderState() {
@@ -78,24 +78,59 @@ object ArtsRenderers {
 
     private const val BRIGHT = 0xF000F0
 
-    class BasinRenderer : BlockEntityRenderer<NaniteBasinBlockEntity, CloudState> {
-        override fun createRenderState() = CloudState()
+    class PlateState : BlockEntityRenderState() {
+        var look: Dismantling.Look? = null
+        var far = false
+        var sides: List<Direction> = emptyList()
+        var progress = 0f
 
-        override fun extractRenderState(be: NaniteBasinBlockEntity, state: CloudState, partialTicks: Float, cameraPosition: Vec3, breakProgress: ModelFeatureRenderer.CrumblingOverlay?) {
+        /** How far above its place the thing still is, in blocks, and its turn. */
+        var above = 0f
+        var turn = 0f
+        var color = 0
+        var white: TextureAtlasSprite? = null
+    }
+
+    /** The thing on a plate, as far as it is taken apart. The nanites have their own colour, tinged by what the plate holds. */
+    class PlateRenderer : BlockEntityRenderer<DismantlingPlateBlockEntity, PlateState> {
+        override fun createRenderState() = PlateState()
+
+        override fun extractRenderState(be: DismantlingPlateBlockEntity, state: PlateState, partialTicks: Float, cameraPosition: Vec3, breakProgress: ModelFeatureRenderer.CrumblingOverlay?) {
             super.extractRenderState(be, state, partialTicks, cameraPosition, breakProgress)
+            state.look = null
             val level = be.level ?: return
-            state.sprite = sprite()
-            // The nanites' own colour, tinged by what it holds.
+            val item = be.held()
+            if (item.isEmpty) return
+            state.look = Dismantling.look(item, level)
+            state.far = isFar(be, cameraPosition)
+            // A picture turns, and may show any side.
+            state.sides = if (state.look?.flat == true) Direction.entries else NaniteCubes.seen(be.blockPos, cameraPosition)
+            val ticks = Dissolutions.REGISTRY.of(level.registryAccess()).index.forItem(item)?.entry?.ticks ?: 1
+            state.progress = ((be.worked + if (be.working) partialTicks else 0f) / ticks).coerceIn(0f, 1f)
+            val time = FemtoRenderers.time(be, partialTicks)
+            val falling = (1 - (be.age + partialTicks) / 6).coerceIn(0f, 1f)
+            state.above = .016f * Mth.sin(time * .1) + falling * falling * .4f
+            state.turn = time * 2
             val held = Microstructures.REGISTRY.of(level.registryAccess()).mix(be.tank.contents(), NaniteArchetypes.ARCHIVE.color)
-            state.color = mix(NaniteArchetypes.ARCHIVE.color, held, be.tank.amount.toFloat() / be.tank.capacity * .8f) or (0xD0 shl 24)
-            val surface = NaniteBasinBlockEntity.SURFACE + .015f * Mth.sin(FemtoRenderers.time(be, partialTicks) * .08)
-            state.box = AABB(.125, .25, .125, .875, surface, .875)
-            state.faces = setOf(Direction.UP)
-            state.light = BRIGHT
+            state.color = mix(NaniteArchetypes.ARCHIVE.color, held, be.tank.amount.toFloat() / be.tank.capacity * .8f)
+            state.white = sprite(NaniteCubes.SPRITE)
         }
 
-        override fun submit(state: CloudState, poseStack: PoseStack, collector: SubmitNodeCollector, camera: CameraRenderState) = submitCloud(state, poseStack, collector)
+        override fun submit(state: PlateState, poseStack: PoseStack, collector: SubmitNodeCollector, camera: CameraRenderState) {
+            val look = state.look ?: return
+            val white = state.white ?: return
+            poseStack.pushPose()
+            poseStack.translate(.5f, 0f, .5f)
+            if (look.flat) poseStack.mulPose(Axis.YP.rotationDegrees(state.turn))
+            Dismantling.submit(look, state.progress, state.above, state.far, state.sides, white, state.color, state.lightCoords, poseStack, collector)
+            poseStack.popPose()
+        }
     }
+
+    /** From how many blocks away things are made of fewer, larger cubes. */
+    private const val FAR = 16.0
+
+    private fun isFar(be: BlockEntity, camera: Vec3) = camera.distanceToSqr(be.blockPos.center) > FAR * FAR
 
     /** [from] to [to] by [t]. */
     private fun mix(from: Int, to: Int, t: Float): Int {
@@ -162,11 +197,16 @@ object ArtsRenderers {
         state.light = BRIGHT
     }
 
-    class VesselState : CloudState() {
+    class VesselState : BlockEntityRenderState() {
         val screen = ScreenState()
+        var amount = 0
+        var color = 0
+        var far = false
+        var sides: List<Direction> = emptyList()
+        var white: TextureAtlasSprite? = null
     }
 
-    /** The cloud in a vessel, and a screen on each of its sides. */
+    /** A cube for each one a vessel holds, and a screen on each of its sides. */
     class VesselRenderer(context: BlockEntityRendererProvider.Context) : BlockEntityRenderer<VesselBlockEntity, VesselState> {
         private val resolver: ItemModelResolver = context.itemModelResolver()
 
@@ -175,22 +215,34 @@ object ArtsRenderers {
         override fun extractRenderState(be: VesselBlockEntity, state: VesselState, partialTicks: Float, cameraPosition: Vec3, breakProgress: ModelFeatureRenderer.CrumblingOverlay?) {
             super.extractRenderState(be, state, partialTicks, cameraPosition, breakProgress)
             val level = be.level ?: return
-            cloud(state, be.tank, VesselBlock.INSIDE, level)
+            val kind = be.tank.kind
+            state.white = if (kind == null) null else sprite(NaniteCubes.SPRITE)
+            if (kind != null) state.color = Microstructures.REGISTRY.of(level.registryAccess()).color(kind)
+            state.amount = be.tank.amount
+            state.far = isFar(be, cameraPosition)
+            state.sides = NaniteCubes.seen(be.blockPos, cameraPosition)
             state.screen.extract(be.tank, level, ScreenState.isNear(be, cameraPosition), resolver)
         }
 
         override fun submit(state: VesselState, poseStack: PoseStack, collector: SubmitNodeCollector, camera: CameraRenderState) {
-            submitCloud(state, poseStack, collector)
+            val white = state.white ?: return
+            collector.submitCustomGeometry(poseStack, RenderTypes.entityCutout(white.atlasLocation())) { pose, buffer ->
+                NaniteCubes.stack(pose, buffer, white, state.color, state.amount, state.sides, state.far)
+            }
             for (side in 0..3) {
+                // South, then counterclockwise from above.
+                if (SCREENS[side] !in state.sides) continue
                 poseStack.pushPose()
-                poseStack.translate(.5f, 3.25f / 16, .5f)
+                poseStack.translate(.5f, 2f / 16, .5f)
                 poseStack.mulPose(Axis.YP.rotationDegrees(90f * side))
-                poseStack.translate(0f, 0f, 4.4f / 16 + .002f)
+                poseStack.translate(0f, 0f, 6.1f / 16 + .002f)
                 state.screen.submit(poseStack, collector)
                 poseStack.popPose()
             }
         }
     }
+
+    private val SCREENS = listOf(Direction.SOUTH, Direction.EAST, Direction.NORTH, Direction.WEST)
 
     class DrawersState : BlockEntityRenderState() {
         val clouds = List(DrawersBlockEntity.SLOTS) { CloudState() }

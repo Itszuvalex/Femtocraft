@@ -295,6 +295,13 @@ def drop_count(name, item, lo, hi):
 #   ("windowed", side, top, bottom, particle)   cube_bottom_top with see-through (cutout) windows; [particle] also names
 #                                     the opaque texture a renderer draws behind the windows
 # drops: "self", "none", or a loot table dict
+def around(box):
+    """The box, and turned to the other three sides of its block."""
+    x0, y0, z0, x1, y1, z1 = box
+    return [[x0, y0, z0, x1, y1, z1], [16 - z1, y0, x0, 16 - z0, y1, x1], [16 - x1, y0, 16 - z1, 16 - x0, y1, 16 - z0], [z0, y0, 16 - x1, z1, y1, 16 - x0]]
+
+
+
 BLOCKS = {
     # name: (display name, model, drops, tool)
     # --- power ---
@@ -331,15 +338,14 @@ BLOCKS = {
     # The core a swarm pushed out, as the same model at half size; hives place it.
     "swarm_cluster": ("Nanite Swarm", ("obj", "swarm_cluster", {"texture": "nanite_hive", "color": "nanite_hive_color"}), "none", None, False),
     # --- arts --- (built from vanilla's and v3's textures)
-    "nanite_basin": ("Nanite Basin", ("boxes", {"side": tex("blocknanoweave"), "rim": tex("substrate"), "inside": tex("refinedsubstrate")}, [
-        *[(box, {"up": "rim", "*": "side"}) for box in ([0, 3, 0, 16, 16, 2], [0, 3, 14, 16, 16, 16], [0, 3, 2, 2, 16, 14], [14, 3, 2, 16, 16, 14])],
-        ([2, 3, 2, 14, 4, 14], {"*": "inside"}),
-        *[([x, 0, z, x + 4, 3, z + 4], {"*": "side"}) for x in (0, 12) for z in (0, 12)]]), "self", "pickaxe"),
-    "microstructure_vessel": ("Microstructure Vessel", ("boxes", {"side": "minecraft:block/glass", "lid": tex("blocknanoweave"), "screen": "minecraft:block/black_concrete"}, [
-        ([4, 0, 4, 12, 12, 12], {"*": "side"}), ([5, 12, 5, 11, 14, 11], {"*": "lid"}),
+    # A plate (client/Dismantling draws what hovers over it), and a frame with a screen on each side (client/NaniteCubes fills it): D38.
+    "dismantling_plate": ("Dismantling Plate", ("boxes", {"side": tex("refinedsubstrate"), "base": tex("substrate"), "rim": tex("standin_frame"), "top": tex("blocknaniterepository_top"), "light": "minecraft:block/sea_lantern"}, [
+        ([0, 0, 0, 16, 3, 16], {"up": "rim", "*": "base"}), ([2, 3, 2, 14, 4, 14], {"up": "top", "*": "side"}),
+        *[(box, {"*": slot}) for slot, part in (("side", [0, 3, 0, 2, 5.5, 2]), ("light", [.5, 5.5, .5, 1.5, 6, 1.5])) for box in around(part)]]), "self", "pickaxe"),
+    "microstructure_vessel": ("Microstructure Vessel", ("boxes", {"side": tex("refinedsubstrate"), "base": tex("substrate"), "top": tex("standin_frame"), "screen": "minecraft:block/black_concrete"}, [
+        ([2, 0, 2, 14, 4, 14], {"up": "top", "*": "base"}), *[(box, {"*": "side"}) for part in ([2, 4, 2, 3, 15.6, 3], [3, 14.6, 2, 13, 15.6, 3]) for box in around(part)],
         # A screen on each side (ArtsRenderers.VesselRenderer writes on them).
-        ([4.5, 1.5, 3.6, 11.5, 5, 4], {"*": "screen"}), ([4.5, 1.5, 12, 11.5, 5, 12.4], {"*": "screen"}),
-        ([3.6, 1.5, 4.5, 4, 5, 11.5], {"*": "screen"}), ([12, 1.5, 4.5, 12.4, 5, 11.5], {"*": "screen"})]), "self", None),
+        *[(box, {"*": "screen"}) for box in around([4.5, .3, 1.9, 11.5, 3.7, 2])]]), "self", None),
     # Front to the north: rails around four dark slots (ArtsRenderers.DrawersRenderer fills them). An edge has a trim, or half a
     # rail where it runs on into other drawers (blockstate joined_<edge>; left and right as seen from the front).
     "microstructure_drawers": ("Microstructure Drawers", ("drawers", {"side": tex("blocknanoweave"), "trim": tex("substrate"), "screen": "minecraft:block/black_concrete"}, {
@@ -639,22 +645,23 @@ def item_glyphs():
 
 LANG = {
     # --- arts ---
-    "message.femtocraft.basin.unknown": "Your hives have not studied this yet: %s",
-    "message.femtocraft.basin.no_nanites": "The nanites are spent. Stand near it as a host, or let a hive fill it",
-    "message.femtocraft.basin.full": "No room for more: put microstructure vessels or a drawer port within 3 blocks",
-    "message.femtocraft.basin.empty": "Nanites wait in it. Throw something in that your hives have studied",
-    "message.femtocraft.basin.holds": "Holds %s (of %s)",
+    "message.femtocraft.plate.unknown": "Your hives have not studied this yet: %s",
+    "message.femtocraft.plate.no_nanites": "The nanites are spent. Stand near it as a host, or let a hive fill it",
+    "message.femtocraft.plate.full": "No room for more: put microstructure vessels or a drawer port within 3 blocks",
+    "message.femtocraft.plate.empty": "Put something on it that your hives have studied, or lead a creature here",
+    "message.femtocraft.plate.busy": "The nanites are still busy with %s",
+    "message.femtocraft.plate.holds": "Holds %s (of %s)",
     "message.femtocraft.vessel.labelled": "This vessel is for %s",
     "message.femtocraft.vessel.holds": "%s: %s / %s",
     "message.femtocraft.vessel.cleared": "This vessel takes anything again",
     "message.femtocraft.vessel.for": "Empty, for %s. Sneak and use it to clear that",
-    "message.femtocraft.drawers.empty": "Empty. A drawer port in the same wall lets basins and tables reach it",
+    "message.femtocraft.drawers.empty": "Empty. A drawer port in the same wall lets plates and tables reach it",
     "message.femtocraft.drawer_port.alone": "No drawers touch this port",
     "message.femtocraft.drawer_port.empty": "Drawer blocks connected: %s, all empty",
     "message.femtocraft.drawer_port.holds": "Drawer blocks connected: %s. %s",
     "message.femtocraft.nanite_port.alone": "No nanite tank or hive touches this port",
     "message.femtocraft.nanite_port.empty": "Nanite tanks connected: %s, all empty",
-    "message.femtocraft.vessel.empty": "Empty. A basin nearby fills it; use something dissolvable on it to say with what",
+    "message.femtocraft.vessel.empty": "Empty. A plate nearby fills it; use something dissolvable on it to say with what",
     # AI-DESIGN: arts-lattice
     "gui.femtocraft.lattice.title": "Open lattice",
     "gui.femtocraft.lattice.room": "Room %s/%s",
@@ -798,7 +805,7 @@ LANG = {
     "gui.femtocraft.table.risk.explain": "A failure uses up the catalysts. A bad one destroys the item too",
     "jei.femtocraft.conversion": "Nanite Touch",
     "jei.femtocraft.conversion.hint": "Sneak and touch: %s Archive nanites",
-    "jei.femtocraft.dissolution": "Nanite Basin",
+    "jei.femtocraft.dissolution": "Dismantling Plate",
     "jei.femtocraft.dissolution.creature": "The creature itself, once it falls in",
     "jei.femtocraft.integration": "Integration",
     "jei.femtocraft.integration.cost": "%s power, %s",
@@ -1232,7 +1239,7 @@ RECIPES = {
     "smelting/phasemetal_ingot_from_ore": smelting(f"{NS}:phasemetal", f"{NS}:phasemetal_ingot_devoid"),
     # v3 crafting recipes
     # AI-DESIGN: arts-content
-    "nanite_basin": shaped([" A ", "ACA"], {"A": "minecraft:amethyst_shard", "C": "minecraft:cauldron"}, f"{NS}:nanite_basin"),
+    "dismantling_plate": shaped(["A A", "III"], {"A": "minecraft:amethyst_shard", "I": "minecraft:iron_ingot"}, f"{NS}:dismantling_plate"),
     "microstructure_vessel": shapeless(["minecraft:glass_bottle", "minecraft:amethyst_shard"], f"{NS}:microstructure_vessel"),
     "microstructure_drawers": shaped(["IBI", "BAB", "IBI"], {"I": "minecraft:iron_ingot", "B": "minecraft:glass_bottle", "A": "minecraft:amethyst_shard"}, f"{NS}:microstructure_drawers"),
     "drawer_port": shaped([" A ", "IHI", " A "], {"I": "minecraft:iron_ingot", "H": "minecraft:hopper", "A": "minecraft:amethyst_shard"}, f"{NS}:drawer_port"),
@@ -2089,7 +2096,7 @@ def _of(kind, *names):
     return [f"{kind}/{n}" for n in names]
 
 
-# What a nanite basin makes of things (.../dissolution/<id>.json, arts/Dissolution.kt): what they match, the microstructures
+# What a dismantling plate makes of things (.../dissolution/<id>.json, arts/Dissolution.kt): what they match, the microstructures
 # one of them leaves, and the hive subjects any one of which makes it known; ticks if not the default.
 # AI-DESIGN: arts-content
 DISSOLUTIONS = {
@@ -2140,7 +2147,7 @@ DISSOLUTIONS = {
 # What a sneaking nanite host turns into something else by touch (.../conversion/<id>.json, arts/Conversions.kt).
 # AI-DESIGN: arts-content
 CONVERSIONS = {
-    "nanite_basin": {"from": {"blocks": mc("cauldron")}, "to": f"{NS}:nanite_basin", "nanites": 6, "ticks": 80},
+    "dismantling_plate": {"from": {"blocks": mc("cauldron")}, "to": f"{NS}:dismantling_plate", "nanites": 6, "ticks": 80},
     "microstructure_vessel": {"from": {"items": mc("glass_bottle")}, "to": f"{NS}:microstructure_vessel", "nanites": 1},
     "catalyst_stand": {"from": {"blocks": mc("flower_pot")}, "to": f"{NS}:catalyst_stand", "nanites": 2, "ticks": 40},
     "integration_table": {"from": {"blocks": mc("crafting_table")}, "above": {"blocks": mc("amethyst_cluster")}, "to": f"{NS}:integration_table", "nanites": 10, "ticks": 120},

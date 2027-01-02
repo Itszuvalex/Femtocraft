@@ -28,7 +28,7 @@ import net.minecraft.world.level.storage.ValueOutput
 import java.util.Optional
 
 /**
- * A tiny pattern that things are made of (capillaries, crystal grains; DECISIONS D30): what a nanite basin leaves of what
+ * A tiny pattern that things are made of (capillaries, crystal grains; DECISIONS D30): what a dismantling plate leaves of what
  * dissolves in it ([Dissolution]) and what integrations weave into an item ([Integration]). A synced datapack entry,
  * `data/<ns>/femtocraft/microstructure/<path>.json`.
  *

@@ -59,7 +59,7 @@ object ArtsJei {
     }
 
     fun registerCatalysts(registration: IRecipeCatalystRegistration) {
-        registration.addCraftingStation(DISSOLUTION, ArtsContent.BASIN.get())
+        registration.addCraftingStation(DISSOLUTION, ArtsContent.PLATE.get())
         registration.addCraftingStation(INTEGRATION, ArtsContent.TABLE.get(), ArtsContent.STAND.get(), ArtsContent.VESSEL.get(), ArtsContent.DRAWERS.get(), ArtsContent.DRAWER_PORT.get())
     }
 
@@ -97,7 +97,7 @@ private abstract class ArtsCategory<T : Any>(type: IRecipeType<T>, name: String,
     }
 }
 
-private class ConversionCategory(gui: IGuiHelper) : ArtsCategory<ArtsJei.Touch>(ArtsJei.CONVERSION, "conversion", gui, ArtsContent.BASIN.get(), 36, 62) {
+private class ConversionCategory(gui: IGuiHelper) : ArtsCategory<ArtsJei.Touch>(ArtsJei.CONVERSION, "conversion", gui, ArtsContent.PLATE.get(), 36, 62) {
     override fun setRecipe(builder: IRecipeLayoutBuilder, recipe: ArtsJei.Touch, focuses: IFocusGroup) {
         builder.addInputSlot(20, 2).setStandardSlotBackground().addItemStacks(recipe.from)
         if (recipe.above.isNotEmpty()) builder.addInputSlot(40, 2).setStandardSlotBackground().addItemStacks(recipe.above)
@@ -107,7 +107,7 @@ private class ConversionCategory(gui: IGuiHelper) : ArtsCategory<ArtsJei.Touch>(
     override fun lines(recipe: ArtsJei.Touch): List<Component> = listOf(Component.translatable("jei.femtocraft.conversion.hint", recipe.conversion.nanites))
 }
 
-private class DissolutionCategory(gui: IGuiHelper) : ArtsCategory<ArtsJei.Dissolving>(ArtsJei.DISSOLUTION, "dissolution", gui, ArtsContent.BASIN.get(), 46, 62) {
+private class DissolutionCategory(gui: IGuiHelper) : ArtsCategory<ArtsJei.Dissolving>(ArtsJei.DISSOLUTION, "dissolution", gui, ArtsContent.PLATE.get(), 46, 62) {
     override fun setRecipe(builder: IRecipeLayoutBuilder, recipe: ArtsJei.Dissolving, focuses: IFocusGroup) {
         builder.addInputSlot(30, 2).setStandardSlotBackground().addItemStacks(recipe.from).addRichTooltipCallback { _, tooltip ->
             if (recipe.creatures) tooltip.add(Component.translatable("jei.femtocraft.dissolution.creature"))

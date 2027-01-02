@@ -26,7 +26,6 @@ import net.minecraft.world.level.block.state.BlockBehaviour
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.storage.ValueInput
 import net.minecraft.world.level.storage.ValueOutput
-import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.Vec3
 import net.minecraft.world.phys.shapes.CollisionContext
@@ -91,7 +90,7 @@ object VesselTanks {
 }
 
 /**
- * A glass jar for one kind of microstructure (DECISIONS D30), which basins fill and integration tables drink from. It keeps
+ * An open frame for one kind of microstructure (DECISIONS D30), which plates fill and integration tables drink from. It keeps
  * what it holds when it is broken. A click with something that dissolves labels an empty one for what that mostly leaves.
  */
 class VesselBlockEntity(pos: BlockPos, state: BlockState) : FemtoBlockEntity(ArtsContent.VESSEL_BE.get(), pos, state) {
@@ -128,10 +127,7 @@ class VesselBlock(properties: BlockBehaviour.Properties) : FemtoEntityBlock<Vess
     }
 
     companion object {
-        /** The jar's inside, for the cloud in it. */
-        @JvmField
-        val INSIDE = AABB(4.5 / 16, 1.0 / 16, 4.5 / 16, 11.5 / 16, 11.0 / 16, 11.5 / 16)
-        private val SHAPE: VoxelShape = box(4.0, 0.0, 4.0, 12.0, 14.0, 12.0)
+        private val SHAPE: VoxelShape = box(2.0, 0.0, 2.0, 14.0, 15.6, 14.0)
     }
 }
 

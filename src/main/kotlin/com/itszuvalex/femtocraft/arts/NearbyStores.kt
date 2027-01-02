@@ -12,7 +12,7 @@ import net.minecraft.world.phys.Vec3
  */
 object NearbyStores {
     // AI-DESIGN: infusion
-    /** How far a machine reaches, in blocks: as far as a basin. */
+    /** How far a machine reaches, in blocks: as far as a plate. */
     const val RADIUS = 3
 
     /**

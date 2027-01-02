@@ -85,7 +85,7 @@ object ReachabilityGameTests {
         for ((input, output) in DustRecipes.all()) producers += Producer("dust of ${input.item}", listOf(setOf(input.item), setOf(IndustryContent.DEMOLISHER.get().asItem())), setOf(output.item))
         for ((input, output) in OreCrystals.all()) producers += Producer("crystals of ${input.item}", listOf(setOf(input.item), setOf(IndustryContent.CRYSTALLIZER.get().asItem())), setOf(output.item))
         for (r in GerminationRecipes.all()) producers += Producer("germinating ${r.input}", listOf(setOf(r.input)), r.results.map { it.first }.toSet())
-        for (r in NaniteInfusionRecipes.all()) producers += Producer("infusing ${r.input()}", listOf(setOf(r.input()), setOf(NaniteContent.NANITE_INFUSER.get().asItem())) + (if (r.microstructures.isEmpty()) emptyList() else listOf(setOf(ArtsContent.BASIN.get().asItem()), setOf(HiveContent.HIVE.get().asItem()))), setOf(r.output()))
+        for (r in NaniteInfusionRecipes.all()) producers += Producer("infusing ${r.input()}", listOf(setOf(r.input()), setOf(NaniteContent.NANITE_INFUSER.get().asItem())) + (if (r.microstructures.isEmpty()) emptyList() else listOf(setOf(ArtsContent.PLATE.get().asItem()), setOf(HiveContent.HIVE.get().asItem()))), setOf(r.output()))
         for (mb in FrameMultiblocks.all()) {
             producers += Producer("building ${mb.id}", mb.required().map { setOf(it.item) }, setOf(mb.packedItem?.invoke() ?: mb.block.asItem()))
         }

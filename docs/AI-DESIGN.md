@@ -20,8 +20,8 @@ table and the marks differ. To see one, search for its mark.
 | `hive-numbers` | Hive speeds, distances, reserves, and 50 nanites for a core | Archive nanites are only the seed |
 | `swarm-numbers` | Waiting times, odds, how long a pushed-out core lives, experience | How swarming works, and that it gives experience |
 | `machine-links` | 125% work speed with nanites, one nanite a minute of work, the 50-nanite tank in a machine, linking to the nearest hive by itself, first linked first served | The optional boost in the nano furnace, demolisher and germination chamber |
-| `arts-content` | The nine microstructures (names, colours, icons, text), what everything dissolves into and which discovery makes it known, and what turns into the basin, vessels, stands and table by touch | Things break down into microstructures ("capillaries"), crafting table plus amethyst cluster and glass bottles as examples, that known creatures dissolve too |
-| `arts-numbers` | Speeds, sizes, distances and nanite costs of the basin, vessels, drawers, touch and table | |
+| `arts-content` | The nine microstructures (names, colours, icons, text), what everything dissolves into and which discovery makes it known, and what turns into the plate, vessels, stands and table by touch | Things break down into microstructures ("capillaries"), crafting table plus amethyst cluster and glass bottles as examples, that known creatures dissolve too |
+| `arts-numbers` | Speeds, sizes, distances and nanite costs of the plate, vessels, drawers, touch and table | |
 | `arts-risk` | How risky an integration is, what raises and lowers it, and that the riskier it is, the larger the share of slips that are monumental | That a failure uses up the catalysts, and a monumental one destroys the item |
 | `arts-items` | The six integrations and their costs: Capillary Bucket, Wary Lantern, hive core shell, self-mending, wall grip, luminous eyes | That results are magical items, armour and tools, or make other things such as hive cores easier |
 | `arts-technology` | The Nanite Arts technology and its place in the tree | |
