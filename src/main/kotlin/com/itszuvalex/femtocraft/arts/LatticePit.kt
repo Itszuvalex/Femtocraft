@@ -274,6 +274,8 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
 
     /** Gives up: what is fused is lost, the rest and the base come back. */
     fun clear(player: Player): Boolean {
+        // Too late to take the item out of it.
+        if (state()?.grid?.run?.chance != null) return false
         val back = state()?.contents().orEmpty().filterNot(ItemStack::isEmpty)
         if (level !is ServerLevel || back.isEmpty()) return false
         set(null)
@@ -289,7 +291,7 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
     fun stop(): Boolean {
         val state = state()?.grid ?: return false
         val grid = Grids[state.grid] ?: return false
-        if (state.run == null || gained(grid, state).isEmpty()) return false
+        if (state.run == null || state.run.chance != null || gained(grid, state).isEmpty()) return false
         finish(grid, state)
         return true
     }
@@ -331,21 +333,27 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
         val state = state()?.grid ?: return
         val grid = Grids[state.grid] ?: return
         val run = state.run ?: return
-        val heads = heads().ifEmpty { return }
+        // What is about to happen does not wait for a head.
+        val heads = heads().ifEmpty { if (run.chance == null) return else emptyList() }
         val supply = supply()
         // All of it goes to the head that fills that spot, which sends it down.
-        fun to(spot: Int) = (heads.getOrNull(run.heads.indexOf(spot)) ?: heads.first()).middle
+        fun to(spot: Int) = (heads.getOrNull(run.heads.indexOf(spot)) ?: heads.firstOrNull())?.middle ?: center()
         val holds = holds()
         // Only what is needed: clamps rest as long as the pit holds by itself.
         if (state.push > Grid.CALM) clamps().take((state.push - Grid.CALM + PressureClampBlockEntity.HOLDS - 1) / PressureClampBlockEntity.HOLDS).forEach { it.spend() }
-        val kept = grid.nodes.filterValues { it.weave != null && !isNew(it, base()) }.keys
+        fun kept() = grid.nodes.filterValues { it.weave != null && !isNew(it, base()) }.keys
         var shattered = false
         val next = grid.beat(state, roll, { unit, at ->
             if (run.free) true.also { supply.show(level, unit, to(at)) } else supply.take(level, unit, to(at))
         }, {
             if (it == RunEvent.Shattered) shattered = true else tell(level, grid, it)
-        }, heads.map { it.speed }, holds, kept)
+        }, heads.map { it.speed }, holds, kept())
         if (shattered) return shatter(level)
+        // Faster and higher until it is over.
+        next.run?.chance?.let { chance ->
+            sound(center(), if (chance.node != null) SoundEvents.NOTE_BLOCK_BASS.value() else SoundEvents.NOTE_BLOCK_CHIME.value(), 1f + .8f * (chance.of - chance.beats) / chance.of, 1f)
+            return set(next)
+        }
         // A spark jumps now and then from what is about to go wrong, or has.
         for (at in next.pieces.filterValues { it.burst }.keys + listOfNotNull(next.run?.trouble)) next.pieces[at]?.let { warn(level, place(grid, at), it.kind) }
         // With nothing gained it waits for more pressure, or to be given up.
@@ -353,6 +361,11 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
             // Clients do not count beats: while it only waits, they need not hear of it.
             fun seen(s: GridState) = s.copy(run = s.run?.copy(beat = 0, wait = 0))
             return if (seen(next) == seen(state)) state()!!.grid = next else set(next)
+        }
+        grid.ending(next, kept())?.let { ending ->
+            if (ending.run?.chance?.risen?.isNotEmpty() == true) announce(level, Component.translatable("message.femtocraft.pit.ending").withStyle(ChatFormatting.GREEN))
+            sound(center(), SoundEvents.PISTON_EXTEND, 1f, .8f)
+            return set(ending)
         }
         state()?.grid = next
         finish(grid, next)
@@ -402,6 +415,15 @@ class LatticePitBlockEntity(pos: BlockPos, state: BlockState) :
                 sound(at, SoundEvents.BEACON_DEACTIVATE, 1.4f, 1f)
                 level.sendParticles(ParticleTypes.SMOKE, at.x, at.y + .2, at.z, 15, .1, .1, .1, .02)
                 announce(level, Component.translatable("message.femtocraft.pit.lost", node.adds))
+            }
+            is RunEvent.LastChance -> {
+                sound(center(), SoundEvents.BELL_BLOCK, .7f, 1f)
+                sound(center(), SoundEvents.PISTON_EXTEND, .6f, .8f)
+                announce(level, Component.translatable("message.femtocraft.pit.last_chance").withStyle(ChatFormatting.RED))
+            }
+            is RunEvent.Saved -> {
+                sound(place(grid, event.node), SoundEvents.BEACON_ACTIVATE, 1.6f, .8f)
+                announce(level, Component.translatable("message.femtocraft.pit.saved", grid.nodes.getValue(event.node).adds).withStyle(ChatFormatting.GREEN))
             }
             RunEvent.Shattered -> Unit
             is RunEvent.Stalled -> sound(place(grid, event.at), SoundEvents.DISPENSER_FAIL, .8f, .5f)

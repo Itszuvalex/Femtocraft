@@ -998,6 +998,11 @@ investments". So, built as a first version (numbers and details proposed, AI-DES
   with the less warning. A piece beside a brace goes wrong half as often as others, but each brace takes 1 pressure off the core.
 - What a failure under strain costs (decided): "Materials first, losing a locked effect if worse, pickaxe if lost all locked effects and another failure occurs".
   How often it is worse grows with the strain: always from 8 on. Effects the item came with count as locked in, after those of this run.
+- A last chance (maintainer): "the player has like one (or two) last seconds to push down the parts needed to reactivate a node" before the item goes, and the same before a run
+  completes, "to activate more nodes"; the whole board flashes for both. Proposed: two seconds, for the item half a second less each time down to one; up to three parts rise; all of them
+  down brings a lost node back, locked in. At the end, nodes within 2 pressure of waking rise with what leads to them, and take the nanites they always do. With nothing to wake the board
+  only pulses for a second. Nothing else can be done meanwhile, also not taking the item out.
+- During a run, what came out shows as a small piece floating over a red spot, what waits to be filled stands empty in its place, and an orange edge means there is nothing to fill it with. Flashing is for trouble.
 - Nodes lock in after 8 seconds of enough pressure. Using the core ends a run early and keeps what is locked in, which is the other half of the gamble.
 - Too much pressure is a problem too (decided), depending on the node: the first wakes at 5 to 6 and the slot at 4 to 7, so a design for the strong nodes (10 and 12)
   has to lose pressure on the way to these. Seeds add 1, not 3. All of it can be awake at 11 with nothing loose.

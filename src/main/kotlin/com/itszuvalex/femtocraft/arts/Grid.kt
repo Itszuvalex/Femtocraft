@@ -116,7 +116,7 @@ class Grid(val id: Identifier, nodes: List<Node>, vararg rows: String) {
 
     /** Sets the core's pressure, also during a run, which then goes for the nodes that it wakes. */
     fun push(state: GridState, to: Int): GridState? {
-        if (to == state.push || to !in LEAST..MOST) return null
+        if (to == state.push || to !in LEAST..MOST || state.run?.chance != null) return null
         val next = state.copy(push = to)
         val run = state.run ?: return next
         // By what was laid out, whatever is missing from it just now.
@@ -175,9 +175,9 @@ class Grid(val id: Identifier, nodes: List<Node>, vararg rows: String) {
     fun canAdd(state: GridState, spot: Int): Boolean = spot in this && !isTaken(spot) && spot !in state.pieces
 
     fun add(state: GridState, spot: Int, kind: PieceKind): GridState? =
-        if (!canAdd(state, spot)) null else state.copy(pieces = state.pieces + (spot to Piece(state.next, kind)), next = state.next + 1)
+        if (!canAdd(state, spot) || state.run?.chance != null) null else state.copy(pieces = state.pieces + (spot to Piece(state.next, kind)), next = state.next + 1)
 
-    fun remove(state: GridState, spot: Int): GridState? = if (state.pieces[spot]?.fused != false) null else state.copy(pieces = state.pieces - spot)
+    fun remove(state: GridState, spot: Int): GridState? = if (state.pieces[spot]?.fused != false || state.run?.chance != null) null else state.copy(pieces = state.pieces - spot)
 
     // The run: pieces fuse one by one, outward from the core, and until they are, they may misbehave.
 
@@ -235,11 +235,61 @@ class Grid(val id: Identifier, nodes: List<Node>, vararg rows: String) {
 
     private fun canShake(state: GridState, at: Int) = state.pieces[at]?.let { !it.burst && it.kind != PieceKind.BRACE } == true
 
+    /** The [count] pieces that lead pressure to [node], from there toward the core. */
+    private fun lead(state: GridState, node: Int, count: Int): List<Int> {
+        val pressure = pressure(state)
+        val seen = linkedSetOf(node)
+        repeat(count) { neighbours(seen.last()).filter { it !in seen && carries(state, it) && it in pressure }.maxByOrNull { pressure.getValue(it) }?.let(seen::add) }
+        return seen.drop(1)
+    }
+
+    /** The nodes that would add something and only just do not wake, with what has to be pressed down for that: the node and what leads to it. [kept] are those the item has already. */
+    fun nearly(state: GridState, kept: Set<Int> = emptySet()): Map<Int, List<Int>> = pressure(state).filter { (at, p) ->
+        nodes[at]?.let { it.weave != null && at !in kept && state.run?.done?.contains(at) != true && p !in it.pressure..it.most && p in it.pressure - Chance.NEAR..minOf(it.most, MOST) + Chance.NEAR } == true
+    }.keys.associateWith { listOf(it) + lead(state, it, Chance.PARTS - 1) }
+
+    /** Everything is fused, but for a moment [nearly] awake nodes can still be pressed down; a shorter one if there are none. Null if that was it already. */
+    fun ending(state: GridState, kept: Set<Int>): GridState? {
+        val run = state.run?.takeIf { !it.ended } ?: return null
+        val risen = nearly(state, kept).values.flatten().toSet()
+        val beats = if (risen.isEmpty()) Chance.LEAST else Chance.BEATS
+        return state.copy(run = run.copy(trouble = null, chance = Chance(beats, beats, risen)))
+    }
+
+    /** The item is about to go: pressing what leads to a node down brings that node back, and saves it. Each time there is less time for it. Null if nothing is left to press. */
+    private fun saving(state: GridState): GridState? {
+        val run = state.run ?: return null
+        val open = run.nodes.filter { nodes.getValue(it).weave != null && it !in run.done }
+        // The one that takes the most, or if nothing leads to any, whatever is near the core.
+        val (node, risen) = open.map { it to lead(state, it, Chance.PARTS) }.maxByOrNull { it.second.size } ?: return null
+        val parts = risen.ifEmpty { state.pieces.keys.filter { carries(state, it) }.sortedBy { kotlin.math.abs(it % size - core % size) + kotlin.math.abs(it / size - core / size) }.take(Chance.PARTS) }.ifEmpty { return null }
+        val beats = maxOf(Chance.LEAST, Chance.BEATS - run.saves)
+        return state.copy(run = run.copy(trouble = null, saves = run.saves + 1, chance = Chance(beats, beats, parts.toSet(), node)))
+    }
+
+    /** One beat of a [chance], in which the rest stands still. */
+    private fun chance(state: GridState, chance: Chance, take: (Materials, Int) -> Boolean, tell: (RunEvent) -> Unit, kept: Set<Int>): GridState {
+        val run = state.run!!
+        if ((chance.risen.isNotEmpty() || chance.node == null) && chance.beats > 1) return state.copy(run = run.copy(chance = chance.copy(beats = chance.beats - 1)))
+        if (chance.node == null) {
+            val woken = nearly(state, kept).filterValues { parts -> parts.none { it in chance.risen } }.keys.filter { at -> nodes.getValue(at).units.all { take(it, at) }.also { if (!it) tell(RunEvent.Stalled(at)) } }
+            woken.forEach { tell(RunEvent.Fused(it)) }
+            return state.copy(run = run.copy(chance = null, ended = true, done = run.done + woken))
+        }
+        if (chance.risen.isNotEmpty()) {
+            tell(RunEvent.Shattered)
+            return state
+        }
+        tell(RunEvent.Saved(chance.node))
+        return state.copy(run = run.copy(chance = null, done = run.done + chance.node, filled = run.filled - chance.node, wait = Run.PAUSE))
+    }
+
     /**
      * One beat of a run, in which each of [heads] works on a step of its own, bringing as many units as it says. [roll] gives a number below the one it gets; [take] brings one unit to a spot and says whether there was one.
      * What happened goes to [tell]; [RunEvent.Shattered] ends it all. The pit [holds] that much pressure safely, and [kept] are the nodes whose effects the item had before.
      */
     fun beat(state: GridState, roll: (Int) -> Int, take: (Materials, Int) -> Boolean, tell: (RunEvent) -> Unit, heads: List<Int> = listOf(1), holds: Int = MOST, kept: Set<Int> = emptySet()): GridState {
+        state.run?.chance?.let { return chance(state, it, take, tell, kept) }
         val strain = strain(state, holds)
         val pause = maxOf(1, Run.PAUSE - strain)
         var run = state.run ?: return state
@@ -288,6 +338,10 @@ class Grid(val id: Identifier, nodes: List<Node>, vararg rows: String) {
                 // Materials first, then what was locked in, the last of it first, and once all of that is gone the item itself.
                 val last = locked(now()).lastOrNull { it !in kept } ?: kept.maxOrNull()
                 if (last == null && run.lost > 0) {
+                    saving(now())?.let {
+                        tell(RunEvent.LastChance(it.run!!.chance!!.node!!))
+                        return it
+                    }
                     tell(RunEvent.Shattered)
                     return now()
                 }
@@ -333,9 +387,10 @@ class Grid(val id: Identifier, nodes: List<Node>, vararg rows: String) {
         return now()
     }
 
-    /** Calms the piece at [spot], or shuts it if it has burst. */
+    /** Calms the piece at [spot], shuts it if it has burst, or takes a [Chance] on it. */
     fun press(state: GridState, spot: Int, holds: Int = MOST): GridState? {
         val run = state.run ?: return null
+        run.chance?.let { return if (spot in it.risen) state.copy(run = run.copy(chance = it.copy(risen = it.risen - spot))) else null }
         val piece = state.pieces[spot] ?: return null
         return when {
             piece.burst -> state.copy(pieces = state.pieces + (spot to piece.copy(burst = false)))
@@ -382,6 +437,12 @@ sealed interface RunEvent {
     /** The effect of the node at [at] is gone again. */
     data class Lost(val at: Int) : RunEvent
 
+    /** Nothing is left to lose but the item itself, unless what leads to [node] is pressed down in time. */
+    data class LastChance(val node: Int) : RunEvent
+
+    /** It was, and [node] is back. */
+    data class Saved(val node: Int) : RunEvent
+
     /** Nothing was left to lose but the item itself. */
     data object Shattered : RunEvent
 
@@ -401,17 +462,54 @@ data class Step(val at: Int, val kind: PieceKind?) {
 }
 
 /**
+ * A last moment of [beats] (of [of]) in which what has [risen], pieces and nodes, can be pressed down. With a [node] the item is lost unless all of it is down then,
+ * which brings that node back; without one a run is about to end, and each node that is down with what leads to it wakes after all.
+ */
+data class Chance(val beats: Int, val of: Int, val risen: Set<Int>, val node: Int? = null) {
+    companion object {
+        // AI-DESIGN: arts-grid
+        /** Beats it lasts, one fewer each time an item is saved, and at least. */
+        const val BEATS = 4
+        const val LEAST = 2
+
+        /** What rises at most for a node. */
+        const val PARTS = 3
+
+        /** How much pressure a node may have too little or too much of to rise at the end. */
+        const val NEAR = 2
+
+        @JvmField
+        val CODEC: Codec<Chance> = RecordCodecBuilder.create { i ->
+            i.group(
+                ExtraCodecs.NON_NEGATIVE_INT.fieldOf("beats").forGetter(Chance::beats),
+                ExtraCodecs.POSITIVE_INT.fieldOf("of").forGetter(Chance::of),
+                Codec.INT.listOf().xmap({ it.toSet() }, { it.toList() }).fieldOf("risen").forGetter(Chance::risen),
+                ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("node").forGetter { Optional.ofNullable(it.node) },
+            ).apply(i) { beats, of, risen, node -> Chance(beats, of, risen, node.orElse(null)) }
+        }
+    }
+}
+
+/**
  * A run under way: the [plan] is what was laid out, in the order it is filled, [done] what is, and [filled] how many units are in each
  * of those being worked on. [heads] are the spots they work on, [IDLE] for none: a head stays with its spot until that is done.
- * [trouble] goes wrong in [wait] beats. [lost] counts the effects lost to strain.
+ * [trouble] goes wrong in [wait] beats. [lost] counts the effects lost to strain,
+ * [saves] how often the item was saved from that by a [chance]; it has [ended] once the one at the end is over.
  */
 data class Run(
     val plan: List<Step>, val free: Boolean = false, val done: Set<Int> = emptySet(), val filled: Map<Int, Int> = emptyMap(), val beat: Int = 0, val trouble: Int? = null, val wait: Int = PAUSE, val heads: List<Int> = emptyList(), val lost: Int = 0,
+    val saves: Int = 0, val chance: Chance? = null, val ended: Boolean = false,
 ) {
     private fun isLeft(step: Step, pieces: Map<Int, Piece>) = if (step.kind == null) step.at !in done else pieces[step.at]?.fused != true
 
     /** The next to fill; null when all is done. */
     fun left(pieces: Map<Int, Piece>): Step? = plan.firstOrNull { isLeft(it, pieces) }
+
+    /** The pieces that came out, or were moved, by the spot they have to be put back to. */
+    fun missing(pieces: Map<Int, Piece>): Map<Int, PieceKind> = plan.filter { it.kind != null && pieces[it.at]?.kind != it.kind }.associate { it.at to it.kind!! }
+
+    /** Whether the piece at [spot] is where the plan has none of its kind: it crept there, or somebody put it there. */
+    fun isStray(pieces: Map<Int, Piece>, spot: Int): Boolean = pieces[spot]?.let { piece -> plan.none { it.at == spot && it.kind == piece.kind } } == true
 
     /** What is being filled, by the head that does. */
     fun next(pieces: Map<Int, Piece>): Map<Int, Step> = heads.withIndex().mapNotNull { (head, at) -> plan.firstOrNull { it.at == at && isLeft(it, pieces) }?.let { head to it } }.toMap()
@@ -468,7 +566,12 @@ data class Run(
                 ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("wait", PAUSE).forGetter(Run::wait),
                 Codec.INT.listOf().optionalFieldOf("heads", emptyList()).forGetter(Run::heads),
                 ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("lost", 0).forGetter(Run::lost),
-            ).apply(i) { plan, free, done, filled, beat, trouble, wait, heads, lost -> Run(plan, free, done, filled, beat, trouble.orElse(null), wait, heads, lost) }
+                ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("saves", 0).forGetter(Run::saves),
+                Chance.CODEC.optionalFieldOf("chance").forGetter { Optional.ofNullable(it.chance) },
+                Codec.BOOL.optionalFieldOf("ended", false).forGetter(Run::ended),
+            ).apply(i) { plan, free, done, filled, beat, trouble, wait, heads, lost, saves, chance, ended ->
+                Run(plan, free, done, filled, beat, trouble.orElse(null), wait, heads, lost, saves, chance.orElse(null), ended)
+            }
         }
     }
 }
@@ -532,7 +635,8 @@ data class GridState(val grid: Identifier, val pieces: Map<Int, Piece> = emptyMa
             val plan = list { from.nextInt().let { n -> Step(n and 0xFF, PieceKind.entries.getOrNull((n shr 8) - 1)) } }
             val run = Run(
                 plan, from.nextInt() != 0, list(from::nextInt).toSet(), list { from.nextInt() to from.nextInt() }.toMap(),
-                from.nextInt(), from.nextInt().takeIf { it >= 0 }, from.nextInt(), list(from::nextInt), from.nextInt(),
+                from.nextInt(), from.nextInt().takeIf { it >= 0 }, from.nextInt(), list(from::nextInt), from.nextInt(), from.nextInt(),
+                if (from.nextInt() == 0) null else Chance(from.nextInt(), from.nextInt(), list(from::nextInt).toSet(), from.nextInt().takeIf { it >= 0 }), from.nextInt() != 0,
             )
             return GridState(grid, pieces, next, run, catalysts, push)
         }
@@ -563,6 +667,15 @@ data class GridState(val grid: Identifier, val pieces: Map<Int, Piece> = emptyMa
             add(run.wait)
             list(run.heads) { add(it) }
             add(run.lost)
+            add(run.saves)
+            add(if (run.chance == null) 0 else 1)
+            run.chance?.let { chance ->
+                add(chance.beats)
+                add(chance.of)
+                list(chance.risen) { add(it) }
+                add(chance.node ?: -1)
+            }
+            add(if (run.ended) 1 else 0)
         }
     }.toIntArray()
 }

@@ -94,7 +94,20 @@ class GridTest {
         assertEquals(1, worse.run!!.lost)
 
         assertFalse(RunEvent.Shattered in failed(strained(emptySet()), 6, roll = 0).second, "nothing was lost yet")
-        assertTrue(RunEvent.Shattered in failed(strained(emptySet(), lost = 1), 6, roll = 7).second)
+        // A last moment to save it.
+        val (last, third) = failed(strained(emptySet(), lost = 1), 6, roll = 7)
+        assertTrue(third.any { it is RunEvent.LastChance } && RunEvent.Shattered !in third)
+        assertNull(grid.push(last, 6), "nothing else can be done then")
+        var now = last
+        val late = ArrayList<RunEvent>()
+        repeat(Chance.BEATS) { now = failed(now, 6, 7).also { late += it.second }.first }
+        assertEquals(listOf<RunEvent>(RunEvent.Shattered), late)
+        val chance = last.run!!.chance!!
+        assertTrue(chance.risen.size in 1..Chance.PARTS)
+        val (saved, events) = failed(chance.risen.fold(last) { s, at -> grid.press(s, at)!! }, 6, 7)
+        assertEquals(listOf<RunEvent>(RunEvent.Saved(chance.node!!)), events)
+        assertEquals(listOf(chance.node), grid.locked(saved))
+        assertEquals(Chance.BEATS - 1, failed(saved.copy(run = saved.run!!.copy(done = emptySet(), trouble = 9, wait = 0), pieces = last.pieces), 6, 7).first.run!!.chance!!.beats, "less time the next time")
         assertTrue(RunEvent.Lost(36) in failed(strained(emptySet(), lost = 1), 6, roll = 0, kept = setOf(36)).second, "what it had before goes first")
     }
 
@@ -106,6 +119,32 @@ class GridTest {
         val start = grid.start(laid(Grids.CUTTING_EDGE_SOLVED))!!
         assertTrue(run(start, 100, holds = Grid.MOST).second.none { it is RunEvent.Warned })
         assertTrue(run(start, 100, holds = 6).second.count { it is RunEvent.Warned } > 5, "a sound layout is no help against strain")
+    }
+
+    @Test
+    fun Ending_WakesNodesThatArePressedDownInTime() {
+        // One too little for crystalline.
+        val near = strained(setOf(2, 36, 46), push = 10)
+        assertEquals(setOf(27), grid.nearly(near).keys)
+        val ending = grid.ending(near, emptySet())!!
+        val risen = ending.run!!.chance!!.risen
+        assertTrue(27 in risen && risen.size <= Chance.PARTS)
+        val units = ArrayList<Int>()
+        fun over(s: GridState, pays: Boolean = true, kept: Set<Int> = emptySet()): GridState {
+            var now = s
+            repeat(Chance.BEATS) { if (now.run!!.chance != null) now = grid.beat(now, { 0 }, { _, at -> pays.also { units += at } }, {}, kept = kept) }
+            return now
+        }
+        val down = over(risen.fold(ending) { s, at -> grid.press(s, at)!! })
+        assertTrue(27 in grid.locked(down) && down.run!!.ended)
+        assertEquals(4, units.size, "it takes what it always does")
+        assertNull(grid.ending(down, emptySet()), "once only")
+        assertFalse(27 in grid.locked(over(grid.press(ending, 27)!!)), "what leads to it has to be down too")
+        assertFalse(27 in grid.locked(over(risen.fold(ending) { s, at -> grid.press(s, at)!! }, false)))
+        for (none in listOf(grid.ending(near, setOf(27))!!, grid.ending(strained(setOf(2, 27, 36, 46), push = 11), emptySet())!!)) {
+            assertEquals(Chance(Chance.LEAST, Chance.LEAST, emptySet()), none.run!!.chance, "nothing to wake, and nothing the item has already")
+            assertEquals(none.run!!.done, over(none, kept = setOf(27)).run!!.done)
+        }
     }
 
     @Test
@@ -245,13 +284,26 @@ class GridTest {
     }
 
     @Test
+    fun Missing_TellsWhatCameOutFromWhatWaitsToBeFilled() {
+        val state = grid.start(laid(Grids.CUTTING_EDGE_SOLVED))!!
+        val run = state.run!!
+        assertTrue(run.missing(state.pieces).isEmpty())
+        val (at, piece) = state.pieces.entries.first()
+        val spare = (0 until grid.size * grid.size).first { grid.canAdd(state, it) }
+        val moved = state.pieces - at + (spare to piece)
+        assertEquals(mapOf(at to piece.kind), run.missing(moved))
+        assertTrue(run.isStray(moved, spare))
+        assertFalse(run.isStray(state.pieces, at))
+    }
+
+    @Test
     fun Shown_SaysTheSameAsTheSaveInAFractionOfTheSize() {
         val laid = laid(Grids.CUTTING_EDGE_SOLVED).let { s ->
             s.copy(pieces = s.pieces.mapValues { (at, p) -> if (at % 3 == 0) p.copy(fused = true) else if (at % 5 == 0) p.copy(burst = true) else p })
         }
-        val running = laid.copy(run = Run(laid.pieces.map { (at, p) -> Step(at, p.kind) } + grid.nodes.keys.map { Step(it, null) }, true, setOf(3, 9), mapOf(4 to 2, 7 to 1), 40, 5, 3, listOf(4, Run.IDLE, 7), 1))
+        val running = laid.copy(run = Run(laid.pieces.map { (at, p) -> Step(at, p.kind) } + grid.nodes.keys.map { Step(it, null) }, true, setOf(3, 9), mapOf(4 to 2, 7 to 1), 40, 5, 3, listOf(4, Run.IDLE, 7), 1, 2, Chance(2, 3, setOf(4, 9), 27), true))
         fun size(codec: com.mojang.serialization.Codec<GridState>, state: GridState) = net.minecraft.nbt.CompoundTag().apply { put("g", codec.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, state).getOrThrow()) }.sizeOnWire()
-        for (state in listOf(GridState(grid.id), laid, running, running.copy(run = running.run!!.copy(trouble = null, free = false)))) {
+        for (state in listOf(GridState(grid.id), laid, running, running.copy(run = running.run!!.copy(trouble = null, free = false, chance = Chance(4, 4, setOf(1)))), running.copy(run = running.run.copy(chance = null)))) {
             assertEquals(state, GridState.SHOWN.parse(net.minecraft.nbt.NbtOps.INSTANCE, GridState.SHOWN.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, state).getOrThrow()).getOrThrow())
         }
         assertTrue(size(GridState.SHOWN, running) * 4 < size(GridState.CODEC, running))

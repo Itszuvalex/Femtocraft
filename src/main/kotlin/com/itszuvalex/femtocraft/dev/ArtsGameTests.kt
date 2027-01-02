@@ -972,6 +972,11 @@ object ArtsGameTests {
         helper.assertValueEqual(Weaves.of(pit.base()).size, 1, "what it came with is still there")
         while (Weaves.of(pit.base()).isNotEmpty() && beats++ < 600) pit.beat { 0 }
         helper.assertTrue(pit.grid() != null && Weaves.of(pit.base()).isEmpty(), "then that is gone too")
+        while (pit.grid()!!.run!!.chance == null && beats++ < 600) pit.beat { 0 }
+        helper.assertFalse(act(PitAction.CLEAR) || act(PitAction.STOP), "too late to take it out")
+        for (at in pit.grid()!!.run!!.chance!!.risen) helper.assertTrue(act(PitAction.PRESS, at), "pressed down")
+        pit.beat { 0 }
+        helper.assertValueEqual(locked(), 1, "saved with an effect")
         while (pit.grid() != null && beats++ < 600) pit.beat { 0 }
         helper.assertTrue(pit.grid() == null && items(helper).none { it.`is`(ArtsContent.CUTTING_EDGE.get()) || it.`is`(Items.IRON_PICKAXE) }, "and then it shatters")
         leave(helper, player)

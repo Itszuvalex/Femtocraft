@@ -1040,6 +1040,8 @@ object DevShowcase {
             if (view > ARTS_VIEW + 8 && t == 60) pit()?.run(true)
             // Well under way.
             if (view > ARTS_VIEW + 8 && t == 61) repeat(6) { pit()?.beat() }
+            // One that came out, among those still to be filled.
+            if (view > ARTS_VIEW + 8 && t == 62) pit()?.let { be -> be.grid()?.pieces?.entries?.sortedBy { it.key }?.firstOrNull { !it.value.fused }?.let { be.take(p, it.key) } }
         }
         if (view in ARTS_VIEW + 2..ARTS_VIEW + 3 && t == MENU_DELAY) table()?.let { be ->
             if (view == ARTS_VIEW + 3) {
